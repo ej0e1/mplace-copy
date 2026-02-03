@@ -97,8 +97,8 @@ export default function SellerDashboardPage() {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
-                      ? 'bg-accent-cyan text-black'
-                      : 'text-gray-400 hover:text-white hover:bg-card'
+                    ? 'bg-accent-cyan text-black'
+                    : 'text-gray-400 hover:text-white hover:bg-card'
                     }`}
                 >
                   <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -205,10 +205,22 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<any>(null)
+
+  // Enhanced Key Upload State
   const [showKeyUpload, setShowKeyUpload] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<any>(null)
   const [keyText, setKeyText] = useState('')
   const [uploadingKeys, setUploadingKeys] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
+  const [autoFormat, setAutoFormat] = useState(false)
+  const [previewStats, setPreviewStats] = useState({
+    total: 0,
+    valid: 0,
+    duplicates: 0,
+    lines: [] as string[]
+  })
+
+  // Product Form State
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -225,6 +237,42 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     fetchListings()
     fetchCategories()
   }, [])
+
+  // Process keys whenever text or auto-format changes
+  useEffect(() => {
+    if (!showKeyUpload) return
+
+    let lines = keyText.split(/\r?\n/)
+
+    if (autoFormat) {
+      lines = lines.map(l => l.trim()).filter(l => l)
+    }
+
+    // Identify duplicates within current input (client-side only)
+    const seen = new Set()
+    const duplicates = new Set()
+    const validLines = []
+
+    // We only count duplicates for non-empty lines
+    const contentLines = lines.filter(l => l.trim().length > 0)
+
+    for (const line of contentLines) {
+      const normalized = line.trim()
+      if (seen.has(normalized)) {
+        duplicates.add(normalized)
+      } else {
+        seen.add(normalized)
+        validLines.push(normalized)
+      }
+    }
+
+    setPreviewStats({
+      total: contentLines.length,
+      valid: validLines.length,
+      duplicates: contentLines.length - validLines.length,
+      lines: contentLines
+    })
+  }, [keyText, autoFormat, showKeyUpload])
 
   const fetchListings = async () => {
     try {
@@ -249,7 +297,6 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      // Build payload, only include non-empty values
       const payload: any = {
         title: formData.title,
         price: formData.price,
@@ -268,25 +315,32 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       }
       setShowForm(false)
       setEditing(null)
-      setFormData({
-        title: '',
-        description: '',
-        price: '',
-        categoryId: '',
-        imageUrl: '',
-        region: 'Global',
-        deliveryText: '',
-        regionText: '',
-      })
+      resetForm()
       fetchListings()
     } catch (error: any) {
-      const errorMsg = error.response?.data?.error ||
-        error.response?.data?.errors?.[0]?.msg ||
-        error.message ||
-        'Failed to save product'
-      snackbar.error(errorMsg)
-      console.error('Save product error:', error.response?.data || error)
+      handleError(error, 'Failed to save product')
     }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      title: '',
+      description: '',
+      price: '',
+      categoryId: '',
+      imageUrl: '',
+      region: 'Global',
+      deliveryText: '',
+      regionText: '',
+    })
+  }
+
+  const handleError = (error: any, defaultMsg: string) => {
+    const errorMsg = error.response?.data?.error ||
+      error.response?.data?.errors?.[0]?.msg ||
+      error.message ||
+      defaultMsg
+    snackbar.error(errorMsg)
   }
 
   const handleEdit = (product: any) => {
@@ -307,25 +361,86 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const handleUploadKeys = (product: any) => {
     setSelectedProduct(product)
     setKeyText('')
+    setAutoFormat(false)
     setShowKeyUpload(true)
+  }
+
+  // Drag and Drop Handlers
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true)
+    } else if (e.type === 'dragleave') {
+      setDragActive(false)
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const file = e.dataTransfer.files[0]
+      if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
+        const text = await file.text()
+        setKeyText(prev => {
+          const separator = prev && !prev.endsWith('\n') ? '\n' : ''
+          return prev + separator + text
+        })
+        snackbar.success('File loaded successfully')
+      } else {
+        snackbar.error('Only .txt files are supported')
+      }
+    }
   }
 
   const handleKeySubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedProduct || !keyText.trim()) return
 
+    // Get lines to upload - if autoFormat is on, use processed lines
+    const keysToUpload = autoFormat
+      ? previewStats.lines.join('\n')
+      : keyText
+
     setUploadingKeys(true)
     try {
       const res = await api.post(`/products/${selectedProduct.id}/keys`, {
-        keys: keyText,
+        keys: keysToUpload,
       })
-      snackbar.success(res.data.message || 'Keys uploaded successfully!')
-      setShowKeyUpload(false)
-      setKeyText('')
-      setSelectedProduct(null)
+
+      // Smart cleanup: Remove successfully inserted keys
+      const inserted = new Set(res.data.insertedKeys || [])
+
+      // Calculate remaining text
+      // We process the ORIGINAL text (or current textarea state) line by line
+      // and keep anything that WASN'T in insertedKeys.
+      // This preserves comments/formatting for failed lines if autoFormat was off,
+      // or at least preserves the specific duplicates/failed lines.
+      const currentLines = keyText.split(/\r?\n/)
+      const remainingLines = currentLines.filter(line => {
+        const trimmed = line.trim()
+        return trimmed.length > 0 && !inserted.has(trimmed)
+      })
+
+      const newText = remainingLines.join('\n')
+      setKeyText(newText)
+
+      if (newText.length === 0) {
+        // If everything uploaded, close modal
+        snackbar.success(res.data.message || 'All keys uploaded!')
+        setShowKeyUpload(false)
+        setSelectedProduct(null)
+      } else {
+        // If some remain, show summary but keep modal open
+        snackbar.success(`Uploaded ${res.data.inserted}. ${res.data.skipped} duplicates skipped. Check remaining items.`)
+      }
+
       fetchListings() // Refresh to update stock
     } catch (error: any) {
-      snackbar.error(error.response?.data?.error || 'Failed to upload keys')
+      handleError(error, 'Failed to upload keys')
     } finally {
       setUploadingKeys(false)
     }
@@ -338,7 +453,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       fetchListings()
       snackbar.success('Product deleted')
     } catch (error: any) {
-      snackbar.error(error.response?.data?.error || 'Failed to delete product')
+      handleError(error, 'Failed to delete product')
     }
   }
 
@@ -350,16 +465,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
           onClick={() => {
             setShowForm(true)
             setEditing(null)
-            setFormData({
-              title: '',
-              description: '',
-              price: '',
-              categoryId: '',
-              imageUrl: '',
-              region: 'Global',
-              deliveryText: '',
-              regionText: '',
-            })
+            resetForm()
           }}
           className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all flex items-center gap-2"
         >
@@ -469,6 +575,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 onClick={() => {
                   setShowForm(false)
                   setEditing(null)
+                  resetForm()
                 }}
                 className="px-6 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all"
               >
@@ -479,7 +586,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
         </div>
       )}
 
-      {/* Key Upload Modal */}
+      {/* Enhanced Key Upload Modal */}
       {showKeyUpload && selectedProduct && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass rounded-2xl p-6 border border-card-border max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -496,40 +603,89 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
+
             <div className="mb-4">
               <p className="text-sm text-gray-400 mb-2">
                 Product: <span className="text-white font-semibold">{selectedProduct.title}</span>
               </p>
-              <p className="text-xs text-gray-500 mb-4">
-                Enter one key or account per line. Empty lines and duplicates will be automatically ignored.
+              <p className="text-xs text-gray-500">
+                Enter one key or account per line. Use the tools below to format or clean your list.
                 <br />
                 <span className="text-purple-400 font-semibold">Account format:</span> user:password or email:password
               </p>
             </div>
+
             <form onSubmit={handleKeySubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2 text-gray-300">
-                  Digital Keys / Accounts
-                </label>
-                <textarea
-                  value={keyText}
-                  onChange={(e) => setKeyText(e.target.value)}
-                  placeholder="KEY-12345-ABCDE&#10;user@example.com:password123&#10;username:password&#10;KEY-67890-FGHIJ"
-                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white font-mono text-sm"
-                  rows={10}
-                  required
-                />
-                <p className="text-xs text-gray-500 mt-2">
-                  {keyText.split('\n').filter(l => l.trim()).length} key/account(s) detected
-                </p>
+              <div
+                className={`relative rounded-lg transition-all ${dragActive ? 'ring-2 ring-purple-500 scale-[1.01]' : ''}`}
+                onDragEnter={handleDrag}
+                onDragLeave={handleDrag}
+                onDragOver={handleDrag}
+                onDrop={handleDrop}
+              >
+                {/* Tools Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2 p-2 bg-white/5 rounded-t-lg border border-card-border border-b-0">
+                  <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={autoFormat}
+                        onChange={(e) => setAutoFormat(e.target.checked)}
+                        className="rounded border-gray-600 bg-gray-700 text-purple-600 focus:ring-purple-500"
+                      />
+                      <span>Auto-format (Trim & Skip Empty)</span>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setKeyText('')}
+                      className="text-xs px-2 py-1 bg-white/5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition-colors"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <textarea
+                    value={keyText}
+                    onChange={(e) => setKeyText(e.target.value)}
+                    placeholder={dragActive ? "Drop .txt file here..." : "Paste keys here or drag and drop a .txt file...\n\nKEY-12345-ABCDE\nuser@example.com:password123"}
+                    className={`w-full px-4 py-3 bg-white/5 border border-card-border rounded-b-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white font-mono text-sm min-h-[200px] ${dragActive ? 'bg-purple-500/10' : ''}`}
+                    required
+                  />
+                  {dragActive && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-b-lg backdrop-blur-sm pointer-events-none">
+                      <p className="text-white font-bold text-lg">Drop .txt file to load</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Stats */}
+                <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                  <span className="text-gray-400">
+                    Total: <span className="text-white">{previewStats.total}</span>
+                  </span>
+                  <span className="text-green-400">
+                    Valid: {previewStats.valid}
+                  </span>
+                  {previewStats.duplicates > 0 && (
+                    <span className="text-orange-400 flex items-center gap-1">
+                      <InformationCircleIcon className="w-3 h-3" />
+                      Duplicates: {previewStats.duplicates}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex gap-3">
+
+              <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
                   disabled={uploadingKeys || !keyText.trim()}
                   className="flex-1 px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {uploadingKeys ? 'Uploading...' : 'Upload Keys / Accounts'}
+                  {uploadingKeys ? 'Uploading...' : `Upload ${previewStats.valid} Keys / Accounts`}
                 </button>
                 <button
                   type="button"
@@ -705,8 +861,8 @@ function DisputesTab() {
               <div className="flex justify-between mb-4">
                 <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
                 <span className={`px-4 py-2 rounded-lg text-sm font-medium ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                    dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                      'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                  dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
                   }`}>
                   {dispute.status}
                 </span>
@@ -850,8 +1006,8 @@ function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
               </p>
             </div>
             <span className={`px-4 py-2 rounded-lg text-sm font-medium ${w.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                w.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                  'bg-red-500/20 text-red-400 border border-red-500/30'
+              w.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                'bg-red-500/20 text-red-400 border border-red-500/30'
               }`}>
               {w.status}
             </span>

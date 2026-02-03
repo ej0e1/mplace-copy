@@ -111,6 +111,8 @@ router.post(
         success: true,
         inserted: result.insertedKeys.length,
         skipped: result.skippedKeys.length,
+        insertedKeys: result.insertedKeys.map((k: any) => k.keyValue),
+        skippedKeys: result.skippedKeys,
         message: `Successfully added ${result.insertedKeys.length} keys. ${result.skippedKeys.length} duplicate keys were skipped.`,
       })
     } catch (error: any) {
