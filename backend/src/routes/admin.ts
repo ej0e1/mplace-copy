@@ -598,4 +598,34 @@ router.post(
   }
 )
 
+// Get all products (Admin only)
+router.get('/products', async (req: AuthRequest, res) => {
+  try {
+    const products = await prisma.product.findMany({
+      include: {
+        seller: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        category: true,
+        _count: {
+          select: {
+            orderItems: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    res.json(products)
+  } catch (error) {
+    console.error('Get admin products error:', error)
+    res.status(500).json({ error: 'Failed to fetch products' })
+  }
+})
+
 export default router

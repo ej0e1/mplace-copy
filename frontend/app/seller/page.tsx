@@ -879,14 +879,14 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                   </button>
                   <button
                     onClick={() => handleDelete(listing)}
-                    disabled={listing.isDeleted}
+                    disabled={listing.isDeleted && !user?.isAdmin}
                     className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
-                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                      ? (user?.isAdmin ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30' : 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed')
                       : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30'
                       }`}
                   >
                     <TrashIcon className="w-4 h-4" />
-                    {listing.isDeleted ? 'Deleted' : 'Delete'}
+                    {listing.isDeleted ? 'Permanent Delete' : 'Delete'}
                   </button>
                 </div>
               </div>

@@ -26,10 +26,12 @@ import {
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
+import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
+import DeleteListingModal from '@/src/components/DeleteListingModal'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -113,6 +115,7 @@ export default function AdminPage() {
               { id: 'transactions', label: 'Transactions', icon: CurrencyDollarIcon },
               { id: 'withdrawals', label: 'Withdrawals', icon: BanknotesIcon, badge: counts.withdrawals },
               { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon, badge: counts.disputes },
+              { id: 'products', label: 'Products', icon: CubeIcon },
               { id: 'config', label: 'Config', icon: Cog6ToothIcon },
             ].map((tab) => {
               const Icon = tab.icon
@@ -156,6 +159,7 @@ export default function AdminPage() {
         {activeTab === 'transactions' && <TransactionsTab />}
         {activeTab === 'withdrawals' && <WithdrawalsTab onUpdate={fetchStats} />}
         {activeTab === 'disputes' && <DisputesTab />}
+        {activeTab === 'products' && <ProductsTab />}
         {activeTab === 'config' && <ConfigTab />}
       </div>
     </div>
@@ -1767,6 +1771,200 @@ function ConfigTab() {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+function ProductsTab() {
+  const snackbar = useSnackbar()
+  const { currency } = useCurrencyStore()
+  const { user: currentUser } = useAuthStore()
+  const [products, setProducts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all') // all, active, archived
+
+  // Delete State
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [productToDelete, setProductToDelete] = useState<any>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
+    fetchProducts()
+  }, [])
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true)
+      const res = await api.get('/admin/products')
+      setProducts(res.data)
+    } catch (error) {
+      console.error('Failed to fetch products:', error)
+      snackbar.error('Failed to fetch products')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDeleteClick = (product: any) => {
+    setProductToDelete(product)
+    setIsDeleteModalOpen(true)
+  }
+
+  const handleConfirmDelete = async (mode: 'archive' | 'permanent') => {
+    if (!productToDelete) return
+
+    setIsDeleting(true)
+    try {
+      const res = await api.delete(`/products/${productToDelete.id}?mode=${mode}`)
+      snackbar.success(res.data.message || 'Product deleted successfully')
+
+      if (mode === 'permanent') {
+        setProducts(prev => prev.filter(p => p.id !== productToDelete.id))
+      } else {
+        setProducts(prev => prev.map(p =>
+          p.id === productToDelete.id ? { ...p, isDeleted: true } : p
+        ))
+      }
+      setIsDeleteModalOpen(false)
+      setProductToDelete(null)
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete product')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const filteredProducts = products.filter(p => {
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'active' && !p.isDeleted) ||
+      (statusFilter === 'archived' && p.isDeleted)
+
+    if (!searchQuery.trim()) return matchesStatus
+
+    const query = searchQuery.toLowerCase()
+    const matchesSearch =
+      p.title.toLowerCase().includes(query) ||
+      p.seller.email.toLowerCase().includes(query) ||
+      p.id.toLowerCase().includes(query)
+
+    return matchesStatus && matchesSearch
+  })
+
+  return (
+    <div className="animate-slide-up">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+        <h2 className="text-2xl sm:text-3xl font-bold">Manage Products</h2>
+        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <input
+              type="text"
+              placeholder="Search products, sellers..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full px-4 py-2 pl-10 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white text-sm"
+            />
+            <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-4 py-2 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white text-sm"
+          >
+            <option value="all" className="bg-gray-900">All Statuses</option>
+            <option value="active" className="bg-gray-900">Active Only</option>
+            <option value="archived" className="bg-gray-900">Archived Only</option>
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-12 text-gray-400">Loading products...</div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border text-gray-400">
+          No products found matching your criteria.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredProducts.map((product) => (
+            <div key={product.id} className={`glass rounded-2xl p-6 border transition-all relative overflow-hidden ${product.isDeleted ? 'opacity-60 grayscale-[0.5] border-gray-700' : 'border-card-border hover:border-purple-800/50'
+              }`}>
+              {product.isDeleted && (
+                <div className="absolute top-4 right-4 z-10">
+                  <span className="px-2 py-1 bg-gray-900/80 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded border border-gray-700">
+                    Archived
+                  </span>
+                </div>
+              )}
+
+              <div className="flex gap-4 mb-4">
+                {product.imageUrl ? (
+                  <img src={product.imageUrl} alt={product.title} className="w-16 h-16 object-cover rounded-xl border border-card-border" />
+                ) : (
+                  <div className="w-16 h-16 bg-white/5 rounded-xl border border-card-border flex items-center justify-center">
+                    <CubeIcon className="w-8 h-8 text-gray-600" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-bold text-lg truncate" title={product.title}>{product.title}</h3>
+                  <p className="text-sm text-purple-400 font-medium">
+                    {formatCurrency(Number(product.price), currency)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 mb-6">
+                <div className="flex items-center gap-2 text-sm">
+                  <BuildingStorefrontIcon className="w-4 h-4 text-gray-500" />
+                  <span className="text-gray-400">Seller:</span>
+                  <span className="text-white truncate max-w-[150px]">{product.seller.firstName} {product.seller.lastName}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-500 italic">
+                  <span>{product.seller.email}</span>
+                </div>
+                <div className="flex justify-between text-xs pt-2 border-t border-white/5">
+                  <div className="text-gray-500">
+                    Stock: <span className="text-gray-300 font-mono">{product.stock}</span>
+                  </div>
+                  <div className="text-gray-500">
+                    Sales: <span className="text-gray-300 font-mono">{product._count.orderItems}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => handleDeleteClick(product)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all border ${product.isDeleted
+                    ? 'bg-red-500/10 hover:bg-red-500/20 text-red-500 border-red-500/20'
+                    : 'bg-red-500 hover:bg-red-600 text-white border-transparent'
+                    }`}
+                >
+                  {product.isDeleted ? 'Permanent Delete' : 'Delete'}
+                </button>
+                <Link
+                  href={`/products/${product.id}`}
+                  className="px-3 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg border border-card-border transition-all flex items-center justify-center"
+                >
+                  View
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Admin Delete Modal */}
+      <DeleteListingModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleConfirmDelete}
+        productTitle={productToDelete?.title || ''}
+        isAdmin={true}
+        orderCount={productToDelete?._count.orderItems || 0}
+        isLoading={isDeleting}
+      />
     </div>
   )
 }
