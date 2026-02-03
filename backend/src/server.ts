@@ -95,7 +95,7 @@ app.use('/api/withdrawals', withdrawalRoutes)
 app.use('/api/referrals', referralRoutes)
 app.use('/api/disputes', disputeRoutes)
 app.use('/api/exchange', exchangeRateRoutes)
-app.use('/api/products', productKeyRoutes)
+app.use('/api', productKeyRoutes)
 app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 

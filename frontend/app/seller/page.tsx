@@ -27,6 +27,7 @@ import { formatCurrency, getCurrencySymbol, CURRENCIES } from '@/src/lib/currenc
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
+import DeleteListingModal from '@/src/components/DeleteListingModal'
 
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
@@ -223,6 +224,12 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const [showKeyUpload, setShowKeyUpload] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<any>(null)
   const [manageKeysProduct, setManageKeysProduct] = useState<any>(null)
+
+  // Delete Modal state
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [productToDelete, setProductToDelete] = useState<any>(null)
+  const [deleteValidationErrors, setDeleteValidationErrors] = useState<string[]>([])
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const [keyText, setKeyText] = useState('')
   const [uploadingKeys, setUploadingKeys] = useState(false)
@@ -462,14 +469,32 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this product?')) return
+  const handleDelete = (product: any) => {
+    setProductToDelete(product)
+    setDeleteValidationErrors([])
+    setIsDeleteModalOpen(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!productToDelete) return
+
+    setIsDeleting(true)
+    setDeleteValidationErrors([])
+
     try {
-      await api.delete(`/products/${id}`)
+      await api.delete(`/products/${productToDelete.id}`)
+      snackbar.success('Product deleted successfully')
+      setIsDeleteModalOpen(false)
+      setProductToDelete(null)
       fetchListings()
-      snackbar.success('Product deleted')
     } catch (error: any) {
-      handleError(error, 'Failed to delete product')
+      if (error.response?.status === 400 && error.response.data.reasons) {
+        setDeleteValidationErrors(error.response.data.reasons)
+      } else {
+        handleError(error, 'Failed to delete product')
+      }
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -765,7 +790,17 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       ) : listings.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listings.map((listing) => (
-            <div key={listing.id} className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all">
+            <div key={listing.id} className={`glass rounded-2xl p-6 border transition-all relative overflow-hidden ${listing.isDeleted
+                ? 'border-gray-700 opacity-75 grayscale-[0.5]'
+                : 'border-card-border hover:border-purple-800/70'
+              }`}>
+              {listing.isDeleted && (
+                <div className="absolute top-4 right-4 z-10">
+                  <span className="px-2 py-1 bg-gray-900/80 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded border border-gray-700 backdrop-blur-sm">
+                    Archived
+                  </span>
+                </div>
+              )}
               {listing.imageUrl && (
                 <img
                   src={listing.imageUrl}
@@ -785,7 +820,11 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleUploadKeys(listing)}
-                    className="flex-1 px-2 py-2 bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 rounded-lg transition-colors border border-cyan-600/30 flex items-center justify-center gap-2 text-sm"
+                    disabled={listing.isDeleted}
+                    className={`flex-1 px-2 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 text-sm ${listing.isDeleted
+                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                        : 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 border-cyan-600/30'
+                      }`}
                   >
                     <PlusIcon className="w-4 h-4" />
                     Add Keys
@@ -794,24 +833,32 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                     onClick={() => handleManageKeys(listing)}
                     className="flex-1 px-2 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg transition-colors border border-blue-600/30 flex items-center justify-center gap-2 text-sm"
                   >
-                    <Squares2X2Icon className="w-4 h-4" /> {/* Using generic icon, maybe ListBullet */}
+                    <Squares2X2Icon className="w-4 h-4" />
                     Manage
                   </button>
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleEdit(listing)}
-                    className="flex-1 px-4 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 rounded-lg transition-colors border border-purple-600/30 flex items-center justify-center gap-2"
+                    disabled={listing.isDeleted}
+                    className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
+                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                        : 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 border-purple-600/30'
+                      }`}
                   >
                     <PencilIcon className="w-4 h-4" />
                     Edit
                   </button>
                   <button
-                    onClick={() => handleDelete(listing.id)}
-                    className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30 flex items-center justify-center gap-2"
+                    onClick={() => handleDelete(listing)}
+                    disabled={listing.isDeleted}
+                    className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
+                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                        : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30'
+                      }`}
                   >
                     <TrashIcon className="w-4 h-4" />
-                    Delete
+                    {listing.isDeleted ? 'Deleted' : 'Delete'}
                   </button>
                 </div>
               </div>
@@ -824,6 +871,15 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
           <p className="text-gray-400">No listings yet</p>
         </div>
       )}
+      {/* Delete Listing Modal */}
+      <DeleteListingModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleConfirmDelete}
+        productTitle={productToDelete?.title || ''}
+        validationErrors={deleteValidationErrors}
+        isLoading={isDeleting}
+      />
     </div>
   )
 }

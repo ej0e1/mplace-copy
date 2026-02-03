@@ -8,7 +8,7 @@ const router = express.Router()
 
 // Upload keys for a product (seller only)
 router.post(
-  '/:productId/keys',
+  '/products/:productId/keys',
   authenticate,
   requireSeller,
   sanitizeInput,
@@ -36,6 +36,10 @@ router.post(
 
       if (product.sellerId !== req.userId) {
         return res.status(403).json({ error: 'Not authorized' })
+      }
+
+      if (product.isDeleted) {
+        return res.status(400).json({ error: 'Cannot upload keys to a deleted product' })
       }
 
       // Process keys: split, trim, deduplicate
@@ -124,7 +128,7 @@ router.post(
 
 
 // Get keys for a product (seller or admin)
-router.get('/:productId/keys', authenticate, async (req: AuthRequest, res) => {
+router.get('/products/:productId/keys', authenticate, async (req: AuthRequest, res) => {
   try {
     const { productId } = req.params
 

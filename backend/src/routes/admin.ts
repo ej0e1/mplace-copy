@@ -408,7 +408,7 @@ router.get('/stats', async (req: AuthRequest, res) => {
     const [users, sellers, products, orders, totalRevenue, pendingWithdrawals, pendingSellerApplications] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { isSeller: true } }),
-      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({ where: { isActive: true, isDeleted: false } }),
       prisma.order.count(),
       prisma.order.aggregate({
         _sum: {
