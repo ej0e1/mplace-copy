@@ -30,6 +30,7 @@ import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
+import { useCategoryStore } from '@/src/store/category'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import DeleteListingModal from '@/src/components/DeleteListingModal'
 
@@ -486,25 +487,13 @@ function UsersTab() {
 
 function CategoriesTab() {
   const snackbar = useSnackbar()
-  const [categories, setCategories] = useState<any[]>([])
+  const { categories, fetchCategories, loading } = useCategoryStore()
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', slug: '', description: '' })
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     fetchCategories()
-  }, [])
-
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/categories')
-      setCategories(res.data)
-    } catch (error) {
-      console.error('Failed to fetch categories:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [fetchCategories])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -512,7 +501,7 @@ function CategoriesTab() {
       await api.post('/categories', formData)
       setShowForm(false)
       setFormData({ name: '', slug: '', description: '' })
-      fetchCategories()
+      fetchCategories(true)
       snackbar.success('Category created')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to create category')
@@ -523,7 +512,7 @@ function CategoriesTab() {
     if (!confirm('Are you sure?')) return
     try {
       await api.delete(`/categories/${id}`)
-      fetchCategories()
+      fetchCategories(true)
       snackbar.success('Category deleted')
     } catch (error) {
       snackbar.error('Failed to delete category')

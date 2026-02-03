@@ -13,6 +13,7 @@ import { useCurrencyStore } from '@/src/store/currency'
 import { formatCurrency, getCurrencySymbol } from '@/src/lib/currency'
 import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
+import { useCategoryStore } from '@/src/store/category'
 
 interface Product {
   id: string
@@ -48,7 +49,7 @@ const ALL_CATEGORY = { name: 'All', slug: 'all' }
 export default function MarketplacePage() {
   const router = useRouter()
   const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
+  const { categories, fetchCategories } = useCategoryStore()
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('popular')
@@ -61,8 +62,8 @@ export default function MarketplacePage() {
 
   useEffect(() => {
     fetchCategories()
-    fetchProducts()
-  }, [])
+    // NOTE: fetchProducts() is handled by the useEffect watching [selectedCategory, search, sort]
+  }, [fetchCategories])
 
   useEffect(() => {
     if (products.length > 0 && buyerCurrency) {
@@ -117,14 +118,7 @@ export default function MarketplacePage() {
     fetchProducts()
   }, [selectedCategory, search, sort])
 
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/categories')
-      setCategories(res.data)
-    } catch (error) {
-      console.error('Failed to fetch categories:', error)
-    }
-  }
+
 
   const fetchProducts = async () => {
     setLoading(true)
@@ -179,16 +173,16 @@ export default function MarketplacePage() {
         {/* Category Navigation */}
         <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto scrollbar-hide pb-2 sm:pb-0">
-            {displayCategories.map((cat) => (
+            {displayCategories.map((c: any) => (
               <button
-                key={cat.slug}
-                onClick={() => setSelectedCategory(cat.slug)}
-                className={`px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap border ${selectedCategory === cat.slug
-                    ? 'bg-accent-cyan text-black border-accent-cyan'
-                    : 'text-gray-400 hover:text-white border-card-border hover:border-gray-500 bg-card'
+                key={c.slug}
+                onClick={() => setSelectedCategory(c.slug)}
+                className={`px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap border ${selectedCategory === c.slug
+                  ? 'bg-accent-cyan text-black border-accent-cyan'
+                  : 'text-gray-400 hover:text-white border-card-border hover:border-gray-500 bg-card'
                   }`}
               >
-                {cat.name}
+                {c.name}
               </button>
             ))}
           </div>
@@ -288,8 +282,8 @@ export default function MarketplacePage() {
                       href={`/sellers/${product.seller.id}`}
                       onClick={(e) => e.stopPropagation()}
                       className={`transition-colors ${product.seller.isAdmin
-                          ? 'text-amber-400 font-semibold drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                          : 'hover:text-accent-cyan'
+                        ? 'text-amber-400 font-semibold drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
+                        : 'hover:text-accent-cyan'
                         }`}
                     >
                       {product.seller.firstName} {product.seller.lastName}

@@ -28,6 +28,7 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
 import DeleteListingModal from '@/src/components/DeleteListingModal'
+import { useCategoryStore } from '@/src/store/category'
 
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
@@ -215,6 +216,7 @@ function StatCard({ title, value, icon: Icon, gradient }: {
 function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
   const { user } = useAuthStore()
+  const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -254,12 +256,12 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
     warrantyHours: 24,
   })
-  const [categories, setCategories] = useState<any[]>([])
+
 
   useEffect(() => {
     fetchListings()
     fetchCategories()
-  }, [])
+  }, [fetchCategories])
 
   // Process keys whenever text or auto-format changes
   useEffect(() => {
@@ -308,14 +310,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     }
   }
 
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get('/categories')
-      setCategories(res.data)
-    } catch (error) {
-      console.error('Failed to fetch categories:', error)
-    }
-  }
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -609,7 +604,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
               >
                 <option value="">Select category</option>
-                {categories.map((cat) => (
+                {categories.map((cat: any) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
                   </option>

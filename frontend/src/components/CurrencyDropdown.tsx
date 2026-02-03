@@ -38,8 +38,11 @@ export default function CurrencyDropdown() {
   }, [])
 
   useEffect(() => {
-    fetchPlatformDefault()
-  }, [fetchPlatformDefault])
+    // Only fetch if not already initialized to prevent redundant fetches on every page mount
+    if (!currency) {
+      fetchPlatformDefault()
+    }
+  }, [fetchPlatformDefault, currency])
 
   const handleSelect = (code: string) => {
     setCurrency(code)
@@ -64,9 +67,8 @@ export default function CurrencyDropdown() {
             <button
               key={curr.code}
               onClick={() => handleSelect(curr.code)}
-              className={`w-full px-4 py-2.5 text-left text-sm hover:bg-white/5 transition-colors flex items-center justify-between ${
-                currency === curr.code ? 'text-accent-cyan bg-accent-cyan/10' : 'text-gray-300'
-              }`}
+              className={`w-full px-4 py-2.5 text-left text-sm hover:bg-white/5 transition-colors flex items-center justify-between ${currency === curr.code ? 'text-accent-cyan bg-accent-cyan/10' : 'text-gray-300'
+                }`}
             >
               <span className="flex items-center gap-2">
                 <span className="font-medium">{curr.code}</span>

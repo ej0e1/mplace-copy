@@ -6,8 +6,10 @@ const fetcher = (url: string) => api.get(url).then((res) => res.data)
 
 export function useAdminNotifications() {
   const { data, error, mutate } = useSWR('/admin/notifications/counts', fetcher, {
-    refreshInterval: 15000, // Poll every 15 seconds
-    revalidateOnFocus: true,
+    refreshInterval: 30000, // Poll every 30 seconds
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    dedupingInterval: 20000,
   })
 
   // Function to mark notifications as viewed
@@ -38,8 +40,10 @@ export function useAdminNotifications() {
 
 export function useSellerNotifications() {
   const { data, error, mutate } = useSWR('/seller/notifications/counts', fetcher, {
-    refreshInterval: 15000, // Poll every 15 seconds
-    revalidateOnFocus: true,
+    refreshInterval: 30000, // Poll every 30 seconds
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    dedupingInterval: 20000,
   })
 
   return {
