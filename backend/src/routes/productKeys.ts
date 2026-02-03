@@ -122,12 +122,13 @@ router.post(
   }
 )
 
-// Get keys for a product (seller only)
-router.get('/:productId/keys', authenticate, requireSeller, async (req: AuthRequest, res) => {
+
+// Get keys for a product (seller or admin)
+router.get('/:productId/keys', authenticate, async (req: AuthRequest, res) => {
   try {
     const { productId } = req.params
 
-    // Verify product belongs to seller
+    // Verify product exists
     const product = await prisma.product.findUnique({
       where: { id: productId },
     })
@@ -136,7 +137,8 @@ router.get('/:productId/keys', authenticate, requireSeller, async (req: AuthRequ
       return res.status(404).json({ error: 'Product not found' })
     }
 
-    if (product.sellerId !== req.userId) {
+    // Allow if admin or owner
+    if (!req.isAdmin && product.sellerId !== req.userId) {
       return res.status(403).json({ error: 'Not authorized' })
     }
 
@@ -164,47 +166,139 @@ router.get('/:productId/keys', authenticate, requireSeller, async (req: AuthRequ
       orderBy: { createdAt: 'desc' },
     })
 
-    res.json(keys)
+    // Mask keys for non-admin users
+    const sanitizedKeys = keys.map((key) => {
+      if (req.isAdmin) return key
+
+      // Mask key value: show first 4 chars, mask the rest
+      const maskedValue = key.keyValue.length > 8
+        ? `${key.keyValue.substring(0, 4)}...${key.keyValue.slice(-4)}`
+        : '********'
+
+      return {
+        ...key,
+        keyValue: maskedValue
+      }
+    })
+
+    res.json(sanitizedKeys)
   } catch (error) {
     console.error('Get keys error:', error)
     res.status(500).json({ error: 'Failed to fetch keys' })
   }
 })
 
-// Get key statistics for a product
-router.get('/:productId/keys/stats', authenticate, requireSeller, async (req: AuthRequest, res) => {
+// Update a key (Admin only)
+router.put('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
   try {
-    const { productId } = req.params
+    if (!req.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' })
+    }
 
-    // Verify product belongs to seller
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
+    const { keyId } = req.params
+    const { keyValue, status } = req.body
+
+    const key = await prisma.productKey.findUnique({
+      where: { id: keyId },
     })
 
-    if (!product) {
-      return res.status(404).json({ error: 'Product not found' })
+    if (!key) {
+      return res.status(404).json({ error: 'Key not found' })
     }
 
-    if (product.sellerId !== req.userId) {
-      return res.status(403).json({ error: 'Not authorized' })
+    // Check for duplicates if changing value
+    if (keyValue && keyValue !== key.keyValue) {
+      const existing = await prisma.productKey.findUnique({
+        where: {
+          productId_keyValue: {
+            productId: key.productId,
+            keyValue,
+          },
+        },
+      })
+      if (existing) {
+        return res.status(400).json({ error: 'Key value already exists for this product' })
+      }
     }
 
-    const [available, sold, total] = await Promise.all([
-      prisma.productKey.count({
-        where: { productId, status: 'available' },
-      }),
-      prisma.productKey.count({
-        where: { productId, status: 'sold' },
-      }),
-      prisma.productKey.count({
-        where: { productId },
-      }),
-    ])
+    const updatedKey = await prisma.productKey.update({
+      where: { id: keyId },
+      data: {
+        keyValue: keyValue || undefined,
+        status: status || undefined,
+      },
+    })
 
-    res.json({ available, sold, total })
+    // If status changed to/from 'available', update stock
+    if (status && status !== key.status) {
+      const availableKeysCount = await prisma.productKey.count({
+        where: {
+          productId: key.productId,
+          status: 'available',
+        },
+      })
+      await prisma.product.update({
+        where: { id: key.productId },
+        data: { stock: availableKeysCount },
+      })
+    }
+
+    res.json(updatedKey)
   } catch (error) {
-    console.error('Get key stats error:', error)
-    res.status(500).json({ error: 'Failed to fetch key statistics' })
+    console.error('Update key error:', error)
+    res.status(500).json({ error: 'Failed to update key' })
+  }
+})
+
+// Delete a key (Admin or Seller if unsold)
+router.delete('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const { keyId } = req.params
+
+    const key = await prisma.productKey.findUnique({
+      where: { id: keyId },
+      include: { product: true },
+    })
+
+    if (!key) {
+      return res.status(404).json({ error: 'Key not found' })
+    }
+
+    // Permission check
+    // 1. Admin can always delete
+    // 2. Seller can delete ONLY if it's their product AND key is available (not sold)
+    if (!req.isAdmin) {
+      if (key.product.sellerId !== req.userId) {
+        return res.status(403).json({ error: 'Not authorized' })
+      }
+      if (key.status !== 'available') {
+        return res.status(403).json({ error: 'Cannot delete sold keys. Please contact support.' })
+      }
+    }
+
+    // Delete in transaction to update stock
+    await prisma.$transaction(async (tx) => {
+      await tx.productKey.delete({
+        where: { id: keyId },
+      })
+
+      const availableKeysCount = await tx.productKey.count({
+        where: {
+          productId: key.productId,
+          status: 'available',
+        },
+      })
+
+      await tx.product.update({
+        where: { id: key.productId },
+        data: { stock: availableKeysCount },
+      })
+    })
+
+    res.json({ success: true, message: 'Key deleted successfully' })
+  } catch (error) {
+    console.error('Delete key error:', error)
+    res.status(500).json({ error: 'Failed to delete key' })
   }
 })
 

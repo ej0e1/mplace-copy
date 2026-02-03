@@ -201,6 +201,7 @@ function StatCard({ title, value, icon: Icon, gradient }: {
 
 function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
+  const { user } = useAuthStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -209,6 +210,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   // Enhanced Key Upload State
   const [showKeyUpload, setShowKeyUpload] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<any>(null)
+  const [manageKeysProduct, setManageKeysProduct] = useState<any>(null)
+
   const [keyText, setKeyText] = useState('')
   const [uploadingKeys, setUploadingKeys] = useState(false)
   const [dragActive, setDragActive] = useState(false)
@@ -365,6 +368,10 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     setShowKeyUpload(true)
   }
 
+  const handleManageKeys = (product: any) => {
+    setManageKeysProduct(product)
+  }
+
   // Drag and Drop Handlers
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault()
@@ -400,7 +407,6 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     e.preventDefault()
     if (!selectedProduct || !keyText.trim()) return
 
-    // Get lines to upload - if autoFormat is on, use processed lines
     const keysToUpload = autoFormat
       ? previewStats.lines.join('\n')
       : keyText
@@ -411,14 +417,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
         keys: keysToUpload,
       })
 
-      // Smart cleanup: Remove successfully inserted keys
       const inserted = new Set(res.data.insertedKeys || [])
-
-      // Calculate remaining text
-      // We process the ORIGINAL text (or current textarea state) line by line
-      // and keep anything that WASN'T in insertedKeys.
-      // This preserves comments/formatting for failed lines if autoFormat was off,
-      // or at least preserves the specific duplicates/failed lines.
       const currentLines = keyText.split(/\r?\n/)
       const remainingLines = currentLines.filter(line => {
         const trimmed = line.trim()
@@ -429,12 +428,10 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       setKeyText(newText)
 
       if (newText.length === 0) {
-        // If everything uploaded, close modal
         snackbar.success(res.data.message || 'All keys uploaded!')
         setShowKeyUpload(false)
         setSelectedProduct(null)
       } else {
-        // If some remain, show summary but keep modal open
         snackbar.success(`Uploaded ${res.data.inserted}. ${res.data.skipped} duplicates skipped. Check remaining items.`)
       }
 
@@ -704,6 +701,18 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
         </div>
       )}
 
+      {/* Manage Keys Modal */}
+      {manageKeysProduct && (
+        <ManageKeysModal
+          product={manageKeysProduct}
+          onClose={() => {
+            setManageKeysProduct(null)
+            fetchListings() // Refresh stock when closing management modal
+          }}
+          isAdmin={user?.isAdmin}
+        />
+      )}
+
       {loading ? (
         <div className="text-center py-12">Loading...</div>
       ) : listings.length > 0 ? (
@@ -726,13 +735,22 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 Stock: {listing.stock} {listing.stock === 0 && <span className="text-orange-400">(Upload keys to increase stock)</span>}
               </p>
               <div className="flex flex-col gap-2">
-                <button
-                  onClick={() => handleUploadKeys(listing)}
-                  className="w-full px-4 py-2 bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 rounded-lg transition-colors border border-cyan-600/30 flex items-center justify-center gap-2"
-                >
-                  <PlusIcon className="w-4 h-4" />
-                  Upload Keys / Accounts
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleUploadKeys(listing)}
+                    className="flex-1 px-2 py-2 bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 rounded-lg transition-colors border border-cyan-600/30 flex items-center justify-center gap-2 text-sm"
+                  >
+                    <PlusIcon className="w-4 h-4" />
+                    Add Keys
+                  </button>
+                  <button
+                    onClick={() => handleManageKeys(listing)}
+                    className="flex-1 px-2 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg transition-colors border border-blue-600/30 flex items-center justify-center gap-2 text-sm"
+                  >
+                    <Squares2X2Icon className="w-4 h-4" /> {/* Using generic icon, maybe ListBullet */}
+                    Manage
+                  </button>
+                </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleEdit(listing)}
@@ -759,6 +777,180 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
           <p className="text-gray-400">No listings yet</p>
         </div>
       )}
+    </div>
+  )
+}
+
+function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose: () => void, isAdmin?: boolean }) {
+  const snackbar = useSnackbar()
+  const [keys, setKeys] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editingKey, setEditingKey] = useState<any>(null)
+
+  // Edit Form
+  const [editValue, setEditValue] = useState('')
+  const [editStatus, setEditStatus] = useState('')
+
+  useEffect(() => {
+    fetchKeys()
+  }, [product])
+
+  const fetchKeys = async () => {
+    try {
+      const res = await api.get(`/products/${product.id}/keys`)
+      setKeys(res.data)
+    } catch (error) {
+      console.error('Failed to fetch keys', error)
+      snackbar.error('Failed to load keys')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDeleteKey = async (keyId: string) => {
+    if (!confirm('Are you sure you want to delete this key? This cannot be undone.')) return
+
+    try {
+      await api.delete(`/keys/${keyId}`)
+      snackbar.success('Key deleted successfully')
+      fetchKeys()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete key')
+    }
+  }
+
+  const startEdit = (key: any) => {
+    setEditingKey(key)
+    setEditValue(key.keyValue)
+    setEditStatus(key.status)
+  }
+
+  const saveEdit = async () => {
+    try {
+      await api.put(`/keys/${editingKey.id}`, {
+        keyValue: editValue,
+        status: editStatus
+      })
+      snackbar.success('Key updated successfully')
+      setEditingKey(null)
+      fetchKeys()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to update key')
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="glass rounded-2xl p-6 border border-card-border max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between mb-6 flex-shrink-0">
+          <div>
+            <h3 className="text-xl font-semibold">Manage Inventory</h3>
+            <p className="text-sm text-gray-400">{product.title}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-white">
+            <XMarkIcon className="w-6 h-6" />
+          </button>
+        </div>
+
+        {editingKey ? (
+          <div className="flex-1 overflow-y-auto mb-4">
+            <div className="bg-white/5 p-4 rounded-xl border border-card-border">
+              <h4 className="font-semibold mb-4 text-purple-400">Edit Key (Admin)</h4>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm text-gray-400 mb-1">Value</label>
+                  <input
+                    type="text"
+                    value={editValue}
+                    onChange={e => setEditValue(e.target.value)}
+                    className="w-full px-3 py-2 bg-black/20 border border-gray-600 rounded text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-400 mb-1">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={e => setEditStatus(e.target.value)}
+                    className="w-full px-3 py-2 bg-black/20 border border-gray-600 rounded text-white"
+                  >
+                    <option value="available">Available</option>
+                    <option value="sold">Sold</option>
+                    <option value="disabled">Disabled</option>
+                  </select>
+                </div>
+                <div className="flex gap-2 justify-end mt-4">
+                  <button onClick={() => setEditingKey(null)} className="px-4 py-2 hover:bg-white/10 rounded">Cancel</button>
+                  <button onClick={saveEdit} className="px-4 py-2 bg-purple-600 rounded">Save Changes</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto min-h-0">
+            {loading ? (
+              <div className="text-center py-8">Loading...</div>
+            ) : keys.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">No keys uploaded yet.</div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-white/5 sticky top-0 backdrop-blur-md">
+                  <tr>
+                    <th className="p-3 text-sm font-medium text-gray-400">Value (Masked)</th>
+                    <th className="p-3 text-sm font-medium text-gray-400">Status</th>
+                    <th className="p-3 text-sm font-medium text-gray-400">Added</th>
+                    <th className="p-3 text-sm font-medium text-gray-400 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-800">
+                  {keys.map((key) => (
+                    <tr key={key.id} className="hover:bg-white/5 transition-colors">
+                      <td className="p-3 font-mono text-sm max-w-xs truncate" title={isAdmin ? key.keyValue : 'Masked'}>
+                        {key.keyValue}
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-1 rounded text-xs font-medium border ${key.status === 'available' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                            key.status === 'sold' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                              'bg-gray-500/10 text-gray-400 border-gray-500/20'
+                          }`}>
+                          {key.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-sm text-gray-500">
+                        {new Date(key.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex justify-end gap-2">
+                          {isAdmin && (
+                            <button
+                              onClick={() => startEdit(key)}
+                              className="p-1 text-blue-400 hover:bg-blue-400/10 rounded"
+                              title="Edit (Admin)"
+                            >
+                              <PencilIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                          {/* Delete button: Visible if Admin OR (Seller & Available) */}
+                          {(isAdmin || key.status === 'available') ? (
+                            <button
+                              onClick={() => handleDeleteKey(key.id)}
+                              className="p-1 text-red-400 hover:bg-red-400/10 rounded"
+                              title="Delete"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <span className="p-1 w-6 inline-block"></span> // Placeholder
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
