@@ -49,7 +49,7 @@ router.post(
           if (!product) {
             throw new Error(`Product ${item.productId} not found`)
           }
-          
+
           // Check key availability (if product uses keys)
           const keyCount = await tx.productKey.count({
             where: {
@@ -57,10 +57,10 @@ router.post(
               status: 'available',
             },
           })
-          
+
           // Use key count if available, otherwise fall back to stock
           const availableStock = keyCount > 0 ? keyCount : product.stock
-          
+
           if (availableStock < item.quantity) {
             throw new Error(`Insufficient stock for ${product.title}`)
           }
@@ -190,7 +190,7 @@ router.post(
           // Assign keys and update stock for each order item
           for (const orderItem of order.items) {
             const product = orderItem.product
-            
+
             // Check if product has keys
             const hasKeys = await tx.productKey.count({
               where: {
@@ -208,7 +208,7 @@ router.post(
                   orderItem.quantity,
                   orderItem.id
                 )
-                
+
                 // Update stock to match available keys
                 const availableKeysCount = await tx.productKey.count({
                   where: {
@@ -216,7 +216,7 @@ router.post(
                     status: 'available',
                   },
                 })
-                
+
                 await tx.product.update({
                   where: { id: product.id },
                   data: { stock: availableKeysCount },
@@ -326,6 +326,10 @@ router.post(
         }
 
         return createdOrders
+
+      }, {
+        maxWait: 5000, // Wait up to 5s to get a transaction
+        timeout: 20000, // Allow transaction to run for 20s (default is 5s)
       })
 
       res.status(201).json(orders)
