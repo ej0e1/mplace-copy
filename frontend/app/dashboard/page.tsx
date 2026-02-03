@@ -666,86 +666,104 @@ function LibraryTab() {
                   </div>
                 )}
 
-                {/* Digital Keys Section (Auto Delivery) */}
-                {!isCancelled && item.deliveryType === 'MANUAL' ? (
+                {/* Unified Delivery Card (AUTO + MANUAL) */}
+                {!isCancelled && (
                   <div className="mb-3 p-4 bg-purple-900/10 rounded-lg border border-purple-800/30">
                     <div className="flex items-center gap-2 mb-2">
-                      <TruckIcon className="w-4 h-4 text-purple-400" />
-                      <p className="text-xs font-semibold text-purple-300 uppercase tracking-wide">
-                        Manual Delivery
-                      </p>
+                      {item.deliveryType === 'MANUAL' ? (
+                        <>
+                          <TruckIcon className="w-4 h-4 text-purple-400" />
+                          <p className="text-xs font-semibold text-purple-300 uppercase tracking-wide">
+                            Manual Delivery
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <BoltIcon className="w-4 h-4 text-yellow-400" />
+                          <p className="text-xs font-semibold text-yellow-300 uppercase tracking-wide">
+                            Instant Delivery
+                          </p>
+                        </>
+                      )}
                     </div>
-                    {item.orderStatus === 'completed' || item.status === 'completed' || item.deliveryStatus === 'DELIVERED' || item.deliveredAt ? (
+
+                    {/* Check Delivery Status */}
+                    {(item.orderStatus === 'completed' || item.status === 'completed' || item.deliveryStatus === 'DELIVERED' || item.deliveredAt) ? (
                       <div>
-                        <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium">
-                          ✓ Delivered
+                        <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium flex items-center gap-2 w-fit">
+                          <CheckCircleIcon className="w-4 h-4" />
+                          Delivered
                         </span>
                         {item.deliveredAt && (
                           <p className="text-xs text-gray-500 mt-2">
                             Delivered on: {new Date(item.deliveredAt).toLocaleString()}
                           </p>
                         )}
-                        {item.deliveryContent && (
-                          <div className="mt-3 bg-black/30 p-4 rounded-lg border border-card-border">
-                            <div className="flex justify-between items-start gap-4">
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Delivery Content:</p>
-                                <pre className="text-sm text-white font-mono whitespace-pre-wrap break-words">{item.deliveryContent}</pre>
+
+                        {/* Content / Keys */}
+                        <div className="mt-3 space-y-3">
+                          {/* Manual Content */}
+                          {item.deliveryContent && (
+                            <div className="bg-black/30 p-4 rounded-lg border border-card-border">
+                              <div className="flex justify-between items-start gap-4">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Delivery Content:</p>
+                                  <pre className="text-sm text-white font-mono whitespace-pre-wrap break-words">{item.deliveryContent}</pre>
+                                </div>
+                                <button
+                                  onClick={() => copyToClipboard(item.deliveryContent)}
+                                  className="p-2 hover:bg-white/10 rounded-lg transition-colors text-gray-400 hover:text-white"
+                                  title="Copy content"
+                                >
+                                  <ClipboardDocumentListIcon className="w-5 h-5" />
+                                </button>
                               </div>
-                              <button
-                                onClick={() => copyToClipboard(item.deliveryContent)}
-                                className="p-2 hover:bg-white/10 rounded-lg transition-colors text-gray-400 hover:text-white"
-                                title="Copy content"
-                              >
-                                <ClipboardDocumentListIcon className="w-5 h-5" />
-                              </button>
                             </div>
-                          </div>
-                        )}
+                          )}
+
+                          {/* Auto Keys */}
+                          {item.keys && item.keys.length > 0 && (
+                            <div className="space-y-2">
+                              {item.keys.map((key: any, idx: number) => (
+                                <div key={idx} className="bg-black/30 p-3 rounded-lg border border-card-border flex items-start justify-between gap-3">
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Key {idx + 1}:</p>
+                                    <code className="text-sm text-green-400 font-mono break-all block">{key.value}</code>
+                                  </div>
+                                  <button
+                                    onClick={() => copyToClipboard(key.value)}
+                                    className="flex-shrink-0 p-2 hover:bg-white/10 rounded transition-colors"
+                                    title="Copy key"
+                                  >
+                                    <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Fallback if delivered but no content (Edge case) */}
+                          {!item.deliveryContent && (!item.keys || item.keys.length === 0) && (
+                            <p className="text-xs text-gray-500 italic">No additional content. Delivery confirmed.</p>
+                          )}
+                        </div>
                       </div>
                     ) : (
+                      /* PENDING STATE */
                       <div>
-                        <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium">
+                        <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium flex items-center gap-2 w-fit">
+                          <ClockIcon className="w-4 h-4" />
                           Pending Delivery
                         </span>
                         <p className="text-xs text-gray-400 mt-2 italic">
-                          Seller will deliver your item shortly
+                          {item.deliveryType === 'MANUAL'
+                            ? "Seller will deliver your item shortly."
+                            : "Processing your instant delivery..."}
                         </p>
                       </div>
                     )}
                   </div>
-                ) : !isCancelled ? (
-                  item.keys && item.keys.length > 0 ? (
-                    <div className="mb-3 p-4 bg-purple-900/20 rounded-lg border border-purple-800/30">
-                      <p className="text-xs font-semibold text-purple-300 mb-2 uppercase tracking-wide">
-                        Digital Keys ({item.keys.length})
-                      </p>
-                      <div className="space-y-2">
-                        {item.keys.map((key: any, idx: number) => (
-                          <div key={idx} className="bg-black/30 p-2 rounded border border-card-border flex items-start justify-between gap-2">
-                            <div className="flex-1 min-w-0">
-                              <code className="text-sm text-green-400 font-mono break-all">{key.value}</code>
-                              {key.deliveredAt && (
-                                <p className="text-xs text-gray-500 mt-1">
-                                  Delivered: {new Date(key.deliveredAt).toLocaleString()}
-                                </p>
-                              )}
-                            </div>
-                            <button
-                              onClick={() => copyToClipboard(key.value)}
-                              className="flex-shrink-0 p-1.5 hover:bg-white/10 rounded transition-colors"
-                              title="Copy key"
-                            >
-                              <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-500 mb-3 italic">No digital keys available</p>
-                  )
-                ) : null}
+                )}
 
                 {/* Dispute Resolution Section */}
                 {isResolved && (
