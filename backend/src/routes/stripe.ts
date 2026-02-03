@@ -5,6 +5,7 @@ import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
+import { orderService } from '../services/orderService'
 
 const router = express.Router()
 
@@ -166,209 +167,22 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }),
         const userId = session.metadata.userId
         const orderData = JSON.parse(session.metadata.orderData || '{}')
 
-        // Create order using the order creation logic
-        // This should match the order creation route
+        // Create order using shared service
+        // This ensures consistant delivery logic with wallet purchases
         const { items } = orderData
 
-        await prisma.$transaction(async (tx) => {
-          const productIds = items.map((item: any) => item.productId)
-          const products = await tx.product.findMany({
-            where: {
-              id: { in: productIds },
-              isActive: true,
-            },
-          })
+        // Re-construct clean items array for service
+        const cleanItems = items.map((item: any) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          price: item.price
+        }))
 
-          let totalAmount = 0
-          const orderItems: any[] = []
-
-          for (const item of items) {
-            const product = products.find((p) => p.id === item.productId)
-            if (!product) {
-              throw new Error('Product not found')
-            }
-
-            // Check key availability (if product uses keys)
-            const keyCount = await tx.productKey.count({
-              where: {
-                productId: product.id,
-                status: 'available',
-              },
-            })
-
-            // Use key count if available, otherwise fall back to stock
-            const availableStock = keyCount > 0 ? keyCount : product.stock
-
-            if (availableStock < item.quantity) {
-              throw new Error('Product unavailable')
-            }
-            const itemTotal = Number(product.price) * item.quantity
-            totalAmount += itemTotal
-            orderItems.push({
-              productId: product.id,
-              quantity: item.quantity,
-              price: product.price,
-              sellerId: product.sellerId,
-            })
-          }
-
-          const platformConfig = await tx.platformConfig.findFirst()
-          const platformFeePercent = platformConfig
-            ? Number(platformConfig.platformFee)
-            : 5
-          const platformFee = (totalAmount * platformFeePercent) / 100
-
-          const sellerGroups = new Map<string, typeof orderItems>()
-          for (const item of orderItems) {
-            if (!sellerGroups.has(item.sellerId)) {
-              sellerGroups.set(item.sellerId, [])
-            }
-            sellerGroups.get(item.sellerId)!.push(item)
-          }
-
-          for (const [sellerId, sellerItems] of sellerGroups.entries()) {
-            // Check if any item in this seller's order is MANUAL delivery
-            const hasManualDelivery = sellerItems.some(item => {
-              const product = products.find(p => p.id === item.productId)
-              return product?.deliveryType === 'MANUAL'
-            })
-
-            const sellerTotal = sellerItems.reduce(
-              (sum, item) => sum + Number(item.price) * item.quantity,
-              0
-            )
-            const sellerPlatformFee = (sellerTotal * platformFeePercent) / 100
-            const sellerSellerAmount = sellerTotal - sellerPlatformFee
-
-            // Set status based on delivery type
-            const orderStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
-            const deliveredAt = hasManualDelivery ? null : new Date()
-
-            const order = await tx.order.create({
-              data: {
-                buyerId: userId,
-                sellerId,
-                totalAmount: sellerTotal,
-                platformFee: sellerPlatformFee,
-                sellerAmount: sellerSellerAmount,
-                paymentMethod: 'stripe',
-                stripePaymentId: session.payment_intent as string,
-                status: orderStatus,
-                deliveredAt: deliveredAt,
-                items: {
-                  create: sellerItems.map((item) => ({
-                    productId: item.productId,
-                    quantity: item.quantity,
-                    price: item.price,
-                  })),
-                },
-              },
-              include: {
-                items: {
-                  include: {
-                    product: true,
-                  },
-                },
-              },
-            })
-
-            // Assign keys (only for AUTO delivery products or if you want to reserve keys for manual too? 
-            // Usually Manual means no keys in logic, but if they exist, we might reserve them.
-            // For now, let's keep key assignment for AUTO products only to be safe, 
-            // or assign them but they won't be shown until delivered?
-            // Existing logic assigns if keys exist. Let's stick to assigning if keys exist, 
-            // but the status is what matters for visibility.)
-            // Actually, if it's manual, we probably shouldn't auto-dispense keys.
-
-            for (const orderItem of order.items) {
-              const product = orderItem.product
-
-              // Only auto-assign keys if it's NOT Manual? 
-              // Or if Key exists?
-              // Let's assume Manual delivery means the seller sends the key manually later.
-              // So we should NOT auto-assign keys for Manual products.
-
-              if (product.deliveryType === 'MANUAL') {
-                // Update stock (decrement) but don't assign keys
-                await tx.product.update({
-                  where: { id: product.id },
-                  data: {
-                    stock: { decrement: orderItem.quantity },
-                  },
-                })
-                continue;
-              }
-
-              // Check if product has keys (for AUTO)
-              const hasKeys = await tx.productKey.count({
-                where: {
-                  productId: product.id,
-                  status: 'available',
-                },
-              }) > 0
-
-              if (hasKeys) {
-                // Assign keys atomically
-                try {
-                  await assignKeysToOrderItem(
-                    tx,
-                    product.id,
-                    orderItem.quantity,
-                    orderItem.id
-                  )
-
-                  // Update stock to match available keys
-                  const availableKeysCount = await tx.productKey.count({
-                    where: {
-                      productId: product.id,
-                      status: 'available',
-                    },
-                  })
-
-                  await tx.product.update({
-                    where: { id: product.id },
-                    data: { stock: availableKeysCount },
-                  })
-                } catch (keyError: any) {
-                  // If key assignment fails, rollback the entire transaction
-                  throw new Error(`Key assignment failed: ${keyError.message}`)
-                }
-              } else {
-                // No keys, just update stock normally
-                await tx.product.update({
-                  where: { id: product.id },
-                  data: {
-                    stock: { decrement: orderItem.quantity },
-                  },
-                })
-              }
-            }
-
-            // ONLY credit seller wallet if order is COMPLETED (Auto delivery)
-            if (orderStatus === 'completed') {
-              const sellerWallet = await tx.wallet.findUnique({
-                where: { userId: sellerId },
-              })
-
-              if (sellerWallet) {
-                await tx.wallet.update({
-                  where: { userId: sellerId },
-                  data: { balance: { increment: sellerSellerAmount } },
-                })
-
-                await tx.transaction.create({
-                  data: {
-                    userId: sellerId,
-                    walletId: sellerWallet.id,
-                    type: 'sale',
-                    amount: sellerSellerAmount,
-                    description: `Sale from order`,
-                    orderId: order.id,
-                  },
-                })
-              }
-            }
-          }
+        await orderService.completeOrder({
+          buyerId: userId,
+          items: cleanItems,
+          paymentMethod: 'stripe',
+          stripePaymentId: session.payment_intent as string,
         })
       }
     }
