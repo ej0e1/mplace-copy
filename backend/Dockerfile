@@ -19,5 +19,5 @@ RUN npx prisma generate
 RUN npm run build
 
 # Railway sets PORT dynamically - don't hardcode
-# Start production server
-CMD ["npm", "start"]
+# Start production server with migrations
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
