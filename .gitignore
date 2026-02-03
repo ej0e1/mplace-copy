@@ -12,7 +12,7 @@ build
 # docker / db
 pgdata
 .pgdata
-data
+
 
 # logs
 npm-debug.log*
