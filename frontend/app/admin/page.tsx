@@ -28,11 +28,12 @@ import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
 import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
-import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
+import { useSnackbar } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
 import { useCategoryStore } from '@/src/store/category'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import DeleteListingModal from '@/src/components/DeleteListingModal'
+import ConfirmModal from '@/src/components/ConfirmModal'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -204,6 +205,9 @@ function UsersTab() {
     reason: '',
   })
   const [banningUser, setBanningUser] = useState<string | null>(null)
+  const [confirmSellerToggle, setConfirmSellerToggle] = useState<{ id: string, value: boolean } | null>(null)
+  const [confirmEditUser, setConfirmEditUser] = useState<string | null>(null)
+  const [isUsersActionLoading, setIsUsersActionLoading] = useState(false)
 
   useEffect(() => {
     fetchUsers()
@@ -220,43 +224,61 @@ function UsersTab() {
     }
   }
 
-  const handleToggleSeller = async (userId: string, currentValue: boolean) => {
+  const handleToggleSeller = async () => {
+    if (!confirmSellerToggle) return
+    setIsUsersActionLoading(true)
+    const { id, value } = confirmSellerToggle
     try {
-      await api.put(`/admin/users/${userId}`, { isSeller: !currentValue })
+      await api.put(`/admin/users/${id}`, { isSeller: !value })
       fetchUsers()
+      snackbar.success('User status updated')
+      setConfirmSellerToggle(null)
     } catch (error) {
       snackbar.error('Could not update user status')
+    } finally {
+      setIsUsersActionLoading(false)
     }
   }
 
-  const handleBanUser = async (userId: string, isBanned: boolean) => {
+  const handleBanUser = async () => {
+    if (!banningUser) return
+    const userToBan = users.find(u => u.id === banningUser)
+    if (!userToBan) return
+
+    const isCurrentlyBanned = userToBan.isBanned
     // Only require reason when banning (not when unbanning)
-    if (!isBanned && !banForm.reason.trim()) {
+    if (!isCurrentlyBanned && !banForm.reason.trim()) {
       snackbar.warning('Please provide a ban reason')
       return
     }
 
+    setIsUsersActionLoading(true)
     try {
-      await api.put(`/admin/users/${userId}`, {
-        isBanned: !isBanned,
-        banReason: isBanned ? null : banForm.reason, // Clear reason when unbanning, set when banning
+      await api.put(`/admin/users/${banningUser}`, {
+        isBanned: !isCurrentlyBanned,
+        banReason: isCurrentlyBanned ? null : banForm.reason, // Clear reason when unbanning, set when banning
       })
       setBanningUser(null)
       setBanForm({ reason: '' })
       fetchUsers()
-      snackbar.success(isBanned ? 'User unbanned' : 'User banned')
+      snackbar.success(isCurrentlyBanned ? 'User unbanned' : 'User banned')
     } catch (error) {
       snackbar.error('Failed to update ban status')
+    } finally {
+      setIsUsersActionLoading(false)
     }
   }
 
-  const handleEditUser = async (userId: string) => {
+  const handleEditUser = async () => {
+    if (!confirmEditUser) return
+    setIsUsersActionLoading(true)
     try {
-      const userToEdit = users.find(u => u.id === userId)
+      const userToEdit = users.find(u => u.id === confirmEditUser)
 
       // Prevent admins from removing their own admin status
-      if (currentUser && userId === currentUser.id && userToEdit?.isAdmin && !editForm.isAdmin) {
+      if (currentUser && confirmEditUser === currentUser.id && userToEdit?.isAdmin && !editForm.isAdmin) {
         snackbar.error('You cannot remove your own admin status')
+        setConfirmEditUser(null)
         return
       }
 
@@ -265,25 +287,23 @@ function UsersTab() {
       if (editForm.password) updateData.password = editForm.password
 
       // Only update isAdmin if not editing yourself, or if you're keeping yourself as admin
-      if (!(currentUser && userId === currentUser.id)) {
+      if (!(currentUser && confirmEditUser === currentUser.id)) {
         updateData.isAdmin = editForm.isAdmin
       } else if (editForm.isAdmin) {
         // If editing yourself and keeping admin status, allow it
         updateData.isAdmin = editForm.isAdmin
       }
 
-      if (Object.keys(updateData).length === 0 || (!editForm.email && !editForm.password)) {
-        snackbar.warning('Please enter email or password to update')
-        return
-      }
-
-      await api.put(`/admin/users/${userId}`, updateData)
+      await api.put(`/admin/users/${confirmEditUser}`, updateData)
       setEditingUser(null)
+      setConfirmEditUser(null)
       setEditForm({ email: '', password: '', isAdmin: false })
       fetchUsers()
       snackbar.success('User updated successfully')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to update user')
+    } finally {
+      setIsUsersActionLoading(false)
     }
   }
 
@@ -355,7 +375,7 @@ function UsersTab() {
                     </span>
                   ) : (
                     <button
-                      onClick={() => handleToggleSeller(user.id, user.isSeller)}
+                      onClick={() => setConfirmSellerToggle({ id: user.id, value: user.isSeller })}
                       className={`px-3 sm:px-4 py-2 rounded-lg transition-all text-xs sm:text-sm whitespace-nowrap ${user.isSeller ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30' : 'bg-white/5 hover:bg-white/10 border border-card-border'
                         }`}
                     >
@@ -440,7 +460,17 @@ function UsersTab() {
                       </div>
                     )}
                     <button
-                      onClick={() => handleEditUser(user.id)}
+                      onClick={() => {
+                        const updateData: any = {}
+                        if (editForm.email) updateData.email = editForm.email
+                        if (editForm.password) updateData.password = editForm.password
+
+                        if (Object.keys(updateData).length === 0 || (!editForm.email && !editForm.password)) {
+                          snackbar.warning('Please enter email or password to update')
+                          return
+                        }
+                        setConfirmEditUser(user.id)
+                      }}
                       className="px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg text-sm font-medium transition-all"
                     >
                       Save Changes
@@ -467,13 +497,19 @@ function UsersTab() {
                     </div>
                   )}
                   <button
-                    onClick={() => handleBanUser(user.id, user.isBanned)}
+                    onClick={() => {
+                      if (!user.isBanned && !banForm.reason.trim()) {
+                        snackbar.warning('Please provide a ban reason')
+                        return
+                      }
+                      setBanningUser(user.id)
+                    }}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${user.isBanned
                       ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
                       : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
                       }`}
                   >
-                    {user.isBanned ? 'Unban User' : 'Ban User'}
+                    {user.isBanned ? 'Confirm Unban' : 'Confirm Ban'}
                   </button>
                 </div>
               )}
@@ -481,6 +517,37 @@ function UsersTab() {
           ))}
         </div>
       )}
+      <ConfirmModal
+        isOpen={!!confirmSellerToggle}
+        onClose={() => setConfirmSellerToggle(null)}
+        onConfirm={handleToggleSeller}
+        title="Toggle Seller Status"
+        description={`Are you sure you want to ${confirmSellerToggle?.value ? 'remove' : 'grant'} seller privileges for this user?`}
+        isLoading={isUsersActionLoading}
+      />
+
+      <ConfirmModal
+        isOpen={!!banningUser}
+        onClose={() => setBanningUser(null)}
+        onConfirm={handleBanUser}
+        title={users.find(u => u.id === banningUser)?.isBanned ? "Unban User" : "Ban User"}
+        description={users.find(u => u.id === banningUser)?.isBanned
+          ? "Are you sure you want to unban this user? They will regain access to their account."
+          : `Are you sure you want to ban this user? Reason: ${banForm.reason}`}
+        variant={users.find(u => u.id === banningUser)?.isBanned ? "success" : "danger"}
+        confirmText={users.find(u => u.id === banningUser)?.isBanned ? "Unban" : "Ban"}
+        isLoading={isUsersActionLoading}
+      />
+
+      <ConfirmModal
+        isOpen={!!confirmEditUser}
+        onClose={() => setConfirmEditUser(null)}
+        onConfirm={handleEditUser}
+        title="Update User"
+        description="Are you sure you want to save these changes to the user's account?"
+        confirmText="Save Changes"
+        isLoading={isUsersActionLoading}
+      />
     </div>
   )
 }
@@ -490,6 +557,8 @@ function CategoriesTab() {
   const { categories, fetchCategories, loading } = useCategoryStore()
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', slug: '', description: '' })
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     fetchCategories()
@@ -508,14 +577,18 @@ function CategoriesTab() {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure?')) return
+  const handleDelete = async () => {
+    if (!deletingId) return
+    setIsDeleting(true)
     try {
-      await api.delete(`/categories/${id}`)
+      await api.delete(`/categories/${deletingId}`)
       fetchCategories(true)
       snackbar.success('Category deleted')
+      setDeletingId(null)
     } catch (error) {
       snackbar.error('Failed to delete category')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -592,7 +665,7 @@ function CategoriesTab() {
                 )}
               </div>
               <button
-                onClick={() => handleDelete(cat.id)}
+                onClick={() => setDeletingId(cat.id)}
                 className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30"
               >
                 Delete
@@ -601,6 +674,17 @@ function CategoriesTab() {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!deletingId}
+        onClose={() => setDeletingId(null)}
+        onConfirm={handleDelete}
+        title="Delete Category"
+        description="Are you sure you want to delete this category? This action cannot be undone."
+        variant="danger"
+        confirmText="Delete"
+        isLoading={isDeleting}
+      />
     </div>
   )
 }
@@ -1000,9 +1084,10 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
   const adminSymbol = getAdminSymbol()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [processing, setProcessing] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectingId, setRejectingId] = useState<string | null>(null)
+  const [approvingId, setApprovingId] = useState<string | null>(null)
+  const [isActionLoading, setIsActionLoading] = useState(false)
 
   useEffect(() => {
     fetchWithdrawals()
@@ -1019,31 +1104,33 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
     }
   }
 
-  const handleApprove = async (id: string) => {
-    if (!confirm('Approve this withdrawal? Make sure you have processed the payment externally.')) return
+  const handleApprove = async () => {
+    if (!approvingId) return
 
-    setProcessing(id)
+    setIsActionLoading(true)
     try {
-      await api.post(`/admin/withdrawals/${id}/approve`, {})
+      await api.post(`/admin/withdrawals/${approvingId}/approve`, {})
       fetchWithdrawals()
       onUpdate()
       snackbar.success('Withdrawal approved')
+      setApprovingId(null)
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to approve withdrawal')
     } finally {
-      setProcessing(null)
+      setIsActionLoading(false)
     }
   }
 
-  const handleReject = async (id: string) => {
+  const handleReject = async () => {
+    if (!rejectingId) return
     if (!rejectReason.trim()) {
       snackbar.warning('Please provide a reason for rejection')
       return
     }
 
-    setProcessing(id)
+    setIsActionLoading(true)
     try {
-      await api.post(`/admin/withdrawals/${id}/reject`, {
+      await api.post(`/admin/withdrawals/${rejectingId}/reject`, {
         reason: rejectReason,
       })
       setRejectingId(null)
@@ -1054,7 +1141,7 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to reject withdrawal')
     } finally {
-      setProcessing(null)
+      setIsActionLoading(false)
     }
   }
 
@@ -1103,60 +1190,64 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
                       </div>
                     </div>
 
-                    {rejectingId === withdrawal.id ? (
-                      <div className="mt-4 p-4 bg-white/5 rounded-lg border border-card-border">
-                        <label className="block text-sm font-medium mb-2 text-gray-300">
-                          Rejection Reason
-                        </label>
-                        <textarea
-                          value={rejectReason}
-                          onChange={(e) => setRejectReason(e.target.value)}
-                          placeholder="Explain why this withdrawal is being rejected..."
-                          rows={3}
-                          className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500 mb-3"
-                        />
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleReject(withdrawal.id)}
-                            disabled={processing === withdrawal.id}
-                            className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-medium transition-all disabled:opacity-50"
-                          >
-                            {processing === withdrawal.id ? 'Rejecting...' : 'Confirm Reject'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setRejectingId(null)
-                              setRejectReason('')
-                            }}
-                            className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg text-sm font-medium transition-all"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleApprove(withdrawal.id)}
-                          disabled={processing === withdrawal.id}
-                          className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-all disabled:opacity-50"
-                        >
-                          {processing === withdrawal.id ? 'Processing...' : 'Approve'}
-                        </button>
-                        <button
-                          onClick={() => setRejectingId(withdrawal.id)}
-                          disabled={processing === withdrawal.id}
-                          className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-lg text-sm font-medium transition-all"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setApprovingId(withdrawal.id)}
+                        disabled={isActionLoading || !!approvingId || !!rejectingId}
+                        className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-all disabled:opacity-50"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => setRejectingId(withdrawal.id)}
+                        disabled={isActionLoading || !!approvingId || !!rejectingId}
+                        className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-lg text-sm font-medium transition-all"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
+
+          <ConfirmModal
+            isOpen={!!approvingId}
+            onClose={() => setApprovingId(null)}
+            onConfirm={handleApprove}
+            title="Approve Withdrawal"
+            description="Are you sure you want to approve this withdrawal? This action cannot be undone."
+            confirmText="Approve"
+            isLoading={isActionLoading}
+          />
+
+          <ConfirmModal
+            isOpen={!!rejectingId && !approvingId}
+            onClose={() => {
+              setRejectingId(null)
+              setRejectReason('')
+            }}
+            onConfirm={handleReject}
+            title="Reject Withdrawal"
+            description="Please provide a reason for rejecting this withdrawal. Funds will be returned to the user's wallet."
+            variant="danger"
+            confirmText="Reject"
+            isLoading={isActionLoading}
+          >
+            <div className="mt-4">
+              <label className="block text-sm font-medium mb-2 text-gray-300">
+                Rejection Reason
+              </label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Explain why this withdrawal is being rejected..."
+                rows={3}
+                className="w-full px-4 py-3 bg-white/5 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500"
+              />
+            </div>
+          </ConfirmModal>
 
           {/* Completed/Rejected Withdrawals */}
           <div>
@@ -1422,18 +1513,19 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
   const snackbar = useSnackbar()
   const [applications, setApplications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending')
-  const [showRejectModal, setShowRejectModal] = useState(false)
-  const [selectedApp, setSelectedApp] = useState<any>(null)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending')
+  const [rejectingAppId, setRejectingAppId] = useState<string | null>(null)
+  const [approvingAppId, setApprovingAppId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [isActionLoading, setIsActionLoading] = useState(false)
 
   useEffect(() => {
     fetchApplications()
-  }, [filter])
+  }, [statusFilter])
 
   const fetchApplications = async () => {
     try {
-      const params = filter === 'all' ? {} : { status: filter }
+      const params = statusFilter === 'all' ? {} : { status: statusFilter }
       const res = await api.get('/seller-applications/admin/list', { params })
       setApplications(res.data)
     } catch (error) {
@@ -1443,31 +1535,38 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
     }
   }
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async () => {
+    if (!approvingAppId) return
+    setIsActionLoading(true)
     try {
-      await api.post(`/seller-applications/admin/${id}/approve`)
+      await api.post(`/seller-applications/admin/${approvingAppId}/approve`)
       snackbar.success('Seller application approved')
+      setApprovingAppId(null)
       fetchApplications()
       onUpdate()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to approve application')
+    } finally {
+      setIsActionLoading(false)
     }
   }
 
   const handleReject = async () => {
-    if (!selectedApp) return
+    if (!rejectingAppId) return
+    setIsActionLoading(true)
     try {
-      await api.post(`/seller-applications/admin/${selectedApp.id}/reject`, {
+      await api.post(`/seller-applications/admin/${rejectingAppId}/reject`, {
         reason: rejectReason || undefined,
       })
       snackbar.success('Seller application rejected')
-      setShowRejectModal(false)
-      setSelectedApp(null)
+      setRejectingAppId(null)
       setRejectReason('')
       fetchApplications()
       onUpdate()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to reject application')
+    } finally {
+      setIsActionLoading(false)
     }
   }
 
@@ -1492,8 +1591,8 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
           {(['pending', 'approved', 'rejected', 'all'] as const).map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${filter === f
+              onClick={() => setStatusFilter(f)}
+              className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${statusFilter === f
                 ? 'bg-purple-600 text-white'
                 : 'bg-white/5 text-gray-400 hover:text-white'
                 }`}
@@ -1509,7 +1608,7 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
       ) : applications.length === 0 ? (
         <div className="glass rounded-2xl p-12 text-center border border-card-border">
           <ClipboardDocumentListIcon className="w-12 h-12 mx-auto text-gray-500 mb-4" />
-          <p className="text-gray-400">No {filter !== 'all' ? filter : ''} applications found</p>
+          <p className="text-gray-400">No {statusFilter !== 'all' ? statusFilter : ''} applications found</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -1543,17 +1642,16 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
                 {app.status === 'pending' && (
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleApprove(app.id)}
-                      className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1"
+                      onClick={() => setApprovingAppId(app.id)}
+                      disabled={isActionLoading || !!approvingAppId || !!rejectingAppId}
+                      className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
                     >
                       <CheckCircleIcon className="w-4 h-4" /> Approve
                     </button>
                     <button
-                      onClick={() => {
-                        setSelectedApp(app)
-                        setShowRejectModal(true)
-                      }}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1"
+                      onClick={() => setRejectingAppId(app.id)}
+                      disabled={isActionLoading || !!approvingAppId || !!rejectingAppId}
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
                     >
                       <XCircleIcon className="w-4 h-4" /> Reject
                     </button>
@@ -1565,44 +1663,42 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
         </div>
       )}
 
-      {showRejectModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="glass rounded-2xl p-6 max-w-md w-full border border-red-800/50">
-            <h3 className="text-xl font-bold mb-4 text-red-400">Reject Application</h3>
-            <p className="text-gray-400 mb-4 text-sm">
-              Are you sure you want to reject the application from {selectedApp?.user.firstName} {selectedApp?.user.lastName}?
-            </p>
-            <div className="mb-4">
-              <label className="block text-sm font-medium mb-2 text-gray-300">Reason (Optional)</label>
-              <textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Provide a reason for rejection..."
-                className="w-full px-4 py-3 rounded-lg bg-white/5 border border-card-border text-white placeholder:text-gray-500 focus:outline-none focus:border-red-500 min-h-[80px] resize-none"
-                maxLength={500}
-              />
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => {
-                  setShowRejectModal(false)
-                  setSelectedApp(null)
-                  setRejectReason('')
-                }}
-                className="flex-1 px-4 py-2 rounded-lg border border-gray-600 text-gray-300 hover:bg-gray-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleReject}
-                className="flex-1 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium transition-colors"
-              >
-                Reject
-              </button>
-            </div>
-          </div>
+      <ConfirmModal
+        isOpen={!!approvingAppId}
+        onClose={() => setApprovingAppId(null)}
+        onConfirm={handleApprove}
+        title="Approve Seller Application"
+        description="Are you sure you want to approve this seller application? The user will be granted seller permissions immediately."
+        confirmText="Approve"
+        isLoading={isActionLoading}
+      />
+
+      <ConfirmModal
+        isOpen={!!rejectingAppId}
+        onClose={() => {
+          setRejectingAppId(null)
+          setRejectReason('')
+        }}
+        onConfirm={handleReject}
+        title="Reject Seller Application"
+        description="Please provide a reason for rejecting this application. This helps the user understand what they need to improve."
+        variant="danger"
+        confirmText="Reject"
+        isLoading={isActionLoading}
+      >
+        <div className="mt-4">
+          <label className="block text-sm font-medium mb-2 text-gray-300">
+            Rejection Reason (Optional)
+          </label>
+          <textarea
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Explain why this application is being rejected..."
+            rows={3}
+            className="w-full px-4 py-3 bg-white/5 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500"
+          />
         </div>
-      )}
+      </ConfirmModal>
     </div>
   )
 }
@@ -1634,6 +1730,8 @@ function ConfigTab() {
   const [termsContent, setTermsContent] = useState('')
   const [privacyContent, setPrivacyContent] = useState('')
   const [loading, setLoading] = useState(true)
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const { setCurrency } = useCurrencyStore()
 
   useEffect(() => {
@@ -1656,8 +1754,8 @@ function ConfigTab() {
     }
   }
 
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleUpdate = async () => {
+    setIsSaving(true)
     try {
       await api.put('/admin/config', {
         platformFee: parseFloat(platformFee),
@@ -1668,10 +1766,18 @@ function ConfigTab() {
       })
       setCurrency(defaultCurrency)
       snackbar.success('Configuration saved')
+      setShowConfirmModal(false)
       fetchConfig()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to update config')
+    } finally {
+      setIsSaving(false)
     }
+  }
+
+  const handlePreUpdate = (e: React.FormEvent) => {
+    e.preventDefault()
+    setShowConfirmModal(true)
   }
 
   return (
@@ -1681,7 +1787,7 @@ function ConfigTab() {
         <div className="text-center py-12">Loading...</div>
       ) : (
         <div className="glass rounded-2xl p-6 border border-card-border">
-          <form onSubmit={handleUpdate} className="space-y-4">
+          <form onSubmit={handlePreUpdate} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Platform Fee (%)</label>
               <input
@@ -1758,6 +1864,15 @@ function ConfigTab() {
               Update Config
             </button>
           </form>
+
+          <ConfirmModal
+            isOpen={showConfirmModal}
+            onClose={() => setShowConfirmModal(false)}
+            onConfirm={handleUpdate}
+            title="Save Configuration"
+            description="Are you sure you want to update the platform configuration? This will affect fees and currency for all users."
+            isLoading={isSaving}
+          />
         </div>
       )}
     </div>

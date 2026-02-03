@@ -33,7 +33,8 @@ import { useCartStore } from '@/src/store/cart'
 import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
 import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
-import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
+import { useSnackbar } from '@/src/components/Snackbar'
+import ConfirmModal from '@/src/components/ConfirmModal'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 
 interface DashboardData {
@@ -1079,13 +1080,15 @@ function WithdrawalsTab() {
       <ConfirmModal
         isOpen={!!confirmCancel}
         onClose={() => setConfirmCancel(null)}
-        onConfirm={() => confirmCancel && handleCancel(confirmCancel)}
+        onConfirm={() => {
+          if (confirmCancel) handleCancel(confirmCancel)
+        }}
         title="Cancel Withdrawal?"
-        message="The funds will be returned to your balance immediately."
+        description="The funds will be returned to your balance immediately."
         confirmText="Yes, Cancel It"
         cancelText="Keep Pending"
-        type="warning"
-        loading={!!cancelling}
+        variant="confirm"
+        isLoading={!!cancelling}
       />
     </div>
   )
