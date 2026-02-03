@@ -675,7 +675,7 @@ function LibraryTab() {
                         Manual Delivery
                       </p>
                     </div>
-                    {item.orderStatus === 'completed' || item.status === 'completed' ? (
+                    {item.orderStatus === 'completed' || item.status === 'completed' || item.deliveryStatus === 'DELIVERED' || item.deliveredAt ? (
                       <div>
                         <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium">
                           ✓ Delivered
@@ -831,17 +831,8 @@ function LibraryTab() {
                         }
 
                         if (!item.deliveredAt) {
-                          // Can't report issue unrelated to non-delivery? Or usually report issue is enabled?
-                          // For now, if not delivered, warranty hasn't started, so button could be active or strictly for "not received".
-                          // Let's keep it active.
-                          return (
-                            <button
-                              onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
-                              className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
-                            >
-                              Report Issue
-                            </button>
-                          )
+                          // Only allow disputes for delivered items
+                          return null
                         }
 
                         if (isWarrantyExpired) {
