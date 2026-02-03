@@ -275,6 +275,11 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
       return res.status(400).json({ error: `Order cannot be delivered. Current status: ${order.status}` })
     }
 
+    const { content } = req.body
+    if (!content || typeof content !== 'string' || !content.trim()) {
+      return res.status(400).json({ error: 'Delivery content is required' })
+    }
+
     // Update order status and credit seller wallet in a transaction
     const result = await prisma.$transaction(async (tx) => {
       // Update order status
@@ -283,6 +288,7 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
         data: {
           status: 'completed',
           deliveredAt: new Date(),
+          deliveryContent: content.trim(),
         },
         include: {
           buyer: {

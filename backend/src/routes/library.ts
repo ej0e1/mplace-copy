@@ -76,6 +76,7 @@ router.get('/', async (req: AuthRequest, res) => {
           quantity: item.quantity,
           purchaseDate: order.createdAt,
           deliveredAt: order.deliveredAt,
+          deliveryContent: order.deliveryContent,
           deliveryType: item.product.deliveryType,
           isManuallyDelivered,
           keys: keys.map((k) => ({

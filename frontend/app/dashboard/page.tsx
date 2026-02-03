@@ -637,6 +637,23 @@ function LibraryTab() {
                             Delivered on: {new Date(item.deliveredAt).toLocaleString()}
                           </p>
                         )}
+                        {item.deliveryContent && (
+                          <div className="mt-3 bg-black/30 p-4 rounded-lg border border-card-border">
+                            <div className="flex justify-between items-start gap-4">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Delivery Content:</p>
+                                <pre className="text-sm text-white font-mono whitespace-pre-wrap break-words">{item.deliveryContent}</pre>
+                              </div>
+                              <button
+                                onClick={() => copyToClipboard(item.deliveryContent)}
+                                className="p-2 hover:bg-white/10 rounded-lg transition-colors text-gray-400 hover:text-white"
+                                title="Copy content"
+                              >
+                                <ClipboardDocumentListIcon className="w-5 h-5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div>
