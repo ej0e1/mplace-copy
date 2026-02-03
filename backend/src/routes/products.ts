@@ -292,12 +292,20 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
     if (mode === 'permanent') {
       const salesCount = product._count.orderItems
 
-      // ALL users (including admins) are blocked from permanent deletion if there is sales history
-      // This is because the database foreign key constraint on OrderItem will fail (P2003)
+      // sellers can only permanent delete if no sales history
+      // admins can override this, but we must manually clean up children to avoid P2003
       if (salesCount > 0) {
-        return res.status(400).json({
-          error: 'Cannot permanently delete product with sales history. This would break existing order records. Please use Archive instead.',
-          salesCount
+        if (!req.isAdmin) {
+          return res.status(400).json({
+            error: 'Cannot permanently delete product with sales history. Please use Archive instead.',
+            salesCount
+          })
+        }
+
+        // Admin Override: Clean up associated order items first to avoid P2003
+        console.log(`[Delete Product] [ADMIN OVERRIDE] Cleaning up ${salesCount} order items for product: ${id}`)
+        await prisma.orderItem.deleteMany({
+          where: { productId: id }
         })
       }
 

@@ -34,9 +34,7 @@ export default function DeleteListingModal({
 
     const hasErrors = validationErrors.length > 0
     const canDelete = !hasErrors
-    // Permanent deletion is strictly disabled for ALL users if there is sales history
-    // to preserve referential integrity and prevent P2003 Prisma errors.
-    const isPermanentDisabled = orderCount > 0
+    const isPermanentDisabled = !isAdmin && orderCount > 0
 
     const modes = [
         {
@@ -168,12 +166,21 @@ export default function DeleteListingModal({
                                                         </RadioGroup>
                                                     </div>
 
-                                                    {mode === 'permanent' && orderCount > 0 && (
+                                                    {isAdmin && mode === 'permanent' && orderCount > 0 && (
+                                                        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex gap-3 items-start text-left">
+                                                            <ExclamationTriangleIcon className="h-5 w-5 text-red-400 mt-0.5" />
+                                                            <div>
+                                                                <p className="text-xs font-bold text-red-400 uppercase tracking-wider">Admin Override Active</p>
+                                                                <p className="text-xs text-red-300">This product has {orderCount} sales. Permanent deletion will wipe associated order details to bypass database constraints.</p>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    {!isAdmin && mode === 'permanent' && orderCount > 0 && (
                                                         <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex gap-3 items-start text-left">
                                                             <ExclamationTriangleIcon className="h-5 w-5 text-red-400 mt-0.5" />
                                                             <div>
                                                                 <p className="text-xs font-bold text-red-400 uppercase tracking-wider">Permanent Deletion Blocked</p>
-                                                                <p className="text-xs text-red-300">This product has {orderCount} sales. Permanent deletion is disabled to preserve order history and referential integrity. Please use Archive instead.</p>
+                                                                <p className="text-xs text-red-300">This product has {orderCount} sales. Permanent deletion is disabled to preserve order history. Please use Archive instead.</p>
                                                             </div>
                                                         </div>
                                                     )}
