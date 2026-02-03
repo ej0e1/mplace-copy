@@ -482,14 +482,37 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     setDeleteValidationErrors([])
 
     try {
-      await api.delete(`/products/${productToDelete.id}`)
+      const res = await api.delete(`/products/${productToDelete.id}`)
       snackbar.success('Product deleted successfully')
+
+      // Update local state immediately with the soft-deleted product
+      if (res.data.product) {
+        setListings(prev => prev.map(l =>
+          l.id === res.data.product.id ? res.data.product : l
+        ))
+      } else {
+        // Fallback: manually update the status if backend didn't return the object
+        setListings(prev => prev.map(l =>
+          l.id === productToDelete.id ? { ...l, isDeleted: true } : l
+        ))
+      }
+
       setIsDeleteModalOpen(false)
       setProductToDelete(null)
+
+      // Still fetch to ensure full sync with any other potentially changed data
       fetchListings()
     } catch (error: any) {
       if (error.response?.status === 400 && error.response.data.reasons) {
         setDeleteValidationErrors(error.response.data.reasons)
+      } else if (error.response?.status === 400 && error.response.data.error === 'Product is already deleted') {
+        // If already deleted, sync local state and close modal
+        setListings(prev => prev.map(l =>
+          l.id === productToDelete.id ? { ...l, isDeleted: true } : l
+        ))
+        snackbar.info('Product was already deleted')
+        setIsDeleteModalOpen(false)
+        setProductToDelete(null)
       } else {
         handleError(error, 'Failed to delete product')
       }
@@ -791,8 +814,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listings.map((listing) => (
             <div key={listing.id} className={`glass rounded-2xl p-6 border transition-all relative overflow-hidden ${listing.isDeleted
-                ? 'border-gray-700 opacity-75 grayscale-[0.5]'
-                : 'border-card-border hover:border-purple-800/70'
+              ? 'border-gray-700 opacity-75 grayscale-[0.5]'
+              : 'border-card-border hover:border-purple-800/70'
               }`}>
               {listing.isDeleted && (
                 <div className="absolute top-4 right-4 z-10">
@@ -822,8 +845,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                     onClick={() => handleUploadKeys(listing)}
                     disabled={listing.isDeleted}
                     className={`flex-1 px-2 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 text-sm ${listing.isDeleted
-                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
-                        : 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 border-cyan-600/30'
+                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                      : 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 border-cyan-600/30'
                       }`}
                   >
                     <PlusIcon className="w-4 h-4" />
@@ -842,8 +865,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                     onClick={() => handleEdit(listing)}
                     disabled={listing.isDeleted}
                     className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
-                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
-                        : 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 border-purple-600/30'
+                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                      : 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 border-purple-600/30'
                       }`}
                   >
                     <PencilIcon className="w-4 h-4" />
@@ -853,8 +876,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                     onClick={() => handleDelete(listing)}
                     disabled={listing.isDeleted}
                     className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
-                        ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
-                        : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30'
+                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                      : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30'
                       }`}
                   >
                     <TrashIcon className="w-4 h-4" />

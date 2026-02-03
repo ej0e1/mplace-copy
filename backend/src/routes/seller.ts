@@ -202,6 +202,10 @@ router.get('/listings', async (req: AuthRequest, res) => {
       orderBy: { createdAt: 'desc' },
     })
 
+    // Debug: Log product statuses
+    console.log(`[Seller Listings] Found ${products.length} products. Deleted counts:`,
+      products.filter(p => p.isDeleted).length)
+
     res.json(products)
   } catch (error) {
     console.error('Get listings error:', error)

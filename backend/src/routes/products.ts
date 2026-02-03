@@ -297,15 +297,28 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
     }
 
     // Perform soft delete
-    await prisma.product.update({
+    const updatedProduct = await prisma.product.update({
       where: { id },
       data: {
         isDeleted: true,
         deletedAt: new Date(),
       },
+      include: {
+        category: true,
+        _count: {
+          select: {
+            orderItems: true,
+          },
+        },
+      },
     })
 
-    res.json({ message: 'Product deleted successfully' })
+    console.log(`[Delete Product] Successfully soft-deleted product: ${id}`)
+
+    res.json({
+      message: 'Product deleted successfully',
+      product: updatedProduct
+    })
   } catch (error) {
     console.error('Delete product error:', error)
     res.status(500).json({ error: 'Failed to delete product' })
