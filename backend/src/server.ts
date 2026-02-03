@@ -29,6 +29,9 @@ dotenv.config()
 const app = express()
 const PORT = parseInt(process.env.PORT || '3001', 10)
 
+// Trust Railway's proxy for rate limiting and IP forwarding
+app.set('trust proxy', 1)
+
 // Security: Helmet for security headers
 app.use(helmet({
   contentSecurityPolicy: {
