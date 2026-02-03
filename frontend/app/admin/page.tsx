@@ -29,6 +29,7 @@ import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
+import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -1220,6 +1221,7 @@ function DisputesTab() {
   const snackbar = useSnackbar()
   const [disputes, setDisputes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null)
   const [resolving, setResolving] = useState<string | null>(null)
   const [resolutionTexts, setResolutionTexts] = useState<{ [key: string]: string }>({})
   const [searchQuery, setSearchQuery] = useState('')
@@ -1397,41 +1399,15 @@ function DisputesTab() {
                 </div>
               )}
 
-              {/* Resolution Form or Result */}
-              {dispute.status !== 'resolved' ? (
-                <div className="mt-4">
-                  <label className="text-sm text-gray-400 mb-2 block">Your Resolution</label>
-                  <textarea
-                    value={resolutionTexts[dispute.id] || ''}
-                    onChange={(e) => setResolutionTexts({ ...resolutionTexts, [dispute.id]: e.target.value })}
-                    placeholder="Enter your resolution... (e.g., 'Refund issued', 'Key replaced', 'No action needed - user error')"
-                    className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-green-500 text-white placeholder-gray-500"
-                    rows={3}
-                  />
-                  <button
-                    onClick={() => handleResolve(dispute.id)}
-                    disabled={resolving === dispute.id}
-                    className="px-6 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-medium transition-all disabled:opacity-50"
-                  >
-                    {resolving === dispute.id ? 'Resolving...' : '✓ Mark as Resolved'}
-                  </button>
-                </div>
-              ) : (
-                <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
-                  <div className="flex items-center gap-2 mb-2">
-                    <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <p className="text-sm font-semibold text-green-400">RESOLUTION</p>
-                  </div>
-                  <p className="text-green-300">{dispute.resolution}</p>
-                  {dispute.resolvedAt && (
-                    <p className="text-xs text-green-400/70 mt-2">
-                      Resolved on {new Date(dispute.resolvedAt).toLocaleString()}
-                    </p>
-                  )}
-                </div>
-              )}
+              {/* View Details Button */}
+              <div className="mt-4 flex justify-end">
+                <button
+                  onClick={() => setSelectedDisputeId(dispute.id)}
+                  className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+                >
+                  View Details & Messages
+                </button>
+              </div>
             </div>
           ))}
         </div>

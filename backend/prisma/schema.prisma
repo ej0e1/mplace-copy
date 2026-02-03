@@ -37,6 +37,7 @@ enum TransactionType {
 
 enum DisputeStatus {
   open
+  seller_responded
   in_review
   resolved
   closed
@@ -87,6 +88,7 @@ model User {
   withdrawals   Withdrawal[]
   disputes      Dispute[] @relation("buyer_disputes")
   sellerDisputes Dispute[] @relation("seller_disputes")
+  disputeMessages DisputeMessage[]
   referrals     User[]    @relation("UserReferrals")
   referrer      User?     @relation("UserReferrals", fields: [referredBy], references: [id])
   sellerApplication SellerApplication?
@@ -130,6 +132,7 @@ model Product {
   description String?
   price       Decimal   @db.Decimal(10, 2)
   stock       Int       @default(0)
+  warrantyHours Int     @default(24) @map("warranty_hours") // Warranty duration in hours
   imageUrl    String?   @map("image_url")
   region      String?   @default("Global")
   deliveryText String?  @map("delivery_text")
@@ -289,12 +292,29 @@ model Dispute {
   order   Order  @relation(fields: [orderId], references: [id])
   buyer   User   @relation("buyer_disputes", fields: [buyerId], references: [id])
   seller  User   @relation("seller_disputes", fields: [sellerId], references: [id])
+  messages DisputeMessage[]
 
   @@map("disputes")
   @@index([orderId])
   @@index([buyerId])
   @@index([sellerId])
   @@index([status])
+}
+
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String   @map("dispute_id")
+  userId    String   @map("user_id")
+  content   String
+  isInternal Boolean @default(false) @map("is_internal") // For admin notes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("dispute_messages")
+  @@index([disputeId])
+  @@index([userId])
 }
 
 model PlatformConfig {

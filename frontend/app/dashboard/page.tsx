@@ -32,6 +32,7 @@ import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
 import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
+import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 
 interface DashboardData {
   balance: number
@@ -62,6 +63,10 @@ export default function DashboardPage() {
   const [showSellerApplicationModal, setShowSellerApplicationModal] = useState(false)
   const [sellerApplicationData, setSellerApplicationData] = useState({ businessName: '', businessDescription: '' })
   const [submittingApplication, setSubmittingApplication] = useState(false)
+
+  // Dispute Detail
+  const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null)
+
   const snackbar = useSnackbar()
 
   // Handle URL params for Stripe redirects
@@ -444,6 +449,13 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {selectedDisputeId && (
+        <DisputeDetailModal
+          disputeId={selectedDisputeId}
+          onClose={() => setSelectedDisputeId(null)}
+        />
+      )}
     </div>
   )
 }
@@ -615,6 +627,22 @@ function LibraryTab() {
                 )}
                 <h3 className="font-bold text-lg mb-2">{item.productTitle}</h3>
                 <p className="text-gray-400 text-sm mb-2">{item.category}</p>
+                {/* Warranty Badge if active and delivered */}
+                {item.deliveredAt && item.warrantyHours && (() => {
+                  const deliveredTime = new Date(item.deliveredAt).getTime();
+                  const expiryTime = deliveredTime + (item.warrantyHours * 3600000);
+                  if (Date.now() < expiryTime) {
+                    return (
+                      <div className="mb-2">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-green-400 bg-green-400/10 px-2 py-0.5 rounded border border-green-400/20">
+                          Warranty Active
+                        </span>
+                      </div>
+                    )
+                  }
+                  return null;
+                })()}
+
                 <p className="text-sm mb-2">Seller: {item.seller.name}</p>
                 <p className="text-sm text-gray-500 mb-3">
                   Purchased: {new Date(item.purchaseDate).toLocaleDateString()}
@@ -768,22 +796,78 @@ function LibraryTab() {
                       <p className="text-purple-400 font-bold text-xl">
                         {getAdminSymbol()}{Number(item.price).toFixed(2)}
                       </p>
-                      {isResolved ? (
-                        <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
-                          ✓ Resolved
-                        </span>
-                      ) : hasDispute ? (
-                        <span className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30">
-                          ⏳ Pending
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
-                          className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
-                        >
-                          Report Issue
-                        </button>
-                      )}
+
+                      {(() => {
+                        // Warranty Logic
+                        // Assuming item.warrantyHours is available (default 24 if not)
+                        const warrantyHours = item.warrantyHours || 24;
+                        let isWarrantyExpired = false;
+                        let warrantyExpiresAt = null;
+
+                        if (item.deliveredAt) {
+                          const deliveredTime = new Date(item.deliveredAt).getTime();
+                          const warrantyDurationMs = warrantyHours * 60 * 60 * 1000;
+                          const expiryTime = deliveredTime + warrantyDurationMs;
+                          warrantyExpiresAt = new Date(expiryTime);
+                          if (Date.now() > expiryTime) {
+                            isWarrantyExpired = true;
+                          }
+                        }
+
+                        if (isResolved) {
+                          return (
+                            <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                              ✓ Resolved
+                            </span>
+                          )
+                        }
+
+                        if (hasDispute && !isResolved) {
+                          return (
+                            <span className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30">
+                              ⏳ Pending
+                            </span>
+                          )
+                        }
+
+                        if (!item.deliveredAt) {
+                          // Can't report issue unrelated to non-delivery? Or usually report issue is enabled?
+                          // For now, if not delivered, warranty hasn't started, so button could be active or strictly for "not received".
+                          // Let's keep it active.
+                          return (
+                            <button
+                              onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
+                              className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                            >
+                              Report Issue
+                            </button>
+                          )
+                        }
+
+                        if (isWarrantyExpired) {
+                          return (
+                            <div className="text-right">
+                              <span className="text-xs px-3 py-1.5 bg-gray-500/20 text-gray-400 rounded-lg border border-gray-500/30 cursor-not-allowed" title={`Warranty expired on ${warrantyExpiresAt?.toLocaleString()}`}>
+                                Warranty Expired
+                              </span>
+                            </div>
+                          )
+                        }
+
+                        return (
+                          <div className="text-right">
+                            <button
+                              onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
+                              className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                            >
+                              Report Issue
+                            </button>
+                            <p className="text-[10px] text-gray-500 mt-1">
+                              Warranty active until {warrantyExpiresAt?.toLocaleDateString()} {warrantyExpiresAt?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                          </div>
+                        )
+                      })()}
                     </div>
                   )
                 }

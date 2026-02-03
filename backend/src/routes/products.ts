@@ -116,7 +116,9 @@ router.post(
     body('region').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).escape(),
     body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
+    body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
+    body('warrantyHours').optional().isInt({ min: 0, max: 87600 }), // Max 10 years
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -145,7 +147,9 @@ router.post(
           region: region || 'Global',
           deliveryText: deliveryText || null,
           regionText: regionText || null,
+          regionText: regionText || null,
           deliveryType: deliveryType || 'AUTO',
+          warrantyHours: req.body.warrantyHours ? parseInt(req.body.warrantyHours) : 24,
           categoryId,
           sellerId: req.userId!,
         },
@@ -185,6 +189,8 @@ router.put(
     body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
+    body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
+    body('warrantyHours').optional().isInt({ min: 0, max: 87600 }),
     body('isActive').optional().isBoolean(),
   ],
   async (req: AuthRequest, res) => {
@@ -231,6 +237,7 @@ router.put(
           ...(deliveryText !== undefined && { deliveryText }),
           ...(regionText !== undefined && { regionText }),
           ...(deliveryType !== undefined && { deliveryType }),
+          ...(req.body.warrantyHours !== undefined && { warrantyHours: parseInt(req.body.warrantyHours) }),
           ...(categoryId && { categoryId }),
           ...(isActive !== undefined && { isActive }),
         },

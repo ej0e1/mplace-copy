@@ -1,0 +1,268 @@
+import { useState, useEffect, useRef } from 'react'
+import { XMarkIcon, PaperAirplaneIcon, UserIcon, ShieldCheckIcon, BuildingStorefrontIcon } from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
+import { useSnackbar } from '@/src/components/Snackbar'
+
+interface DisputeDetailModalProps {
+    disputeId: string
+    onClose: () => void
+}
+
+export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetailModalProps) {
+    const { user } = useAuthStore()
+    const snackbar = useSnackbar()
+    const [dispute, setDispute] = useState<any>(null)
+    const [loading, setLoading] = useState(true)
+    const [newMessage, setNewMessage] = useState('')
+    const [sending, setSending] = useState(false)
+
+    // Admin Resolution State
+    const [resolutionText, setResolutionText] = useState('')
+    const [resolutionAction, setResolutionAction] = useState<'refund' | 'reject' | 'close' | null>(null)
+    const [resolving, setResolving] = useState(false)
+
+    const messagesEndRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        fetchDispute()
+    }, [disputeId])
+
+    useEffect(() => {
+        scrollToBottom()
+    }, [dispute?.messages])
+
+    const fetchDispute = async () => {
+        try {
+            const res = await api.get(`/disputes/${disputeId}`)
+            setDispute(res.data)
+        } catch (error) {
+            console.error('Failed to fetch dispute:', error)
+            snackbar.error('Failed to load dispute details')
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const scrollToBottom = () => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
+
+    const handleSendMessage = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!newMessage.trim()) return
+
+        setSending(true)
+        try {
+            await api.post(`/disputes/${disputeId}/message`, {
+                content: newMessage
+            })
+            setNewMessage('')
+            fetchDispute()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to send message')
+        } finally {
+            setSending(false)
+        }
+    }
+
+    const handleResolve = async () => {
+        if (!resolutionAction || !resolutionText.trim()) return
+
+        if (!confirm(`Are you sure you want to ${resolutionAction} this dispute? This action cannot be undone.`)) return
+
+        setResolving(true)
+        try {
+            await api.post(`/disputes/${disputeId}/resolve`, {
+                action: resolutionAction,
+                resolution: resolutionText
+            })
+            snackbar.success('Dispute resolved successfully')
+            fetchDispute()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to resolve dispute')
+        } finally {
+            setResolving(false)
+        }
+    }
+
+    if (loading) {
+        return (
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
+                <div className="animate-pulse text-white">Loading...</div>
+            </div>
+        )
+    }
+
+    if (!dispute) return null
+
+    const isResolved = dispute.status === 'resolved' || dispute.status === 'closed'
+
+    return (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="glass rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-card-border overflow-hidden">
+                {/* Header */}
+                <div className="p-4 sm:p-6 border-b border-card-border flex items-center justify-between bg-black/20">
+                    <div>
+                        <h2 className="text-xl font-bold flex items-center gap-2">
+                            Dispute #{dispute.id.slice(0, 8)}
+                            <span className={`text-xs px-2 py-1 rounded-full border ${isResolved ? 'bg-green-500/20 text-green-400 border-green-500/30' :
+                                'bg-yellow-500/20 text-yellow-400 border-yellow-500/30'
+                                }`}>
+                                {dispute.status.replace('_', ' ').toUpperCase()}
+                            </span>
+                        </h2>
+                        <p className="text-sm text-gray-400 mt-1">
+                            Order #{dispute.orderId.slice(0, 8)} • {dispute.order.items[0]?.product.title}
+                        </p>
+                    </div>
+                    <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+                        <XMarkIcon className="w-6 h-6" />
+                    </button>
+                </div>
+
+                <div className="flex-1 flex flex-col sm:flex-row overflow-hidden">
+                    {/* Info Sidebar */}
+                    <div className="w-full sm:w-1/3 bg-black/20 border-r border-card-border p-4 sm:p-6 overflow-y-auto">
+                        <div className="aspect-video rounded-lg bg-gray-800 mb-4 overflow-hidden">
+                            {dispute.order.items[0]?.product.imageUrl ? (
+                                <img src={dispute.order.items[0].product.imageUrl} alt="Product" className="w-full h-full object-cover" />
+                            ) : (
+                                <div className="w-full h-full flex items-center justify-center text-gray-500">No Image</div>
+                            )}
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Reason</h3>
+                                <p className="text-sm bg-white/5 p-3 rounded-lg border border-card-border">
+                                    {dispute.reason}
+                                </p>
+                            </div>
+
+                            <div>
+                                <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Participants</h3>
+                                <div className="flex items-center gap-2 mb-2">
+                                    <UserIcon className="w-4 h-4 text-purple-400" />
+                                    <span className="text-sm">Buyer: {dispute.buyer.firstName}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <BuildingStorefrontIcon className="w-4 h-4 text-cyan-400" />
+                                    <span className="text-sm">Seller: {dispute.seller.firstName}</span>
+                                </div>
+                            </div>
+
+                            {isResolved && (
+                                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3">
+                                    <h3 className="text-xs font-semibold text-green-400 uppercase tracking-wider mb-1">Resolved</h3>
+                                    <p className="text-sm text-green-300">{dispute.resolution}</p>
+                                    <p className="text-xs text-green-500/50 mt-2">
+                                        {new Date(dispute.resolvedAt).toLocaleString()}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Admin Controls */}
+                            {user?.isAdmin && !isResolved && (
+                                <div className="mt-8 pt-6 border-t border-card-border">
+                                    <h3 className="text-sm font-bold text-white mb-3">Admin Actions</h3>
+                                    <div className="space-y-3">
+                                        <textarea
+                                            value={resolutionText}
+                                            onChange={(e) => setResolutionText(e.target.value)}
+                                            placeholder="Resolution details / decision..."
+                                            className="w-full bg-black/20 border border-gray-700 rounded-lg p-2 text-sm focus:border-purple-500 outline-none resize-none h-24"
+                                        />
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                onClick={() => setResolutionAction('refund')}
+                                                className={`px-3 py-2 rounded text-xs font-medium border transition-colors ${resolutionAction === 'refund' ? 'bg-green-600 border-green-500 text-white' : 'bg-green-500/10 border-green-500/30 text-green-400 hover:bg-green-500/20'}`}
+                                            >
+                                                Refund Buyer
+                                            </button>
+                                            <button
+                                                onClick={() => setResolutionAction('reject')}
+                                                className={`px-3 py-2 rounded text-xs font-medium border transition-colors ${resolutionAction === 'reject' ? 'bg-red-600 border-red-500 text-white' : 'bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20'}`}
+                                            >
+                                                Reject Dispute
+                                            </button>
+                                        </div>
+                                        <button
+                                            onClick={handleResolve}
+                                            disabled={!resolutionAction || !resolutionText.trim() || resolving}
+                                            className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            {resolving ? 'Processing...' : 'Confirm Decision'}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Chat Area */}
+                    <div className="flex-1 flex flex-col h-[500px] sm:h-auto">
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                            {dispute.messages.map((msg: any) => {
+                                const isMe = msg.user.id === user?.id
+                                const isAdminMsg = msg.user.isAdmin
+
+                                return (
+                                    <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                                        <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-4 ${isMe ? 'bg-purple-600 text-white rounded-br-none' :
+                                            isAdminMsg ? 'bg-red-900/40 border border-red-500/30 text-red-100 rounded-bl-none' :
+                                                'bg-white/10 text-gray-200 rounded-bl-none'
+                                            }`}>
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className={`text-xs font-bold ${isMe ? 'text-purple-200' :
+                                                    isAdminMsg ? 'text-red-400' :
+                                                        'text-gray-400'
+                                                    }`}>
+                                                    {isAdminMsg ? 'Administrator' :
+                                                        msg.user.isSeller ? 'Seller' :
+                                                            msg.user.firstName}
+                                                </span>
+                                                <span className="text-[10px] opacity-50">
+                                                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </span>
+                                            </div>
+                                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                            <div ref={messagesEndRef} />
+                        </div>
+
+                        {/* Message Input */}
+                        {!isResolved && (
+                            <div className="p-4 bg-black/20 border-t border-card-border">
+                                <form onSubmit={handleSendMessage} className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={newMessage}
+                                        onChange={(e) => setNewMessage(e.target.value)}
+                                        placeholder="Type your message..."
+                                        className="flex-1 bg-white/5 border border-card-border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                                        disabled={sending}
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={!newMessage.trim() || sending}
+                                        className="px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg text-white hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center min-w-[50px]"
+                                    >
+                                        {sending ? (
+                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                                        ) : (
+                                            <PaperAirplaneIcon className="w-5 h-5" />
+                                        )}
+                                    </button>
+                                </form>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}

@@ -245,6 +245,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     deliveryText: '',
     regionText: '',
     deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
+    warrantyHours: 24,
   })
   const [categories, setCategories] = useState<any[]>([])
 
@@ -323,6 +324,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       if (formData.deliveryText) payload.deliveryText = formData.deliveryText
       if (formData.regionText) payload.regionText = formData.regionText
       payload.deliveryType = formData.deliveryType
+      payload.warrantyHours = formData.warrantyHours
 
       if (editing) {
         await api.put(`/products/${editing.id}`, payload)
@@ -349,6 +351,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       deliveryText: '',
       regionText: '',
       deliveryType: 'AUTO',
+      warrantyHours: 24,
     })
   }
 
@@ -372,6 +375,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       deliveryText: product.deliveryText || '',
       regionText: product.regionText || '',
       deliveryType: product.deliveryType || 'AUTO',
+      warrantyHours: product.warrantyHours || 24,
     })
     setShowForm(true)
   }
@@ -524,6 +528,19 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 required
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">
+                Warranty Duration (Hours)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={formData.warrantyHours}
+                onChange={(e) => setFormData({ ...formData, warrantyHours: parseInt(e.target.value) })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+              <p className="text-xs text-gray-500 mt-1">Default is 24 hours. Set 0 for no warranty.</p>
             </div>
             <div className="glass rounded-xl p-4 border border-card-border bg-purple-900/10">
               <p className="text-sm text-gray-400">

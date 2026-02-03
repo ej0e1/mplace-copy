@@ -33,7 +33,11 @@ router.get('/', async (req: AuthRequest, res) => {
                     lastName: true,
                     email: true,
                   },
-                },
+                }, // Add warrantyHours to product include implicit or explicit? 
+                // Wait, product include here is implicit all fields because no select is specified for product.
+                // It says include: { category: ..., seller: ... }
+                // So warrantyHours should be already included in item.product!
+                // But let me check the map function.
               },
             },
           },
