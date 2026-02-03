@@ -65,7 +65,7 @@ app.use((req, res, next) => {
 
 // Health check endpoint (BEFORE rate limiting)
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Marketplace API is running' })
+  res.status(200).json({ status: 'ok', message: 'Marketplace API is running', timestamp: new Date().toISOString() })
 })
 
 // Apply general rate limiting to all API routes (except health check)
