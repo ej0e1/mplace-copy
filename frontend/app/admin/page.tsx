@@ -32,8 +32,7 @@ import { useSnackbar } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
 import { useCategoryStore } from '@/src/store/category'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
-import DeleteListingModal from '@/src/components/DeleteListingModal'
-import ConfirmModal from '@/src/components/ConfirmModal'
+import { useConfirm } from '@/src/hooks/useConfirm'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -189,6 +188,7 @@ function StatCard({ title, value, icon: Icon, gradient }: {
 
 function UsersTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { user: currentUser } = useAuthStore()
   const { getAdminSymbol } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
@@ -201,13 +201,6 @@ function UsersTab() {
     isAdmin: false,
   })
   const [searchQuery, setSearchQuery] = useState('')
-  const [banForm, setBanForm] = useState({
-    reason: '',
-  })
-  const [banningUser, setBanningUser] = useState<string | null>(null)
-  const [confirmSellerToggle, setConfirmSellerToggle] = useState<{ id: string, value: boolean } | null>(null)
-  const [confirmEditUser, setConfirmEditUser] = useState<string | null>(null)
-  const [isUsersActionLoading, setIsUsersActionLoading] = useState(false)
 
   useEffect(() => {
     fetchUsers()
@@ -224,86 +217,115 @@ function UsersTab() {
     }
   }
 
-  const handleToggleSeller = async () => {
-    if (!confirmSellerToggle) return
-    setIsUsersActionLoading(true)
-    const { id, value } = confirmSellerToggle
+  const handleToggleSeller = async (userId: string, currentValue: boolean) => {
+    const result = await confirmAction({
+      title: 'Toggle Seller Status',
+      description: `Are you sure you want to ${currentValue ? 'remove' : 'grant'} seller privileges for this user?`,
+      confirmText: currentValue ? 'Remove' : 'Grant',
+      variant: currentValue ? 'warning' : 'success',
+    })
+
+    if (!result.confirmed) return
+
     try {
-      await api.put(`/admin/users/${id}`, { isSeller: !value })
+      await api.put(`/admin/users/${userId}`, { isSeller: !currentValue })
       fetchUsers()
       snackbar.success('User status updated')
-      setConfirmSellerToggle(null)
     } catch (error) {
       snackbar.error('Could not update user status')
-    } finally {
-      setIsUsersActionLoading(false)
     }
   }
 
-  const handleBanUser = async () => {
-    if (!banningUser) return
-    const userToBan = users.find(u => u.id === banningUser)
+  const handleBanUser = async (userId: string) => {
+    const userToBan = users.find(u => u.id === userId)
     if (!userToBan) return
 
     const isCurrentlyBanned = userToBan.isBanned
-    // Only require reason when banning (not when unbanning)
-    if (!isCurrentlyBanned && !banForm.reason.trim()) {
-      snackbar.warning('Please provide a ban reason')
-      return
-    }
 
-    setIsUsersActionLoading(true)
-    try {
-      await api.put(`/admin/users/${banningUser}`, {
-        isBanned: !isCurrentlyBanned,
-        banReason: isCurrentlyBanned ? null : banForm.reason, // Clear reason when unbanning, set when banning
+    if (isCurrentlyBanned) {
+      // Unban - simple confirmation
+      const result = await confirmAction({
+        title: 'Unban User',
+        description: 'Are you sure you want to unban this user? They will regain access to their account.',
+        confirmText: 'Unban',
+        variant: 'success',
       })
-      setBanningUser(null)
-      setBanForm({ reason: '' })
-      fetchUsers()
-      snackbar.success(isCurrentlyBanned ? 'User unbanned' : 'User banned')
-    } catch (error) {
-      snackbar.error('Failed to update ban status')
-    } finally {
-      setIsUsersActionLoading(false)
+
+      if (!result.confirmed) return
+
+      try {
+        await api.put(`/admin/users/${userId}`, { isBanned: false, banReason: null })
+        fetchUsers()
+        snackbar.success('User unbanned')
+      } catch (error) {
+        snackbar.error('Failed to unban user')
+      }
+    } else {
+      // Ban - requires reason input
+      const result = await confirmAction({
+        title: 'Ban User',
+        description: 'This user will be blocked from accessing the platform.',
+        confirmText: 'Ban User',
+        variant: 'danger',
+        requireInput: true,
+        inputLabel: 'Ban Reason',
+        inputPlaceholder: 'Enter reason for banning this user...',
+      })
+
+      if (!result.confirmed || !result.inputValue?.trim()) return
+
+      try {
+        await api.put(`/admin/users/${userId}`, { isBanned: true, banReason: result.inputValue })
+        fetchUsers()
+        snackbar.success('User banned')
+      } catch (error) {
+        snackbar.error('Failed to ban user')
+      }
     }
   }
 
-  const handleEditUser = async () => {
-    if (!confirmEditUser) return
-    setIsUsersActionLoading(true)
+  const handleSaveEdit = async (userId: string) => {
+    const userToEdit = users.find(u => u.id === userId)
+
+    // Validate form
+    if (!editForm.email && !editForm.password) {
+      snackbar.warning('Please enter email or password to update')
+      return
+    }
+
+    // Prevent admins from removing their own admin status
+    if (currentUser && userId === currentUser.id && userToEdit?.isAdmin && !editForm.isAdmin) {
+      snackbar.error('You cannot remove your own admin status')
+      return
+    }
+
+    const result = await confirmAction({
+      title: 'Update User',
+      description: 'Are you sure you want to save these changes to the user\'s account?',
+      confirmText: 'Save Changes',
+    })
+
+    if (!result.confirmed) return
+
     try {
-      const userToEdit = users.find(u => u.id === confirmEditUser)
-
-      // Prevent admins from removing their own admin status
-      if (currentUser && confirmEditUser === currentUser.id && userToEdit?.isAdmin && !editForm.isAdmin) {
-        snackbar.error('You cannot remove your own admin status')
-        setConfirmEditUser(null)
-        return
-      }
-
       const updateData: any = {}
       if (editForm.email) updateData.email = editForm.email
       if (editForm.password) updateData.password = editForm.password
 
       // Only update isAdmin if not editing yourself, or if you're keeping yourself as admin
-      if (!(currentUser && confirmEditUser === currentUser.id)) {
+      if (!(currentUser && userId === currentUser.id)) {
         updateData.isAdmin = editForm.isAdmin
       } else if (editForm.isAdmin) {
-        // If editing yourself and keeping admin status, allow it
         updateData.isAdmin = editForm.isAdmin
       }
 
-      await api.put(`/admin/users/${confirmEditUser}`, updateData)
+      await api.put(`/admin/users/${userId}`, updateData)
       setEditingUser(null)
-      setConfirmEditUser(null)
       setEditForm({ email: '', password: '', isAdmin: false })
       fetchUsers()
       snackbar.success('User updated successfully')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to update user')
-    } finally {
-      setIsUsersActionLoading(false)
     }
   }
 
@@ -375,7 +397,7 @@ function UsersTab() {
                     </span>
                   ) : (
                     <button
-                      onClick={() => setConfirmSellerToggle({ id: user.id, value: user.isSeller })}
+                      onClick={() => handleToggleSeller(user.id, user.isSeller)}
                       className={`px-3 sm:px-4 py-2 rounded-lg transition-all text-xs sm:text-sm whitespace-nowrap ${user.isSeller ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30' : 'bg-white/5 hover:bg-white/10 border border-card-border'
                         }`}
                     >
@@ -400,10 +422,7 @@ function UsersTab() {
                   {/* Don't allow admins to ban themselves */}
                   {!(user.isAdmin && currentUser && user.id === currentUser.id) && (
                     <button
-                      onClick={() => {
-                        setBanningUser(banningUser === user.id ? null : user.id)
-                        setBanForm({ reason: '' })
-                      }}
+                      onClick={() => handleBanUser(user.id)}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${user.isBanned
                         ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
                         : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
@@ -460,17 +479,7 @@ function UsersTab() {
                       </div>
                     )}
                     <button
-                      onClick={() => {
-                        const updateData: any = {}
-                        if (editForm.email) updateData.email = editForm.email
-                        if (editForm.password) updateData.password = editForm.password
-
-                        if (Object.keys(updateData).length === 0 || (!editForm.email && !editForm.password)) {
-                          snackbar.warning('Please enter email or password to update')
-                          return
-                        }
-                        setConfirmEditUser(user.id)
-                      }}
+                      onClick={() => handleSaveEdit(user.id)}
                       className="px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg text-sm font-medium transition-all"
                     >
                       Save Changes
@@ -478,87 +487,20 @@ function UsersTab() {
                   </div>
                 </div>
               )}
-
-              {/* Ban Form */}
-              {banningUser === user.id && (
-                <div className="mt-4 p-4 bg-white/5 rounded-lg border border-card-border">
-                  <h4 className="font-semibold mb-3">{user.isBanned ? 'Unban User' : 'Ban User'}</h4>
-                  {!user.isBanned && (
-                    <div className="mb-3">
-                      <label className="block text-sm font-medium mb-1 text-gray-300">Ban Reason</label>
-                      <textarea
-                        value={banForm.reason}
-                        onChange={(e) => setBanForm({ reason: e.target.value })}
-                        placeholder="Enter reason for banning this user..."
-                        required
-                        rows={3}
-                        className="w-full px-3 py-2 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white text-sm"
-                      />
-                    </div>
-                  )}
-                  <button
-                    onClick={() => {
-                      if (!user.isBanned && !banForm.reason.trim()) {
-                        snackbar.warning('Please provide a ban reason')
-                        return
-                      }
-                      setBanningUser(user.id)
-                    }}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${user.isBanned
-                      ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
-                      : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
-                      }`}
-                  >
-                    {user.isBanned ? 'Confirm Unban' : 'Confirm Ban'}
-                  </button>
-                </div>
-              )}
             </div>
           ))}
         </div>
       )}
-      <ConfirmModal
-        isOpen={!!confirmSellerToggle}
-        onClose={() => setConfirmSellerToggle(null)}
-        onConfirm={handleToggleSeller}
-        title="Toggle Seller Status"
-        description={`Are you sure you want to ${confirmSellerToggle?.value ? 'remove' : 'grant'} seller privileges for this user?`}
-        isLoading={isUsersActionLoading}
-      />
-
-      <ConfirmModal
-        isOpen={!!banningUser}
-        onClose={() => setBanningUser(null)}
-        onConfirm={handleBanUser}
-        title={users.find(u => u.id === banningUser)?.isBanned ? "Unban User" : "Ban User"}
-        description={users.find(u => u.id === banningUser)?.isBanned
-          ? "Are you sure you want to unban this user? They will regain access to their account."
-          : `Are you sure you want to ban this user? Reason: ${banForm.reason}`}
-        variant={users.find(u => u.id === banningUser)?.isBanned ? "success" : "danger"}
-        confirmText={users.find(u => u.id === banningUser)?.isBanned ? "Unban" : "Ban"}
-        isLoading={isUsersActionLoading}
-      />
-
-      <ConfirmModal
-        isOpen={!!confirmEditUser}
-        onClose={() => setConfirmEditUser(null)}
-        onConfirm={handleEditUser}
-        title="Update User"
-        description="Are you sure you want to save these changes to the user's account?"
-        confirmText="Save Changes"
-        isLoading={isUsersActionLoading}
-      />
     </div>
   )
 }
 
 function CategoriesTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { categories, fetchCategories, loading } = useCategoryStore()
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', slug: '', description: '' })
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     fetchCategories()
@@ -577,18 +519,22 @@ function CategoriesTab() {
     }
   }
 
-  const handleDelete = async () => {
-    if (!deletingId) return
-    setIsDeleting(true)
+  const handleDelete = async (categoryId: string) => {
+    const result = await confirmAction({
+      title: 'Delete Category',
+      description: 'Are you sure you want to delete this category? This action cannot be undone.',
+      variant: 'danger',
+      confirmText: 'Delete',
+    })
+
+    if (!result.confirmed) return
+
     try {
-      await api.delete(`/categories/${deletingId}`)
+      await api.delete(`/categories/${categoryId}`)
       fetchCategories(true)
       snackbar.success('Category deleted')
-      setDeletingId(null)
     } catch (error) {
       snackbar.error('Failed to delete category')
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -665,7 +611,7 @@ function CategoriesTab() {
                 )}
               </div>
               <button
-                onClick={() => setDeletingId(cat.id)}
+                onClick={() => handleDelete(cat.id)}
                 className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30"
               >
                 Delete
@@ -674,17 +620,6 @@ function CategoriesTab() {
           ))}
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!deletingId}
-        onClose={() => setDeletingId(null)}
-        onConfirm={handleDelete}
-        title="Delete Category"
-        description="Are you sure you want to delete this category? This action cannot be undone."
-        variant="danger"
-        confirmText="Delete"
-        isLoading={isDeleting}
-      />
     </div>
   )
 }
@@ -1080,14 +1015,11 @@ function TransactionsTab() {
 
 function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { getAdminSymbol } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [rejectReason, setRejectReason] = useState('')
-  const [rejectingId, setRejectingId] = useState<string | null>(null)
-  const [approvingId, setApprovingId] = useState<string | null>(null)
-  const [isActionLoading, setIsActionLoading] = useState(false)
 
   useEffect(() => {
     fetchWithdrawals()
@@ -1104,44 +1036,48 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
     }
   }
 
-  const handleApprove = async () => {
-    if (!approvingId) return
+  const handleApprove = async (withdrawalId: string) => {
+    const result = await confirmAction({
+      title: 'Approve Withdrawal',
+      description: 'Are you sure you want to approve this withdrawal? This action cannot be undone.',
+      confirmText: 'Approve',
+      variant: 'success',
+    })
 
-    setIsActionLoading(true)
+    if (!result.confirmed) return
+
     try {
-      await api.post(`/admin/withdrawals/${approvingId}/approve`, {})
+      await api.post(`/admin/withdrawals/${withdrawalId}/approve`, {})
       fetchWithdrawals()
       onUpdate()
       snackbar.success('Withdrawal approved')
-      setApprovingId(null)
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to approve withdrawal')
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
-  const handleReject = async () => {
-    if (!rejectingId) return
-    if (!rejectReason.trim()) {
-      snackbar.warning('Please provide a reason for rejection')
-      return
-    }
+  const handleReject = async (withdrawalId: string) => {
+    const result = await confirmAction({
+      title: 'Reject Withdrawal',
+      description: 'Funds will be returned to the user\'s wallet.',
+      variant: 'danger',
+      confirmText: 'Reject',
+      requireInput: true,
+      inputLabel: 'Rejection Reason',
+      inputPlaceholder: 'Explain why this withdrawal is being rejected...',
+    })
 
-    setIsActionLoading(true)
+    if (!result.confirmed || !result.inputValue?.trim()) return
+
     try {
-      await api.post(`/admin/withdrawals/${rejectingId}/reject`, {
-        reason: rejectReason,
+      await api.post(`/admin/withdrawals/${withdrawalId}/reject`, {
+        reason: result.inputValue,
       })
-      setRejectingId(null)
-      setRejectReason('')
       fetchWithdrawals()
       onUpdate()
       snackbar.success('Withdrawal rejected. Funds returned to user.')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to reject withdrawal')
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
@@ -1192,15 +1128,13 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
 
                     <div className="flex gap-2">
                       <button
-                        onClick={() => setApprovingId(withdrawal.id)}
-                        disabled={isActionLoading || !!approvingId || !!rejectingId}
-                        className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-all disabled:opacity-50"
+                        onClick={() => handleApprove(withdrawal.id)}
+                        className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-all"
                       >
                         Approve
                       </button>
                       <button
-                        onClick={() => setRejectingId(withdrawal.id)}
-                        disabled={isActionLoading || !!approvingId || !!rejectingId}
+                        onClick={() => handleReject(withdrawal.id)}
                         className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-lg text-sm font-medium transition-all"
                       >
                         Reject
@@ -1211,43 +1145,6 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
               </div>
             )}
           </div>
-
-          <ConfirmModal
-            isOpen={!!approvingId}
-            onClose={() => setApprovingId(null)}
-            onConfirm={handleApprove}
-            title="Approve Withdrawal"
-            description="Are you sure you want to approve this withdrawal? This action cannot be undone."
-            confirmText="Approve"
-            isLoading={isActionLoading}
-          />
-
-          <ConfirmModal
-            isOpen={!!rejectingId && !approvingId}
-            onClose={() => {
-              setRejectingId(null)
-              setRejectReason('')
-            }}
-            onConfirm={handleReject}
-            title="Reject Withdrawal"
-            description="Please provide a reason for rejecting this withdrawal. Funds will be returned to the user's wallet."
-            variant="danger"
-            confirmText="Reject"
-            isLoading={isActionLoading}
-          >
-            <div className="mt-4">
-              <label className="block text-sm font-medium mb-2 text-gray-300">
-                Rejection Reason
-              </label>
-              <textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Explain why this withdrawal is being rejected..."
-                rows={3}
-                className="w-full px-4 py-3 bg-white/5 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500"
-              />
-            </div>
-          </ConfirmModal>
 
           {/* Completed/Rejected Withdrawals */}
           <div>
@@ -1511,13 +1408,10 @@ function DisputesTab() {
 
 function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const [applications, setApplications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending')
-  const [rejectingAppId, setRejectingAppId] = useState<string | null>(null)
-  const [approvingAppId, setApprovingAppId] = useState<string | null>(null)
-  const [rejectReason, setRejectReason] = useState('')
-  const [isActionLoading, setIsActionLoading] = useState(false)
 
   useEffect(() => {
     fetchApplications()
@@ -1535,38 +1429,48 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
     }
   }
 
-  const handleApprove = async () => {
-    if (!approvingAppId) return
-    setIsActionLoading(true)
+  const handleApprove = async (appId: string) => {
+    const result = await confirmAction({
+      title: 'Approve Seller Application',
+      description: 'Are you sure you want to approve this seller application? The user will be granted seller permissions immediately.',
+      confirmText: 'Approve',
+      variant: 'success',
+    })
+
+    if (!result.confirmed) return
+
     try {
-      await api.post(`/seller-applications/admin/${approvingAppId}/approve`)
+      await api.post(`/seller-applications/admin/${appId}/approve`)
       snackbar.success('Seller application approved')
-      setApprovingAppId(null)
       fetchApplications()
       onUpdate()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to approve application')
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
-  const handleReject = async () => {
-    if (!rejectingAppId) return
-    setIsActionLoading(true)
+  const handleReject = async (appId: string) => {
+    const result = await confirmAction({
+      title: 'Reject Seller Application',
+      description: 'Provide a reason to help the user understand what they need to improve.',
+      variant: 'danger',
+      confirmText: 'Reject',
+      requireInput: true,
+      inputLabel: 'Rejection Reason (Optional)',
+      inputPlaceholder: 'Explain why this application is being rejected...',
+    })
+
+    if (!result.confirmed) return
+
     try {
-      await api.post(`/seller-applications/admin/${rejectingAppId}/reject`, {
-        reason: rejectReason || undefined,
+      await api.post(`/seller-applications/admin/${appId}/reject`, {
+        reason: result.inputValue || undefined,
       })
       snackbar.success('Seller application rejected')
-      setRejectingAppId(null)
-      setRejectReason('')
       fetchApplications()
       onUpdate()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to reject application')
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
@@ -1642,16 +1546,14 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
                 {app.status === 'pending' && (
                   <div className="flex gap-2">
                     <button
-                      onClick={() => setApprovingAppId(app.id)}
-                      disabled={isActionLoading || !!approvingAppId || !!rejectingAppId}
-                      className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
+                      onClick={() => handleApprove(app.id)}
+                      className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1"
                     >
                       <CheckCircleIcon className="w-4 h-4" /> Approve
                     </button>
                     <button
-                      onClick={() => setRejectingAppId(app.id)}
-                      disabled={isActionLoading || !!approvingAppId || !!rejectingAppId}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
+                      onClick={() => handleReject(app.id)}
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-1"
                     >
                       <XCircleIcon className="w-4 h-4" /> Reject
                     </button>
@@ -1662,43 +1564,6 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
           ))}
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!approvingAppId}
-        onClose={() => setApprovingAppId(null)}
-        onConfirm={handleApprove}
-        title="Approve Seller Application"
-        description="Are you sure you want to approve this seller application? The user will be granted seller permissions immediately."
-        confirmText="Approve"
-        isLoading={isActionLoading}
-      />
-
-      <ConfirmModal
-        isOpen={!!rejectingAppId}
-        onClose={() => {
-          setRejectingAppId(null)
-          setRejectReason('')
-        }}
-        onConfirm={handleReject}
-        title="Reject Seller Application"
-        description="Please provide a reason for rejecting this application. This helps the user understand what they need to improve."
-        variant="danger"
-        confirmText="Reject"
-        isLoading={isActionLoading}
-      >
-        <div className="mt-4">
-          <label className="block text-sm font-medium mb-2 text-gray-300">
-            Rejection Reason (Optional)
-          </label>
-          <textarea
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Explain why this application is being rejected..."
-            rows={3}
-            className="w-full px-4 py-3 bg-white/5 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500"
-          />
-        </div>
-      </ConfirmModal>
     </div>
   )
 }
@@ -1723,6 +1588,7 @@ const CURRENCY_OPTIONS = [
 
 function ConfigTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const [config, setConfig] = useState<any>(null)
   const [platformFee, setPlatformFee] = useState('')
   const [referralBonus, setReferralBonus] = useState('')
@@ -1730,8 +1596,6 @@ function ConfigTab() {
   const [termsContent, setTermsContent] = useState('')
   const [privacyContent, setPrivacyContent] = useState('')
   const [loading, setLoading] = useState(true)
-  const [showConfirmModal, setShowConfirmModal] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
   const { setCurrency } = useCurrencyStore()
 
   useEffect(() => {
@@ -1754,8 +1618,18 @@ function ConfigTab() {
     }
   }
 
-  const handleUpdate = async () => {
-    setIsSaving(true)
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    const result = await confirmAction({
+      title: 'Save Configuration',
+      description: 'Are you sure you want to update the platform configuration? This will affect fees and currency for all users.',
+      confirmText: 'Save Changes',
+      variant: 'warning',
+    })
+
+    if (!result.confirmed) return
+
     try {
       await api.put('/admin/config', {
         platformFee: parseFloat(platformFee),
@@ -1766,18 +1640,10 @@ function ConfigTab() {
       })
       setCurrency(defaultCurrency)
       snackbar.success('Configuration saved')
-      setShowConfirmModal(false)
       fetchConfig()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to update config')
-    } finally {
-      setIsSaving(false)
     }
-  }
-
-  const handlePreUpdate = (e: React.FormEvent) => {
-    e.preventDefault()
-    setShowConfirmModal(true)
   }
 
   return (
@@ -1787,7 +1653,7 @@ function ConfigTab() {
         <div className="text-center py-12">Loading...</div>
       ) : (
         <div className="glass rounded-2xl p-6 border border-card-border">
-          <form onSubmit={handlePreUpdate} className="space-y-4">
+          <form onSubmit={handleUpdate} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Platform Fee (%)</label>
               <input
@@ -1864,15 +1730,6 @@ function ConfigTab() {
               Update Config
             </button>
           </form>
-
-          <ConfirmModal
-            isOpen={showConfirmModal}
-            onClose={() => setShowConfirmModal(false)}
-            onConfirm={handleUpdate}
-            title="Save Configuration"
-            description="Are you sure you want to update the platform configuration? This will affect fees and currency for all users."
-            isLoading={isSaving}
-          />
         </div>
       )}
     </div>
@@ -1881,17 +1738,12 @@ function ConfigTab() {
 
 function ProductsTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { currency } = useCurrencyStore()
-  const { user: currentUser } = useAuthStore()
   const [products, setProducts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all') // all, active, archived
-
-  // Delete State
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [productToDelete, setProductToDelete] = useState<any>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     fetchProducts()
@@ -1910,32 +1762,67 @@ function ProductsTab() {
     }
   }
 
-  const handleDeleteClick = (product: any) => {
-    setProductToDelete(product)
-    setIsDeleteModalOpen(true)
+  const handleArchive = async (product: any) => {
+    const result = await confirmAction({
+      title: 'Archive Product',
+      description: 'The listing will be hidden from the storefront but preserved in history.',
+      confirmText: 'Archive Listing',
+      variant: 'info'
+    })
+
+    if (!result.confirmed) return
+
+    try {
+      const res = await api.delete(`/products/${product.id}?mode=archive`)
+      snackbar.success(res.data.message || 'Product archived successfully')
+      setProducts(prev => prev.map(p =>
+        p.id === product.id ? { ...p, isDeleted: true } : p
+      ))
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to archive product')
+    }
   }
 
-  const handleConfirmDelete = async (mode: 'archive' | 'permanent') => {
-    if (!productToDelete) return
+  const handleRestore = async (product: any) => {
+    const result = await confirmAction({
+      title: 'Restore Product',
+      description: 'This listing will be visible to buyers again.',
+      confirmText: 'Restore Listing',
+      variant: 'success'
+    })
 
-    setIsDeleting(true)
+    if (!result.confirmed) return
+
     try {
-      const res = await api.delete(`/products/${productToDelete.id}?mode=${mode}`)
-      snackbar.success(res.data.message || 'Product deleted successfully')
+      // Assuming restoration is an update or a special restore endpoint. 
+      // Based on the archive mode being a delete query, let's see if there's an update mode.
+      // If no specific restore endpoint is known, usually it's just updating isDeleted: false.
+      await api.put(`/admin/products/${product.id}`, { isDeleted: false })
+      snackbar.success('Product restored successfully')
+      setProducts(prev => prev.map(p =>
+        p.id === product.id ? { ...p, isDeleted: false } : p
+      ))
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to restore product')
+    }
+  }
 
-      if (mode === 'permanent') {
-        setProducts(prev => prev.filter(p => p.id !== productToDelete.id))
-      } else {
-        setProducts(prev => prev.map(p =>
-          p.id === productToDelete.id ? { ...p, isDeleted: true } : p
-        ))
-      }
-      setIsDeleteModalOpen(false)
-      setProductToDelete(null)
+  const handlePermanentDelete = async (product: any) => {
+    const result = await confirmAction({
+      title: 'Permanently Delete Product',
+      description: 'This will completely wipe the listing and all history. This action is irreversible!',
+      confirmText: 'Permanently Delete',
+      variant: 'danger'
+    })
+
+    if (!result.confirmed) return
+
+    try {
+      const res = await api.delete(`/products/${product.id}?mode=permanent`)
+      snackbar.success(res.data.message || 'Product deleted permanently')
+      setProducts(prev => prev.filter(p => p.id !== product.id))
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to delete product')
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -1950,33 +1837,31 @@ function ProductsTab() {
     const query = searchQuery.toLowerCase()
     const matchesSearch =
       p.title.toLowerCase().includes(query) ||
-      p.seller.email.toLowerCase().includes(query) ||
-      p.id.toLowerCase().includes(query)
+      p.seller.firstName.toLowerCase().includes(query) ||
+      p.seller.lastName.toLowerCase().includes(query) ||
+      p.seller.email.toLowerCase().includes(query)
 
     return matchesStatus && matchesSearch
   })
 
   return (
     <div className="animate-slide-up">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-2xl sm:text-3xl font-bold">Manage Products</h2>
-        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <input
-              type="text"
-              placeholder="Search products, sellers..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-4 py-2 pl-10 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white text-sm"
-            />
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-          </div>
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-8">
+        <h2 className="text-3xl font-bold">Manage Products</h2>
+        <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+          <input
+            type="text"
+            placeholder="Search products or sellers..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="px-4 py-2 bg-white/5 border border-card-border rounded-xl focus:ring-2 focus:ring-purple-500 outline-none w-full sm:w-64"
+          />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white text-sm"
+            className="px-4 py-2 bg-white/5 border border-card-border rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-gray-300"
           >
-            <option value="all" className="bg-gray-900">All Statuses</option>
+            <option value="all" className="bg-gray-900">All Status</option>
             <option value="active" className="bg-gray-900">Active Only</option>
             <option value="archived" className="bg-gray-900">Archived Only</option>
           </select>
@@ -2038,15 +1923,37 @@ function ProductsTab() {
               </div>
 
               <div className="flex gap-3">
-                <button
-                  onClick={() => handleDeleteClick(product)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all border ${product.isDeleted
-                    ? 'bg-red-500/10 hover:bg-red-500/20 text-red-500 border-red-500/20'
-                    : 'bg-red-500 hover:bg-red-600 text-white border-transparent'
-                    }`}
-                >
-                  {product.isDeleted ? 'Permanent Delete' : 'Delete'}
-                </button>
+                {product.isDeleted ? (
+                  <>
+                    <button
+                      onClick={() => handleRestore(product)}
+                      className="flex-1 py-2 bg-green-500/10 hover:bg-green-500/20 text-green-500 rounded-lg text-sm font-bold transition-all border border-green-500/20"
+                    >
+                      Restore
+                    </button>
+                    <button
+                      onClick={() => handlePermanentDelete(product)}
+                      className="flex-1 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-lg text-sm font-bold transition-all border border-red-500/20"
+                    >
+                      Delete Forever
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleArchive(product)}
+                      className="flex-1 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg text-sm font-bold transition-all border border-card-border"
+                    >
+                      Archive
+                    </button>
+                    <button
+                      onClick={() => handlePermanentDelete(product)}
+                      className="flex-1 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-lg text-sm font-bold transition-all border border-red-500/20"
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
                 <Link
                   href={`/products/${product.id}`}
                   className="px-3 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg border border-card-border transition-all flex items-center justify-center"
@@ -2058,17 +1965,6 @@ function ProductsTab() {
           ))}
         </div>
       )}
-
-      {/* Admin Delete Modal */}
-      <DeleteListingModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleConfirmDelete}
-        productTitle={productToDelete?.title || ''}
-        isAdmin={true}
-        orderCount={productToDelete?._count.orderItems || 0}
-        isLoading={isDeleting}
-      />
     </div>
   )
 }

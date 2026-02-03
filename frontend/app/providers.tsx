@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { SnackbarProvider } from '@/src/components/Snackbar'
+import { ConfirmProvider } from '@/src/hooks/useConfirm'
 import CartDrawer from '@/src/components/CartDrawer'
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -17,8 +18,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <SnackbarProvider>
-        {children}
-        <CartDrawer />
+        <ConfirmProvider>
+          {children}
+          <CartDrawer />
+        </ConfirmProvider>
       </SnackbarProvider>
     </QueryClientProvider>
   )

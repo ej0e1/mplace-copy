@@ -34,8 +34,8 @@ import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
 import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
-import ConfirmModal from '@/src/components/ConfirmModal'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
+import { useConfirm } from '@/src/hooks/useConfirm'
 
 interface DashboardData {
   balance: number
@@ -951,12 +951,12 @@ function LibraryTab() {
 // Withdrawals Tab Component
 function WithdrawalsTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { adminDefault, getAdminSymbol } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [cancelling, setCancelling] = useState<string | null>(null)
-  const [confirmCancel, setConfirmCancel] = useState<string | null>(null)
 
   useEffect(() => {
     fetchWithdrawals()
@@ -987,11 +987,20 @@ function WithdrawalsTab() {
   }
 
   const handleCancel = async (id: string) => {
+    const result = await confirmAction({
+      title: 'Cancel Withdrawal?',
+      description: 'The funds will be returned to your balance immediately.',
+      confirmText: 'Yes, Cancel It',
+      cancelText: 'Keep Pending',
+      variant: 'warning'
+    })
+
+    if (!result.confirmed) return
+
     setCancelling(id)
     try {
       await api.post(`/withdrawals/${id}/cancel`)
       fetchWithdrawals()
-      setConfirmCancel(null)
       snackbar.success('Withdrawal cancelled. Funds returned to balance.')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to cancel withdrawal')
@@ -1063,7 +1072,7 @@ function WithdrawalsTab() {
                   </span>
                   {w.status === 'pending' && (
                     <button
-                      onClick={() => setConfirmCancel(w.id)}
+                      onClick={() => handleCancel(w.id)}
                       disabled={cancelling === w.id}
                       className="px-3 py-2 text-sm bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-lg transition-colors disabled:opacity-50"
                     >
@@ -1077,19 +1086,6 @@ function WithdrawalsTab() {
         </div>
       )}
 
-      <ConfirmModal
-        isOpen={!!confirmCancel}
-        onClose={() => setConfirmCancel(null)}
-        onConfirm={() => {
-          if (confirmCancel) handleCancel(confirmCancel)
-        }}
-        title="Cancel Withdrawal?"
-        description="The funds will be returned to your balance immediately."
-        confirmText="Yes, Cancel It"
-        cancelText="Keep Pending"
-        variant="confirm"
-        isLoading={!!cancelling}
-      />
     </div>
   )
 }

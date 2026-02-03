@@ -27,8 +27,8 @@ import { formatCurrency, getCurrencySymbol, CURRENCIES } from '@/src/lib/currenc
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
-import DeleteListingModal from '@/src/components/DeleteListingModal'
 import { useCategoryStore } from '@/src/store/category'
+import { useConfirm } from '@/src/hooks/useConfirm'
 
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
@@ -215,6 +215,7 @@ function StatCard({ title, value, icon: Icon, gradient }: {
 
 function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const { user } = useAuthStore()
   const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
@@ -226,12 +227,6 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const [showKeyUpload, setShowKeyUpload] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<any>(null)
   const [manageKeysProduct, setManageKeysProduct] = useState<any>(null)
-
-  // Delete Modal state
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [productToDelete, setProductToDelete] = useState<any>(null)
-  const [deleteValidationErrors, setDeleteValidationErrors] = useState<string[]>([])
-  const [isDeleting, setIsDeleting] = useState(false)
 
   const [keyText, setKeyText] = useState('')
   const [uploadingKeys, setUploadingKeys] = useState(false)
@@ -464,60 +459,41 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     }
   }
 
-  const handleDelete = (product: any) => {
-    setProductToDelete(product)
-    setDeleteValidationErrors([])
-    setIsDeleteModalOpen(true)
-  }
+  const handleArchive = async (product: any) => {
+    const result = await confirmAction({
+      title: 'Archive Listing',
+      description: 'The listing will be hidden from the store but kept in your history for existing orders.',
+      confirmText: 'Archive Listing',
+      variant: 'info'
+    })
 
-  const handleConfirmDelete = async (mode: 'archive' | 'permanent' = 'archive') => {
-    if (!productToDelete) return
-
-    setIsDeleting(true)
-    setDeleteValidationErrors([])
+    if (!result.confirmed) return
 
     try {
-      const res = await api.delete(`/products/${productToDelete.id}?mode=${mode}`)
-      snackbar.success(res.data.message || 'Action completed successfully')
-
-      if (mode === 'permanent') {
-        // Remove from state entirely
-        setListings(prev => prev.filter(l => l.id !== productToDelete.id))
-      } else {
-        // Update local state immediately with the archived product
-        if (res.data.product) {
-          setListings(prev => prev.map(l =>
-            l.id === res.data.product.id ? res.data.product : l
-          ))
-        } else {
-          // Fallback: manually update the status if backend didn't return the object
-          setListings(prev => prev.map(l =>
-            l.id === productToDelete.id ? { ...l, isDeleted: true } : l
-          ))
-        }
-      }
-
-      setIsDeleteModalOpen(false)
-      setProductToDelete(null)
-
-      // Still fetch to ensure full sync with any other potentially changed data
+      const res = await api.delete(`/products/${product.id}?mode=archive`)
+      snackbar.success(res.data.message || 'Listing archived')
       fetchListings()
     } catch (error: any) {
-      if (error.response?.status === 400 && error.response.data.reasons) {
-        setDeleteValidationErrors(error.response.data.reasons)
-      } else if (error.response?.status === 400 && (error.response.data.error === 'Product is already deleted' || error.response.data.error === 'Product is already archived')) {
-        // If already deleted/archived, sync local state and close modal
-        setListings(prev => prev.map(l =>
-          l.id === productToDelete.id ? { ...l, isDeleted: true } : l
-        ))
-        snackbar.info('Listing was already processed')
-        setIsDeleteModalOpen(false)
-        setProductToDelete(null)
-      } else {
-        handleError(error, 'Failed to process deletion')
-      }
-    } finally {
-      setIsDeleting(false)
+      handleError(error, 'Failed to archive listing')
+    }
+  }
+
+  const handlePermanentDelete = async (product: any) => {
+    const result = await confirmAction({
+      title: 'Permanently Delete',
+      description: 'This will completely wipe the listing and its keys. This action cannot be undone!',
+      confirmText: 'Delete Forever',
+      variant: 'danger'
+    })
+
+    if (!result.confirmed) return
+
+    try {
+      const res = await api.delete(`/products/${product.id}?mode=permanent`)
+      snackbar.success(res.data.message || 'Listing deleted permanently')
+      setListings(prev => prev.filter(l => l.id !== product.id))
+    } catch (error: any) {
+      handleError(error, 'Failed to delete listing')
     }
   }
 
@@ -872,17 +848,23 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                     <PencilIcon className="w-4 h-4" />
                     Edit
                   </button>
-                  <button
-                    onClick={() => handleDelete(listing)}
-                    disabled={listing.isDeleted && !user?.isAdmin}
-                    className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
-                      ? (user?.isAdmin ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30' : 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed')
-                      : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border-red-500/30'
-                      }`}
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                    {listing.isDeleted ? 'Permanent Delete' : 'Delete'}
-                  </button>
+                  {listing.isDeleted ? (
+                    <button
+                      onClick={() => handlePermanentDelete(listing)}
+                      className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30 flex items-center justify-center gap-2"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                      Delete Forever
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleArchive(listing)}
+                      className="flex-1 px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 rounded-lg transition-colors border border-card-border flex items-center justify-center gap-2"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                      Archive
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -894,23 +876,13 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
           <p className="text-gray-400">No listings yet</p>
         </div>
       )}
-      {/* Delete Listing Modal */}
-      <DeleteListingModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleConfirmDelete}
-        productTitle={productToDelete?.title || ''}
-        validationErrors={deleteValidationErrors}
-        isLoading={isDeleting}
-        isAdmin={user?.isAdmin}
-        orderCount={productToDelete?._count?.orderItems || 0}
-      />
     </div>
   )
 }
 
 function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose: () => void, isAdmin?: boolean }) {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const [keys, setKeys] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingKey, setEditingKey] = useState<any>(null)
@@ -936,7 +908,14 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
   }
 
   const handleDeleteKey = async (keyId: string) => {
-    if (!confirm('Are you sure you want to delete this key? This cannot be undone.')) return
+    const result = await confirmAction({
+      title: 'Delete Key',
+      description: 'Are you sure you want to delete this key? This cannot be undone.',
+      confirmText: 'Delete Key',
+      variant: 'danger'
+    })
+
+    if (!result.confirmed) return
 
     try {
       await api.delete(`/keys/${keyId}`)

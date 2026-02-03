@@ -3,7 +3,7 @@ import { XMarkIcon, PaperAirplaneIcon, UserIcon, ShieldCheckIcon, BuildingStoref
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useSnackbar } from '@/src/components/Snackbar'
-import ConfirmModal from '@/src/components/ConfirmModal'
+import { useConfirm } from '@/src/hooks/useConfirm'
 
 interface DisputeDetailModalProps {
     disputeId: string
@@ -13,6 +13,7 @@ interface DisputeDetailModalProps {
 export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetailModalProps) {
     const { user } = useAuthStore()
     const snackbar = useSnackbar()
+    const { confirmAction } = useConfirm()
     const [dispute, setDispute] = useState<any>(null)
     const [loading, setLoading] = useState(true)
     const [newMessage, setNewMessage] = useState('')
@@ -22,7 +23,6 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const [resolutionText, setResolutionText] = useState('')
     const [resolutionAction, setResolutionAction] = useState<'refund' | 'reject' | 'close' | null>(null)
     const [resolving, setResolving] = useState(false)
-    const [showConfirmModal, setShowConfirmModal] = useState(false)
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -71,6 +71,15 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const handleResolve = async () => {
         if (!resolutionAction || !resolutionText.trim()) return
 
+        const result = await confirmAction({
+            title: 'Confirm Resolution',
+            description: `Are you sure you want to ${resolutionAction} this dispute? This action cannot be undone.`,
+            confirmText: 'Confirm Decision',
+            variant: resolutionAction === 'reject' ? 'danger' : 'success'
+        })
+
+        if (!result.confirmed) return
+
         setResolving(true)
         try {
             await api.post(`/disputes/${disputeId}/resolve`, {
@@ -78,7 +87,6 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                 resolution: resolutionText
             })
             snackbar.success('Dispute resolved successfully')
-            setShowConfirmModal(false)
             fetchDispute()
         } catch (error: any) {
             snackbar.error(error.response?.data?.error || 'Failed to resolve dispute')
@@ -189,7 +197,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                             </button>
                                         </div>
                                         <button
-                                            onClick={() => setShowConfirmModal(true)}
+                                            onClick={() => handleResolve()}
                                             disabled={!resolutionAction || !resolutionText.trim() || resolving}
                                             className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                         >
@@ -265,15 +273,6 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                 </div>
             </div>
 
-            <ConfirmModal
-                isOpen={showConfirmModal}
-                onClose={() => setShowConfirmModal(false)}
-                onConfirm={handleResolve}
-                title="Confirm Resolution"
-                description={`Are you sure you want to ${resolutionAction} this dispute? This action cannot be undone.`}
-                variant={resolutionAction === 'reject' ? 'danger' : 'confirm'}
-                isLoading={resolving}
-            />
         </div>
     )
 }
