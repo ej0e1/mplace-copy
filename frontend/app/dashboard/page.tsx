@@ -587,6 +587,8 @@ function LibraryTab() {
             const dispute = disputesMap[item.orderId]
             const hasDispute = !!dispute
             const isResolved = dispute?.status === 'resolved'
+            const isCancelled = item.orderStatus === 'cancelled_refunded' || item.status === 'cancelled_refunded' // Check both potentially depending on API response structure matching
+
 
             return (
               <div key={item.id} className={`glass rounded-2xl p-6 border transition-all ${isResolved ? 'border-green-500/30' : hasDispute ? 'border-yellow-500/30' : 'border-card-border hover:border-purple-800/70'
@@ -618,8 +620,26 @@ function LibraryTab() {
                   Purchased: {new Date(item.purchaseDate).toLocaleDateString()}
                 </p>
 
+                {/* Cancelled Status Banner */}
+                {isCancelled && (
+                  <div className="mb-4 p-4 bg-red-500/10 rounded-lg border border-red-500/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <XCircleIcon className="w-5 h-5 text-red-400" />
+                      <p className="text-xs font-semibold text-red-400 uppercase tracking-wide">Cancelled & Refunded</p>
+                    </div>
+                    {item.cancelReason && (
+                      <p className="text-sm text-red-300">
+                        Reason: {item.cancelReason}
+                      </p>
+                    )}
+                    <p className="text-xs text-red-400/70 mt-2">
+                      Full refund has been credited to your wallet.
+                    </p>
+                  </div>
+                )}
+
                 {/* Digital Keys Section (Auto Delivery) */}
-                {item.deliveryType === 'MANUAL' ? (
+                {!isCancelled && item.deliveryType === 'MANUAL' ? (
                   <div className="mb-3 p-4 bg-purple-900/10 rounded-lg border border-purple-800/30">
                     <div className="flex items-center gap-2 mb-2">
                       <TruckIcon className="w-4 h-4 text-purple-400" />
@@ -666,7 +686,7 @@ function LibraryTab() {
                       </div>
                     )}
                   </div>
-                ) : (
+                ) : !isCancelled ? (
                   item.keys && item.keys.length > 0 ? (
                     <div className="mb-3 p-4 bg-purple-900/20 rounded-lg border border-purple-800/30">
                       <p className="text-xs font-semibold text-purple-300 mb-2 uppercase tracking-wide">
@@ -697,7 +717,7 @@ function LibraryTab() {
                   ) : (
                     <p className="text-xs text-gray-500 mb-3 italic">No digital keys available</p>
                   )
-                )}
+                ) : null}
 
                 {/* Dispute Resolution Section */}
                 {isResolved && (
@@ -731,6 +751,19 @@ function LibraryTab() {
                   </div>
                 )}
 
+              </div>
+                {/* Hide Report Issue if cancelled */ }
+            {
+              isCancelled && (
+                <div className="flex justify-end mt-4">
+                  <span className="text-xs px-3 py-1.5 bg-red-500/20 text-red-400 rounded-lg border border-red-500/30">
+                    Cancelled
+                  </span>
+                </div>
+              )
+            }
+            {
+              !isCancelled && (
                 <div className="flex items-center justify-between mt-4">
                   <p className="text-purple-400 font-bold text-xl">
                     {getAdminSymbol()}{Number(item.price).toFixed(2)}
@@ -752,75 +785,80 @@ function LibraryTab() {
                     </button>
                   )}
                 </div>
+              )
+            }
               </div>
-            )
+      )
           })}
-        </div>
-      ) : (
-        <div className="text-center py-12 glass rounded-2xl border border-card-border">
-          <BookOpenIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-          <p className="text-gray-400">No purchased items yet</p>
-        </div>
-      )}
-
-      {/* Dispute Modal */}
-      {disputeModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="glass rounded-2xl border border-card-border max-w-md w-full p-6 animate-fade-in">
-            <div className="flex justify-between items-start mb-6">
-              <div>
-                <h3 className="text-xl font-bold">Report an Issue</h3>
-                <p className="text-sm text-gray-400 mt-1">{disputeModal.productTitle}</p>
-              </div>
-              <button
-                onClick={() => setDisputeModal(null)}
-                className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitDispute}>
-              <div className="mb-6">
-                <label className="block text-sm font-medium mb-2 text-gray-300">
-                  What's the issue?
-                </label>
-                <textarea
-                  value={disputeReason}
-                  onChange={(e) => setDisputeReason(e.target.value)}
-                  placeholder="Please describe your issue in detail. For example: key doesn't work, wrong product, already redeemed, etc."
-                  required
-                  rows={5}
-                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500 resize-none"
-                />
-                <p className="text-xs text-gray-500 mt-2">
-                  Our support team will review your dispute and respond within 24-48 hours.
-                </p>
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDisputeModal(null)}
-                  className="flex-1 py-3 border border-card-border rounded-lg hover:bg-card transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !disputeReason.trim()}
-                  className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed rounded-lg font-medium transition-colors"
-                >
-                  {submitting ? 'Submitting...' : 'Submit Dispute'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
+  ) : (
+    <div className="text-center py-12 glass rounded-2xl border border-card-border">
+      <BookOpenIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+      <p className="text-gray-400">No purchased items yet</p>
+    </div>
+  )
+}
+
+{/* Dispute Modal */ }
+{
+  disputeModal && (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+      <div className="glass rounded-2xl border border-card-border max-w-md w-full p-6 animate-fade-in">
+        <div className="flex justify-between items-start mb-6">
+          <div>
+            <h3 className="text-xl font-bold">Report an Issue</h3>
+            <p className="text-sm text-gray-400 mt-1">{disputeModal.productTitle}</p>
+          </div>
+          <button
+            onClick={() => setDisputeModal(null)}
+            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmitDispute}>
+          <div className="mb-6">
+            <label className="block text-sm font-medium mb-2 text-gray-300">
+              What's the issue?
+            </label>
+            <textarea
+              value={disputeReason}
+              onChange={(e) => setDisputeReason(e.target.value)}
+              placeholder="Please describe your issue in detail. For example: key doesn't work, wrong product, already redeemed, etc."
+              required
+              rows={5}
+              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500 resize-none"
+            />
+            <p className="text-xs text-gray-500 mt-2">
+              Our support team will review your dispute and respond within 24-48 hours.
+            </p>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setDisputeModal(null)}
+              className="flex-1 py-3 border border-card-border rounded-lg hover:bg-card transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !disputeReason.trim()}
+              className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed rounded-lg font-medium transition-colors"
+            >
+              {submitting ? 'Submitting...' : 'Submit Dispute'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+    </div >
   )
 }
 
