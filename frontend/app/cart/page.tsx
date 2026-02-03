@@ -5,15 +5,15 @@ import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { loadStripe } from '@stripe/stripe-js'
-import { 
-  TrashIcon, 
-  PlusIcon, 
-  MinusIcon, 
-  CreditCardIcon, 
-  WalletIcon, 
+import {
+  TrashIcon,
+  PlusIcon,
+  MinusIcon,
+  CreditCardIcon,
+  WalletIcon,
   CheckCircleIcon,
   ClipboardDocumentIcon,
-  XMarkIcon 
+  XMarkIcon
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
@@ -84,11 +84,11 @@ export default function CartPage() {
 
   const convertCartPrices = async () => {
     const prices: { [key: string]: number } = {}
-    
+
     for (const item of items) {
       const basePrice = Number(item.product?.price || 0)
       const sellerCurrency = item.product?.sellerCurrency || 'MYR'
-      
+
       if (sellerCurrency === displayCurrency) {
         prices[item.productId] = basePrice
       } else {
@@ -100,7 +100,7 @@ export default function CartPage() {
         }
       }
     }
-    
+
     setConvertedPrices(prices)
   }
 
@@ -260,27 +260,45 @@ export default function CartPage() {
       return sum + price * item.quantity
     }, 0)
   }
-  
+
   const total = Object.keys(convertedPrices).length > 0 ? getConvertedTotal() : getTotal()
   const canUseWallet = wallet && Number(wallet.balance) >= total
 
   // Success Modal
   if (orderSuccess) {
     const allKeys = orderSuccess.items.flatMap(item => item.keys)
-    
+    const hasManualDelivery = orderSuccess.orders.some((o: any) => o.status === 'pending_delivery')
+
     return (
       <div className="min-h-screen bg-background text-white relative z-10">
         <Navigation />
-        
+
         <div className="container mx-auto px-4 sm:px-6 py-8 max-w-3xl">
           <div className="glass rounded-2xl border border-card-border overflow-hidden">
             {/* Header */}
-            <div className="bg-green-500/10 border-b border-green-500/30 p-6 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-green-500/20 flex items-center justify-center">
-                <CheckCircleIcon className="w-10 h-10 text-green-400" />
+            <div className={`p-6 text-center border-b ${hasManualDelivery ? 'bg-yellow-500/10 border-yellow-500/30' : 'bg-green-500/10 border-green-500/30'}`}>
+              <div className={`w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${hasManualDelivery ? 'bg-yellow-500/20' : 'bg-green-500/20'}`}>
+                {hasManualDelivery ? (
+                  <svg className="w-10 h-10 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                ) : (
+                  <CheckCircleIcon className="w-10 h-10 text-green-400" />
+                )}
               </div>
-              <h1 className="text-2xl font-bold text-green-400 mb-2">Order Successful!</h1>
-              <p className="text-gray-400">Your purchase has been completed</p>
+              <h1 className={`text-2xl font-bold mb-2 ${hasManualDelivery ? 'text-yellow-400' : 'text-green-400'}`}>
+                {hasManualDelivery ? 'Order Placed!' : 'Order Successful!'}
+              </h1>
+              <p className="text-gray-400">
+                {hasManualDelivery
+                  ? 'Your order is pending manual delivery by the seller'
+                  : 'Your purchase has been completed'}
+              </p>
+              {hasManualDelivery && (
+                <p className="text-sm text-gray-500 mt-2 max-w-md mx-auto">
+                  The seller will deliver your item shortly. You will see it in your Library once delivered.
+                </p>
+              )}
             </div>
 
             {/* Order Details */}
@@ -318,47 +336,68 @@ export default function CartPage() {
               {/* Items with Keys */}
               <div className="space-y-4">
                 <h3 className="font-semibold text-lg">Your Digital Products</h3>
-                
-                {orderSuccess.items.map((item, idx) => (
-                  <div key={idx} className="glass rounded-xl p-4 border border-card-border">
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h4 className="font-medium">{item.productTitle}</h4>
-                        <p className="text-sm text-gray-500">Quantity: {item.quantity}</p>
-                      </div>
-                      <span className="text-accent-cyan font-medium">
-                        {formatCurrency(item.price * item.quantity, displayCurrency)}
-                      </span>
-                    </div>
-                    
-                    {item.keys.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-card-border">
-                        <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
-                          Digital Keys ({item.keys.length})
-                        </p>
-                        <div className="space-y-2">
-                          {item.keys.map((key, keyIdx) => (
-                            <div 
-                              key={keyIdx} 
-                              className="flex items-center justify-between bg-black/30 p-3 rounded-lg border border-card-border group"
-                            >
-                              <code className="text-sm text-green-400 font-mono break-all flex-1 mr-2">
-                                {key}
-                              </code>
-                              <button
-                                onClick={() => copyToClipboard(key)}
-                                className="flex-shrink-0 p-2 hover:bg-white/10 rounded-lg transition-colors"
-                                title="Copy key"
-                              >
-                                <ClipboardDocumentIcon className={`w-4 h-4 ${copiedKey === key ? 'text-green-400' : 'text-gray-400'}`} />
-                              </button>
-                            </div>
-                          ))}
+
+                {orderSuccess.items.map((item, idx) => {
+                  const isManual = item.keys.length === 0 // Heuristic: No keys implies manual/pending or out of stock
+                  // Better: check if corresponds to a manual order status, but we don't have item-level status here easily
+                  // We can rely on 'hasManualDelivery' context or just showing keys if present.
+
+                  return (
+                    <div key={idx} className="glass rounded-xl p-4 border border-card-border">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <h4 className="font-medium">{item.productTitle}</h4>
+                          <p className="text-sm text-gray-500 mb-2">Quantity: {item.quantity}</p>
+                          {isManual ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
+                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              Manual Delivery
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/20">
+                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                              </svg>
+                              Instant Delivery
+                            </span>
+                          )}
                         </div>
+                        <span className="text-accent-cyan font-medium">
+                          {formatCurrency(item.price * item.quantity, displayCurrency)}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
+
+                      {item.keys.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-card-border">
+                          <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
+                            Digital Keys ({item.keys.length})
+                          </p>
+                          <div className="space-y-2">
+                            {item.keys.map((key, keyIdx) => (
+                              <div
+                                key={keyIdx}
+                                className="flex items-center justify-between bg-black/30 p-3 rounded-lg border border-card-border group"
+                              >
+                                <code className="text-sm text-green-400 font-mono break-all flex-1 mr-2">
+                                  {key}
+                                </code>
+                                <button
+                                  onClick={() => copyToClipboard(key)}
+                                  className="flex-shrink-0 p-2 hover:bg-white/10 rounded-lg transition-colors"
+                                  title="Copy key"
+                                >
+                                  <ClipboardDocumentIcon className={`w-4 h-4 ${copiedKey === key ? 'text-green-400' : 'text-gray-400'}`} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
 
               {/* Copy All Keys */}
@@ -376,9 +415,12 @@ export default function CartPage() {
               <div className="flex gap-4 pt-4">
                 <Link
                   href="/dashboard?tab=library"
-                  className="flex-1 py-3 bg-accent-cyan hover:bg-accent-cyan/90 text-black font-semibold rounded-lg text-center transition-all"
+                  className={`flex-1 py-3 font-semibold rounded-lg text-center transition-all ${hasManualDelivery
+                      ? 'bg-yellow-500 hover:bg-yellow-600 text-black'
+                      : 'bg-accent-cyan hover:bg-accent-cyan/90 text-black'
+                    }`}
                 >
-                  View in Library
+                  {hasManualDelivery ? 'View Order Status' : 'View in Library'}
                 </Link>
                 <Link
                   href="/marketplace"
