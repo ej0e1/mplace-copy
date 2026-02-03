@@ -141,6 +141,8 @@ model Product {
   categoryId  String    @map("category_id")
   sellerId    String    @map("seller_id")
   isActive    Boolean   @default(true) @map("is_active")
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
@@ -153,6 +155,7 @@ model Product {
   @@index([categoryId])
   @@index([sellerId])
   @@index([isActive])
+  @@index([isDeleted])
 }
 
 model ProductKey {

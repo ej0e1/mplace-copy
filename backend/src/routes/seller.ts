@@ -33,11 +33,12 @@ router.get('/profile/:id', async (req, res) => {
       return res.status(404).json({ error: 'Seller not found' })
     }
 
-    // Get seller's products
+    // Get seller's products (exclude deleted)
     const products = await prisma.product.findMany({
       where: {
         sellerId,
         isActive: true,
+        isDeleted: false,
       },
       include: {
         category: true,
@@ -153,11 +154,12 @@ router.get('/dashboard', async (req: AuthRequest, res) => {
       0
     )
 
-    // Active listings
+    // Active listings (exclude deleted)
     const activeListings = await prisma.product.count({
       where: {
         sellerId,
         isActive: true,
+        isDeleted: false,
       },
     })
 

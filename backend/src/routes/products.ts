@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma'
 import { authenticate, requireSeller, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput, generalRateLimiter } from '../middleware/security'
+import { deleteValidationService } from '../services/deleteValidation'
 
 const router = express.Router()
 
@@ -18,6 +19,7 @@ router.get('/', async (req, res) => {
 
     const where: any = {
       isActive: true,
+      isDeleted: false,
     }
 
     if (sanitizedCategory && sanitizedCategory !== 'all') {
@@ -261,7 +263,7 @@ router.put(
   }
 )
 
-// Delete product (seller only - own products)
+// Delete product (seller only - own products) - SOFT DELETE with validation
 router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res) => {
   try {
     const { id } = req.params
@@ -278,11 +280,32 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
       return res.status(403).json({ error: 'Not authorized' })
     }
 
-    await prisma.product.delete({
+    // Check if already deleted
+    if (product.isDeleted) {
+      return res.status(400).json({ error: 'Product is already deleted' })
+    }
+
+    // Validate if product can be safely deleted
+    const validation = await deleteValidationService.validateProductDeletion(prisma, id)
+
+    if (!validation.canDelete) {
+      return res.status(400).json({
+        error: 'Cannot delete listing',
+        errorCode: validation.errorCode,
+        reasons: validation.reasons,
+      })
+    }
+
+    // Perform soft delete
+    await prisma.product.update({
       where: { id },
+      data: {
+        isDeleted: true,
+        deletedAt: new Date(),
+      },
     })
 
-    res.json({ message: 'Product deleted' })
+    res.json({ message: 'Product deleted successfully' })
   } catch (error) {
     console.error('Delete product error:', error)
     res.status(500).json({ error: 'Failed to delete product' })
