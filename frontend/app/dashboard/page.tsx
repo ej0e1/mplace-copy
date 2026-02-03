@@ -1,0 +1,1268 @@
+'use client'
+
+
+import { useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import {
+  CreditCardIcon,
+  ShoppingBagIcon,
+  CurrencyDollarIcon,
+  ChartBarIcon,
+  BookOpenIcon,
+  WalletIcon,
+  GiftIcon,
+  InformationCircleIcon,
+  Cog6ToothIcon,
+  Squares2X2Icon,
+  CubeIcon,
+  ArrowRightOnRectangleIcon,
+  ShoppingCartIcon,
+  BanknotesIcon,
+  BuildingStorefrontIcon,
+  ClipboardDocumentListIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
+import { useCartStore } from '@/src/store/cart'
+import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
+import { formatCurrency } from '@/src/lib/currency'
+import Navigation from '@/src/components/Navigation'
+import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
+
+interface DashboardData {
+  balance: number
+  totalPurchases: number
+  totalSpent: number
+  monthlySpent: number
+  recentActivity: any[]
+}
+
+interface SellerApplication {
+  id: string
+  status: 'pending' | 'approved' | 'rejected'
+  reason?: string
+  submittedAt: string
+  reviewedAt?: string
+}
+
+export default function DashboardPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { user, updateUser } = useAuthStore()
+  const { clearCart } = useCartStore()
+  const { getAdminSymbol } = useCurrencyStore()
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
+  const [activeTab, setActiveTab] = useState('dashboard')
+  const [loading, setLoading] = useState(true)
+  const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null)
+  const [showSellerApplicationModal, setShowSellerApplicationModal] = useState(false)
+  const [sellerApplicationData, setSellerApplicationData] = useState({ businessName: '', businessDescription: '' })
+  const [submittingApplication, setSubmittingApplication] = useState(false)
+  const snackbar = useSnackbar()
+
+  // Handle URL params for Stripe redirects
+  useEffect(() => {
+    const success = searchParams.get('success')
+    const payment = searchParams.get('payment')
+    const canceled = searchParams.get('canceled')
+    const tab = searchParams.get('tab')
+
+    if (success === 'true') {
+      setNotification({ type: 'success', message: 'Funds added to your wallet successfully!' })
+      // Clean up URL
+      router.replace('/dashboard')
+    } else if (payment === 'success') {
+      setNotification({ type: 'success', message: 'Payment successful! Check your library for your purchase.' })
+      clearCart() // Clear cart after successful Stripe payment
+      setActiveTab('library')
+      router.replace('/dashboard?tab=library')
+    } else if (canceled === 'true') {
+      setNotification({ type: 'error', message: 'Payment was cancelled.' })
+      router.replace('/dashboard')
+    }
+
+    if (tab) {
+      setActiveTab(tab)
+    }
+
+    // Auto-hide notification after 5 seconds
+    if (notification) {
+      const timer = setTimeout(() => setNotification(null), 5000)
+      return () => clearTimeout(timer)
+    }
+  }, [searchParams])
+
+  useEffect(() => {
+    if (!user) {
+      router.push('/login')
+      return
+    }
+    fetchDashboardData()
+  }, [user])
+
+  const fetchDashboardData = async () => {
+    try {
+      const res = await api.get('/dashboard/buyer')
+      setDashboardData(res.data)
+    } catch (error) {
+      console.error('Failed to fetch dashboard:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleToggleSeller = async () => {
+    try {
+      const res = await api.post('/auth/toggle-seller')
+      updateUser(res.data.user)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('token', res.data.token)
+      }
+      if (res.data.user.isSeller) {
+        router.push('/seller')
+      }
+    } catch (error: any) {
+      console.error('Failed to toggle seller mode:', error)
+      if (error.response?.data?.requiresApplication) {
+        setShowSellerApplicationModal(true)
+      }
+    }
+  }
+
+  const handleSubmitSellerApplication = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSubmittingApplication(true)
+    try {
+      const res = await api.post('/seller-applications/apply', sellerApplicationData)
+      snackbar.success(res.data.message || 'Application submitted successfully!')
+      setShowSellerApplicationModal(false)
+      setSellerApplicationData({ businessName: '', businessDescription: '' })
+      // Refresh user data to get updated application status
+      const userRes = await api.get('/auth/me')
+      updateUser(userRes.data)
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to submit application')
+    } finally {
+      setSubmittingApplication(false)
+    }
+  }
+
+  const getSellerApplicationStatus = () => {
+    const app = (user as any)?.sellerApplication as SellerApplication | undefined
+    return app
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-white text-xl">Loading...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background relative z-10">
+      <Navigation />
+
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
+        {/* Notification Banner */}
+        {notification && (
+          <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 animate-fade-in ${
+            notification.type === 'success' 
+              ? 'bg-green-500/20 border border-green-500/30 text-green-400'
+              : 'bg-red-500/20 border border-red-500/30 text-red-400'
+          }`}>
+            {notification.type === 'success' ? (
+              <CheckCircleIcon className="w-6 h-6 flex-shrink-0" />
+            ) : (
+              <XCircleIcon className="w-6 h-6 flex-shrink-0" />
+            )}
+            <span className="flex-1">{notification.message}</span>
+            <button 
+              onClick={() => setNotification(null)}
+              className="text-current hover:opacity-70"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Welcome Section */}
+        <div className="mb-6 sm:mb-8 animate-fade-in">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">
+            My Account
+          </h1>
+          <p className="text-gray-500 text-sm sm:text-lg">{user?.email}</p>
+        </div>
+
+        {/* Modern Tabs - Scrollable on Mobile */}
+        <div className="flex gap-1 mb-6 sm:mb-8 glass rounded-xl p-1 overflow-x-auto scrollbar-hide">
+          <div className="flex gap-1 min-w-max">
+          {[
+            { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
+            { id: 'library', label: 'My Library', icon: BookOpenIcon },
+            { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
+            { id: 'referrals', label: 'Referrals', icon: GiftIcon },
+            { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
+            { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
+          ].map((tab) => {
+            const Icon = tab.icon
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${
+                  activeTab === tab.id
+                    ? 'bg-accent-cyan text-black'
+                    : 'text-gray-400 hover:text-white hover:bg-card'
+                }`}
+              >
+                <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="hidden sm:inline">{tab.label}</span>
+                <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+              </button>
+            )
+          })}
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'dashboard' && dashboardData && (
+          <div className="space-y-8 animate-slide-up">
+            {/* Stats Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <StatCard
+                title="Account Balance"
+                value={`${getAdminSymbol()}${dashboardData.balance.toFixed(2)}`}
+                subtitle="Available to spend"
+                icon={CreditCardIcon}
+                gradient="from-purple-600 to-purple-800"
+              />
+              <StatCard
+                title="Total Purchases"
+                value={dashboardData.totalPurchases.toString()}
+                subtitle="Lifetime orders"
+                icon={ShoppingBagIcon}
+                gradient="from-purple-500 to-pink-600"
+              />
+              <StatCard
+                title="Total Spent"
+                value={`${getAdminSymbol()}${dashboardData.totalSpent.toFixed(2)}`}
+                subtitle="Lifetime spending"
+                icon={CurrencyDollarIcon}
+                gradient="from-purple-600 to-indigo-600"
+              />
+              <StatCard
+                title="Monthly Spending"
+                value={`${getAdminSymbol()}${dashboardData.monthlySpent.toFixed(2)}`}
+                subtitle="This month"
+                icon={ChartBarIcon}
+                gradient="from-purple-500 to-violet-600"
+              />
+            </div>
+
+            {/* Recent Activity */}
+            <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+                <h2 className="text-xl sm:text-2xl font-bold">Recent Activity</h2>
+                <Link href="/dashboard?tab=library" className="text-purple-400 hover:text-purple-300 text-sm flex items-center gap-1">
+                  View all <ArrowRightOnRectangleIcon className="w-4 h-4" />
+                </Link>
+              </div>
+              {dashboardData.recentActivity.length > 0 ? (
+                <div className="space-y-4">
+                  {dashboardData.recentActivity.map((activity, idx) => (
+                    <div
+                      key={activity.id}
+                      className="flex items-center justify-between p-4 glass rounded-xl border border-card-border hover:border-purple-800/50 transition-all"
+                      style={{ animationDelay: `${idx * 100}ms` }}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center">
+                          <CubeIcon className="w-6 h-6 text-white" />
+                        </div>
+                        <div>
+                          <p className="font-semibold">
+                            Order #{activity.id.slice(0, 8)}
+                          </p>
+                          <p className="text-sm text-gray-400">
+                            {activity.items.map((i: any) => i.productTitle).join(', ')}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {new Date(activity.createdAt).toLocaleDateString()} • {activity.status}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg sm:text-xl font-bold text-green-400">
+                          {getAdminSymbol()}{activity.amount.toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-gray-400">
+                  <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+                  <p>No recent activity</p>
+                </div>
+              )}
+            </div>
+
+            {/* Quick Actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              <QuickActionCard
+                href="/marketplace"
+                title="Browse Store"
+                description="Discover new game keys and deals"
+                icon={ShoppingCartIcon}
+                gradient="from-purple-600 to-purple-800"
+              />
+              <QuickActionCard
+                href="/wallet"
+                title="Add Funds"
+                description="Top up your account balance"
+                icon={BanknotesIcon}
+                gradient="from-purple-500 to-indigo-600"
+              />
+              {!user?.isSeller ? (
+                (() => {
+                  const sellerApp = getSellerApplicationStatus()
+                  if (sellerApp?.status === 'pending') {
+                    return (
+                      <div className="glass rounded-2xl p-6 border border-yellow-500/50 bg-yellow-900/10">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-600 to-orange-600 flex items-center justify-center">
+                            <ClipboardDocumentListIcon className="w-6 h-6 text-white" />
+                          </div>
+                        </div>
+                        <h3 className="text-xl font-bold mb-2 text-yellow-400">Application Pending</h3>
+                        <p className="text-gray-400 text-sm">Your seller application is under review. Please wait for admin approval.</p>
+                      </div>
+                    )
+                  } else if (sellerApp?.status === 'rejected') {
+                    return (
+                      <button
+                        onClick={() => setShowSellerApplicationModal(true)}
+                        className="group glass rounded-2xl p-6 border border-red-500/50 bg-red-900/10 hover:border-red-500/70 transition-all text-left"
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-600 to-pink-600 flex items-center justify-center">
+                            <XCircleIcon className="w-6 h-6 text-white" />
+                          </div>
+                        </div>
+                        <h3 className="text-xl font-bold mb-2 text-red-400">Application Rejected</h3>
+                        <p className="text-gray-400 text-sm mb-2">{sellerApp.reason || 'Your application was rejected.'}</p>
+                        <p className="text-purple-400 text-sm">Click to reapply</p>
+                      </button>
+                    )
+                  }
+                  return (
+                    <button
+                      onClick={handleToggleSeller}
+                      className="group glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all text-left"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
+                          <BuildingStorefrontIcon className="w-6 h-6 text-white" />
+                        </div>
+                      </div>
+                      <h3 className="text-xl font-bold mb-2">Become a Seller</h3>
+                      <p className="text-gray-400">Start selling your products</p>
+                    </button>
+                  )
+                })()
+              ) : (
+                <QuickActionCard
+                  href="/seller"
+                  title="Seller Dashboard"
+                  description="Manage your listings and sales"
+                  icon={ChartBarIcon}
+                  gradient="from-purple-500 to-pink-600"
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'library' && <LibraryTab />}
+        {activeTab === 'withdrawals' && <WithdrawalsTab />}
+        {activeTab === 'referrals' && <ReferralsTab />}
+        {activeTab === 'disputes' && <DisputesTab />}
+        {activeTab === 'settings' && <SettingsTab />}
+      </div>
+
+      {/* Seller Application Modal */}
+      {showSellerApplicationModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="glass rounded-2xl p-6 max-w-md w-full border border-purple-800/50">
+            <h2 className="text-2xl font-bold mb-4">Apply to Become a Seller</h2>
+            <p className="text-gray-400 mb-6 text-sm">
+              Submit your application to start selling on our marketplace. Your application will be reviewed by our admin team.
+            </p>
+            <form onSubmit={handleSubmitSellerApplication} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2 text-gray-300">Business Name (Optional)</label>
+                <input
+                  type="text"
+                  value={sellerApplicationData.businessName}
+                  onChange={(e) => setSellerApplicationData({ ...sellerApplicationData, businessName: e.target.value })}
+                  placeholder="Your business or store name"
+                  className="w-full px-4 py-3 rounded-lg bg-[#1a1f2e] border border-gray-600 text-white placeholder:text-gray-500 focus:outline-none focus:border-purple-500"
+                  maxLength={200}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2 text-gray-300">Business Description (Optional)</label>
+                <textarea
+                  value={sellerApplicationData.businessDescription}
+                  onChange={(e) => setSellerApplicationData({ ...sellerApplicationData, businessDescription: e.target.value })}
+                  placeholder="Tell us about what you plan to sell..."
+                  className="w-full px-4 py-3 rounded-lg bg-[#1a1f2e] border border-gray-600 text-white placeholder:text-gray-500 focus:outline-none focus:border-purple-500 min-h-[100px] resize-none"
+                  maxLength={2000}
+                />
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowSellerApplicationModal(false)}
+                  className="flex-1 px-4 py-3 rounded-lg border border-gray-600 text-gray-300 hover:bg-gray-800 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingApplication}
+                  className="flex-1 px-4 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                  {submittingApplication ? 'Submitting...' : 'Submit Application'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Stat Card Component
+function StatCard({ title, value, subtitle, icon: Icon, gradient }: {
+  title: string
+  value: string
+  subtitle: string
+  icon: any
+  gradient: string
+}) {
+  return (
+    <div className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all group">
+      <div className="flex items-center justify-between mb-4">
+        <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
+          <Icon className="w-7 h-7 text-white" />
+        </div>
+      </div>
+      <h3 className="text-sm text-gray-400 mb-1">{title}</h3>
+      <p className="text-3xl font-bold mb-1">{value}</p>
+      <p className="text-xs text-gray-500">{subtitle}</p>
+    </div>
+  )
+}
+
+// Quick Action Card Component
+function QuickActionCard({ href, title, description, icon: Icon, gradient }: {
+  href: string
+  title: string
+  description: string
+  icon: any
+  gradient: string
+}) {
+  return (
+    <Link
+      href={href}
+      className="group glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}>
+          <Icon className="w-6 h-6 text-white" />
+        </div>
+      </div>
+      <h3 className="text-xl font-bold mb-2">{title}</h3>
+      <p className="text-gray-400 text-sm">{description}</p>
+    </Link>
+  )
+}
+
+// Library Tab Component
+function LibraryTab() {
+  const snackbar = useSnackbar()
+  const { getAdminSymbol } = useCurrencyStore()
+  const [library, setLibrary] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [disputeModal, setDisputeModal] = useState<{ orderId: string; productTitle: string } | null>(null)
+  const [disputeReason, setDisputeReason] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [disputesMap, setDisputesMap] = useState<{ [orderId: string]: any }>({})
+
+  useEffect(() => {
+    fetchLibrary()
+    fetchExistingDisputes()
+  }, [])
+
+  const fetchLibrary = async () => {
+    try {
+      const res = await api.get('/library')
+      setLibrary(res.data)
+    } catch (error) {
+      console.error('Failed to fetch library:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchExistingDisputes = async () => {
+    try {
+      const res = await api.get('/disputes')
+      const map: { [orderId: string]: any } = {}
+      res.data.forEach((d: any) => {
+        map[d.orderId] = d
+      })
+      setDisputesMap(map)
+    } catch (error) {
+      console.error('Failed to fetch disputes:', error)
+    }
+  }
+
+  const handleSubmitDispute = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!disputeModal || !disputeReason.trim()) return
+
+    setSubmitting(true)
+    try {
+      await api.post('/disputes', {
+        orderId: disputeModal.orderId,
+        reason: disputeReason,
+      })
+      snackbar.success('Dispute submitted! We\'ll review within 24-48 hours.')
+      setDisputeModal(null)
+      setDisputeReason('')
+      fetchExistingDisputes()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to submit dispute')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const textArea = document.createElement('textarea')
+        textArea.value = text
+        textArea.style.position = 'fixed'
+        textArea.style.left = '-999999px'
+        document.body.appendChild(textArea)
+        textArea.focus()
+        textArea.select()
+        document.execCommand('copy')
+        textArea.remove()
+      }
+      snackbar.copied('Key')
+    } catch (err) {
+      snackbar.error('Copy failed - please copy manually')
+    }
+  }
+
+  if (loading) return <div className="text-center py-12">Loading library...</div>
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-3xl font-bold mb-6">My Library</h2>
+      {library.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {library.map((item) => {
+            const dispute = disputesMap[item.orderId]
+            const hasDispute = !!dispute
+            const isResolved = dispute?.status === 'resolved'
+            
+            return (
+              <div key={item.id} className={`glass rounded-2xl p-6 border transition-all ${
+                isResolved ? 'border-green-500/30' : hasDispute ? 'border-yellow-500/30' : 'border-card-border hover:border-purple-800/70'
+              }`}>
+                {/* Order ID Header */}
+                <div className="flex items-center justify-between mb-3 pb-3 border-b border-card-border">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500">Order:</span>
+                    <code className="text-xs font-mono text-gray-400 bg-white/5 px-2 py-1 rounded">
+                      #{item.orderId?.slice(0, 8) || 'N/A'}
+                    </code>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard(item.orderId || '')}
+                    className="text-xs text-gray-500 hover:text-white transition-colors"
+                    title="Copy full Order ID"
+                  >
+                    Copy ID
+                  </button>
+                </div>
+
+                {item.productImageUrl && (
+                  <img src={item.productImageUrl} alt={item.productTitle} className="w-full h-48 object-cover rounded-xl mb-4" />
+                )}
+                <h3 className="font-bold text-lg mb-2">{item.productTitle}</h3>
+                <p className="text-gray-400 text-sm mb-2">{item.category}</p>
+                <p className="text-sm mb-2">Seller: {item.seller.name}</p>
+                <p className="text-sm text-gray-500 mb-3">
+                  Purchased: {new Date(item.purchaseDate).toLocaleDateString()}
+                </p>
+                
+                {/* Digital Keys Section */}
+                {item.keys && item.keys.length > 0 ? (
+                  <div className="mb-3 p-4 bg-purple-900/20 rounded-lg border border-purple-800/30">
+                    <p className="text-xs font-semibold text-purple-300 mb-2 uppercase tracking-wide">
+                      Digital Keys ({item.keys.length})
+                    </p>
+                    <div className="space-y-2">
+                      {item.keys.map((key: any, idx: number) => (
+                        <div key={idx} className="bg-black/30 p-2 rounded border border-card-border flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <code className="text-sm text-green-400 font-mono break-all">{key.value}</code>
+                            {key.deliveredAt && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                Delivered: {new Date(key.deliveredAt).toLocaleString()}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => copyToClipboard(key.value)}
+                            className="flex-shrink-0 p-1.5 hover:bg-white/10 rounded transition-colors"
+                            title="Copy key"
+                          >
+                            <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500 mb-3 italic">No digital keys available</p>
+                )}
+
+                {/* Dispute Resolution Section */}
+                {isResolved && (
+                  <div className="mb-4 p-4 bg-green-500/10 rounded-lg border border-green-500/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <p className="text-xs font-semibold text-green-400 uppercase tracking-wide">Dispute Resolved</p>
+                    </div>
+                    <p className="text-sm text-green-300">
+                      {dispute.resolution || 'This dispute has been reviewed and resolved.'}
+                    </p>
+                    {dispute.resolvedAt && (
+                      <p className="text-xs text-green-400/70 mt-2">
+                        {new Date(dispute.resolvedAt).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Pending Dispute Notice */}
+                {hasDispute && !isResolved && (
+                  <div className="mb-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <p className="text-xs text-yellow-300">Dispute pending review</p>
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex items-center justify-between mt-4">
+                  <p className="text-purple-400 font-bold text-xl">
+                    {getAdminSymbol()}{Number(item.price).toFixed(2)}
+                  </p>
+                  {isResolved ? (
+                    <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                      ✓ Resolved
+                    </span>
+                  ) : hasDispute ? (
+                    <span className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30">
+                      ⏳ Pending
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
+                      className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                    >
+                      Report Issue
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <BookOpenIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400">No purchased items yet</p>
+        </div>
+      )}
+
+      {/* Dispute Modal */}
+      {disputeModal && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="glass rounded-2xl border border-card-border max-w-md w-full p-6 animate-fade-in">
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h3 className="text-xl font-bold">Report an Issue</h3>
+                <p className="text-sm text-gray-400 mt-1">{disputeModal.productTitle}</p>
+              </div>
+              <button
+                onClick={() => setDisputeModal(null)}
+                className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitDispute}>
+              <div className="mb-6">
+                <label className="block text-sm font-medium mb-2 text-gray-300">
+                  What's the issue?
+                </label>
+                <textarea
+                  value={disputeReason}
+                  onChange={(e) => setDisputeReason(e.target.value)}
+                  placeholder="Please describe your issue in detail. For example: key doesn't work, wrong product, already redeemed, etc."
+                  required
+                  rows={5}
+                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500 resize-none"
+                />
+                <p className="text-xs text-gray-500 mt-2">
+                  Our support team will review your dispute and respond within 24-48 hours.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDisputeModal(null)}
+                  className="flex-1 py-3 border border-card-border rounded-lg hover:bg-card transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || !disputeReason.trim()}
+                  className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed rounded-lg font-medium transition-colors"
+                >
+                  {submitting ? 'Submitting...' : 'Submit Dispute'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Withdrawals Tab Component
+function WithdrawalsTab() {
+  const snackbar = useSnackbar()
+  const { adminDefault, getAdminSymbol } = useCurrencyStore()
+  const [withdrawals, setWithdrawals] = useState<any[]>([])
+  const [amount, setAmount] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchWithdrawals()
+  }, [])
+
+  const fetchWithdrawals = async () => {
+    try {
+      const res = await api.get('/withdrawals')
+      setWithdrawals(res.data)
+    } catch (error) {
+      console.error('Failed to fetch withdrawals:', error)
+    }
+  }
+
+  const handleRequest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      await api.post('/withdrawals', { amount: parseFloat(amount) })
+      setAmount('')
+      fetchWithdrawals()
+      snackbar.success('Withdrawal requested! Funds reserved from balance.')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to request withdrawal')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleCancel = async (id: string) => {
+    setCancelling(id)
+    try {
+      await api.post(`/withdrawals/${id}/cancel`)
+      fetchWithdrawals()
+      setConfirmCancel(null)
+      snackbar.success('Withdrawal cancelled. Funds returned to balance.')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to cancel withdrawal')
+    } finally {
+      setCancelling(null)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up space-y-6">
+      <h2 className="text-3xl font-bold">Withdrawals</h2>
+      
+      <div className="glass rounded-2xl p-6 border border-card-border">
+        <h3 className="text-xl font-semibold mb-4">Request Withdrawal</h3>
+        <p className="text-sm text-gray-400 mb-4">
+          When you request a withdrawal, the funds will be reserved from your balance immediately. 
+          You can cancel pending withdrawals to return the funds to your balance.
+        </p>
+        <form onSubmit={handleRequest} className="flex flex-col sm:flex-row gap-4">
+          <input
+            type="number"
+            step="0.01"
+            min="1"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={`Amount (${adminDefault})`}
+            required
+            className="flex-1 px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
+          >
+            {loading ? 'Requesting...' : 'Request Withdrawal'}
+          </button>
+        </form>
+      </div>
+
+      {withdrawals.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-xl font-semibold">Withdrawal History</h3>
+          {withdrawals.map((w) => (
+            <div key={w.id} className={`glass rounded-xl p-4 border ${
+              w.status === 'pending' ? 'border-yellow-500/30' :
+              w.status === 'completed' ? 'border-green-500/30' :
+              w.status === 'rejected' ? 'border-red-500/30' :
+              'border-card-border'
+            }`}>
+              <div className="flex flex-col sm:flex-row justify-between gap-4">
+                <div className="flex-1">
+                  <p className="font-semibold text-lg">{getAdminSymbol()}{Number(w.amount).toFixed(2)}</p>
+                  <p className="text-sm text-gray-400">
+                    {new Date(w.createdAt).toLocaleDateString()}
+                  </p>
+                  {w.reason && (
+                    <p className="text-sm text-red-400 mt-2">
+                      {w.status === 'rejected' ? 'Rejected: ' : ''}{w.reason}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                    w.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                    w.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                    w.status === 'rejected' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                    w.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400 border border-gray-500/30' :
+                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                  }`}>
+                    {w.status}
+                  </span>
+                  {w.status === 'pending' && (
+                    <button
+                      onClick={() => setConfirmCancel(w.id)}
+                      disabled={cancelling === w.id}
+                      className="px-3 py-2 text-sm bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-lg transition-colors disabled:opacity-50"
+                    >
+                      {cancelling === w.id ? 'Cancelling...' : 'Cancel'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={!!confirmCancel}
+        onClose={() => setConfirmCancel(null)}
+        onConfirm={() => confirmCancel && handleCancel(confirmCancel)}
+        title="Cancel Withdrawal?"
+        message="The funds will be returned to your balance immediately."
+        confirmText="Yes, Cancel It"
+        cancelText="Keep Pending"
+        type="warning"
+        loading={!!cancelling}
+      />
+    </div>
+  )
+}
+
+// Referrals Tab Component
+function ReferralsTab() {
+  const snackbar = useSnackbar()
+  const user = useAuthStore((state) => state.user)
+  const { getAdminSymbol } = useCurrencyStore()
+  const adminSymbol = getAdminSymbol()
+  const [stats, setStats] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchStats()
+  }, [])
+
+  const fetchStats = async () => {
+    try {
+      const res = await api.get('/referrals/stats')
+      setStats(res.data)
+    } catch (error) {
+      console.error('Failed to fetch referral stats:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) return <div>Loading...</div>
+
+  return (
+    <div className="animate-slide-up space-y-6">
+      <h2 className="text-3xl font-bold">Referrals</h2>
+      <div className="glass rounded-2xl p-6 border border-card-border">
+        <h3 className="text-xl font-semibold mb-4">Your Referral Code</h3>
+        <div className="flex items-center gap-4">
+          <code className="bg-white/5 px-6 py-4 rounded-xl text-xl font-mono border border-card-border">
+            {stats?.referralCode || user?.referralCode}
+          </code>
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(stats?.referralCode || user?.referralCode || '')
+              snackbar.copied('Referral code')
+            }}
+            className="px-6 py-4 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-xl font-medium transition-all"
+          >
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="glass rounded-2xl p-6 border border-card-border">
+          <h3 className="text-gray-400 text-sm mb-2">Total Referrals</h3>
+          <p className="text-3xl sm:text-4xl font-bold">{stats?.referralCount || 0}</p>
+        </div>
+        <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+          <h3 className="text-gray-400 text-sm mb-2">Total Earnings</h3>
+          <p className="text-3xl sm:text-4xl font-bold text-green-400">
+            {adminSymbol}{(stats?.totalEarnings || 0).toFixed(2)}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-xl font-semibold mb-4">Referred Users</h3>
+        {stats?.referredUsers && stats.referredUsers.length > 0 ? (
+          <div className="space-y-3">
+            {stats.referredUsers.map((ref: any) => (
+              <div key={ref.id} className="glass rounded-xl p-4 border border-card-border">
+                <p className="font-semibold">{ref.firstName} {ref.lastName}</p>
+                <p className="text-sm text-gray-400">{ref.email}</p>
+                <p className="text-sm text-gray-500 mt-2">
+                  Joined: {new Date(ref.createdAt).toLocaleDateString()}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12 glass rounded-2xl border border-card-border">
+            <GiftIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+            <p className="text-gray-400">No referrals yet</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Disputes Tab Component
+function DisputesTab() {
+  const [disputes, setDisputes] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchDisputes()
+  }, [])
+
+  const fetchDisputes = async () => {
+    try {
+      const res = await api.get('/disputes')
+      setDisputes(res.data)
+    } catch (error) {
+      console.error('Failed to fetch disputes:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) return <div className="text-center py-12">Loading disputes...</div>
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-3xl font-bold mb-6">Disputes</h2>
+      {disputes.length > 0 ? (
+        <div className="space-y-4">
+          {disputes.map((dispute) => (
+            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${
+              dispute.status === 'resolved' ? 'border-green-500/30' : 'border-card-border'
+            }`}>
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
+                <div>
+                  <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
+                  {dispute.order?.items?.[0]?.product && (
+                    <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
+                  )}
+                </div>
+                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${
+                  dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                  dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                  'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                }`}>
+                  {dispute.status === 'resolved' ? '✓ Resolved' : dispute.status === 'open' ? '⏳ Open' : dispute.status}
+                </span>
+              </div>
+
+              {/* Your Issue */}
+              <div className="mb-4 p-4 bg-white/5 rounded-lg border border-card-border">
+                <p className="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wide">Your Issue</p>
+                <p className="text-gray-300">{dispute.reason}</p>
+              </div>
+
+              {/* Resolution - Prominent display when resolved */}
+              {dispute.status === 'resolved' && (
+                <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p className="text-sm font-semibold text-green-400 uppercase tracking-wide">Admin Resolution</p>
+                  </div>
+                  <p className="text-green-300 mb-2">
+                    {dispute.resolution || 'This dispute has been reviewed and resolved.'}
+                  </p>
+                  {dispute.resolvedAt && (
+                    <p className="text-xs text-green-400/70">
+                      Resolved on {new Date(dispute.resolvedAt).toLocaleDateString()} at {new Date(dispute.resolvedAt).toLocaleTimeString()}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Pending message for open disputes */}
+              {dispute.status === 'open' && (
+                <div className="p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p className="text-sm text-yellow-300">
+                      Your dispute is being reviewed. We'll respond within 24-48 hours.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Footer */}
+              <div className="flex justify-between items-center mt-4 pt-4 border-t border-card-border text-sm text-gray-500">
+                <span>Submitted: {new Date(dispute.createdAt).toLocaleDateString()}</span>
+                {dispute.seller && (
+                  <span>Seller: {dispute.seller.firstName} {dispute.seller.lastName}</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <InformationCircleIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400 mb-2">No disputes</p>
+          <p className="text-sm text-gray-500">
+            If you have an issue with a purchase, go to your Library and click "Report Issue" on the item.
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Settings Tab Component
+function SettingsTab() {
+  const { user, updateUser } = useAuthStore()
+  const [formData, setFormData] = useState({
+    email: user?.email || '',
+    firstName: user?.firstName || '',
+    lastName: user?.lastName || '',
+  })
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  })
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const handleProfileUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const res = await api.put('/auth/profile', formData)
+      updateUser(res.data)
+      setMessage('Profile updated successfully')
+    } catch (error: any) {
+      setMessage(error.response?.data?.error || 'Failed to update profile')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setMessage('Passwords do not match')
+      return
+    }
+    setLoading(true)
+    try {
+      await api.put('/auth/password', {
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      })
+      setMessage('Password changed successfully')
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+    } catch (error: any) {
+      setMessage(error.response?.data?.error || 'Failed to change password')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up space-y-6">
+      <h2 className="text-3xl font-bold">Settings</h2>
+
+      {message && (
+        <div className={`p-4 rounded-xl ${
+          message.includes('success') ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'
+        }`}>
+          {message}
+        </div>
+      )}
+
+      <div className="space-y-6">
+        <div className="glass rounded-2xl p-6 border border-card-border">
+          <h3 className="text-xl font-semibold mb-6">Profile Settings</h3>
+          <form onSubmit={handleProfileUpdate} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Email</label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">First Name</label>
+              <input
+                type="text"
+                value={formData.firstName}
+                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Last Name</label>
+              <input
+                type="text"
+                value={formData.lastName}
+                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
+            >
+              Update Profile
+            </button>
+          </form>
+        </div>
+
+        <div className="glass rounded-2xl p-6 border border-card-border">
+          <h3 className="text-xl font-semibold mb-6">Change Password</h3>
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Current Password</label>
+              <input
+                type="password"
+                value={passwordData.currentPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">New Password</label>
+              <input
+                type="password"
+                value={passwordData.newPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Confirm New Password</label>
+              <input
+                type="password"
+                value={passwordData.confirmPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
+            >
+              Change Password
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}

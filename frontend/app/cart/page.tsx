@@ -1,0 +1,564 @@
+'use client'
+
+
+import { useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import { loadStripe } from '@stripe/stripe-js'
+import { 
+  TrashIcon, 
+  PlusIcon, 
+  MinusIcon, 
+  CreditCardIcon, 
+  WalletIcon, 
+  CheckCircleIcon,
+  ClipboardDocumentIcon,
+  XMarkIcon 
+} from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useCartStore } from '@/src/store/cart'
+import { useAuthStore } from '@/src/store/auth'
+import { formatCurrency } from '@/src/lib/currency'
+import { useCurrencyStore } from '@/src/store/currency'
+import { convertCurrency } from '@/src/lib/exchangeRates'
+import Navigation from '@/src/components/Navigation'
+import { useSnackbar } from '@/src/components/Snackbar'
+
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
+
+interface OrderSuccess {
+  orders: any[]
+  totalAmount: number
+  items: {
+    productTitle: string
+    quantity: number
+    price: number
+    keys: string[]
+    orderId?: string
+  }[]
+}
+
+export default function CartPage() {
+  const snackbar = useSnackbar()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { user } = useAuthStore()
+  const { items, removeItem, updateQuantity, clearCart, getTotal } = useCartStore()
+  const { currency: displayCurrency } = useCurrencyStore()
+  const [wallet, setWallet] = useState<any>(null)
+  const [validatedItems, setValidatedItems] = useState<any[]>([])
+  const [loading, setLoading] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe'>('wallet')
+  const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [convertedPrices, setConvertedPrices] = useState<{ [key: string]: number }>({})
+
+  // Handle canceled Stripe payment
+  useEffect(() => {
+    const canceled = searchParams.get('canceled')
+    if (canceled === 'true') {
+      setErrorMessage('Payment was cancelled. Your cart items are still available.')
+      router.replace('/cart')
+    }
+  }, [searchParams])
+
+  useEffect(() => {
+    if (!user) {
+      router.push('/login')
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (user) {
+      fetchWallet()
+      validateCart()
+    }
+  }, [items, user])
+
+  useEffect(() => {
+    if (items.length > 0 && displayCurrency) {
+      convertCartPrices()
+    }
+  }, [items, displayCurrency])
+
+  const convertCartPrices = async () => {
+    const prices: { [key: string]: number } = {}
+    
+    for (const item of items) {
+      const basePrice = Number(item.product?.price || 0)
+      const sellerCurrency = item.product?.sellerCurrency || 'MYR'
+      
+      if (sellerCurrency === displayCurrency) {
+        prices[item.productId] = basePrice
+      } else {
+        try {
+          const converted = await convertCurrency(basePrice, sellerCurrency, displayCurrency)
+          prices[item.productId] = converted
+        } catch {
+          prices[item.productId] = basePrice
+        }
+      }
+    }
+    
+    setConvertedPrices(prices)
+  }
+
+  const fetchWallet = async () => {
+    try {
+      const res = await api.get('/wallet/balance')
+      setWallet(res.data)
+    } catch (error) {
+      console.error('Failed to fetch wallet:', error)
+    }
+  }
+
+  const validateCart = async () => {
+    if (items.length === 0) {
+      setValidatedItems([])
+      return
+    }
+
+    try {
+      const res = await api.post('/cart/validate', {
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      })
+      setValidatedItems(res.data.items)
+    } catch (error) {
+      console.error('Failed to validate cart:', error)
+    }
+  }
+
+  const handleCheckout = async () => {
+    if (validatedItems.some((item) => !item.valid)) {
+      snackbar.error('Some items are invalid. Please review your cart.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      if (paymentMethod === 'wallet') {
+        const total = getTotal()
+        if (wallet && Number(wallet.balance) < total) {
+          snackbar.error('Insufficient wallet balance')
+          setLoading(false)
+          return
+        }
+
+        const cartItems = items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          productTitle: item.product?.title || 'Unknown Product',
+          price: Number(item.product?.price || 0),
+        }))
+
+        const res = await api.post('/orders', {
+          items: cartItems.map(i => ({ productId: i.productId, quantity: i.quantity })),
+          paymentMethod: 'wallet',
+        })
+
+        // Fetch the order details to get the keys
+        const orderData = res.data
+        const orderItems: OrderSuccess['items'] = []
+
+        // Get keys for each order
+        for (const order of orderData) {
+          for (const item of order.items) {
+            orderItems.push({
+              productTitle: item.product?.title || cartItems.find(c => c.productId === item.productId)?.productTitle || 'Product',
+              quantity: item.quantity,
+              price: Number(item.price),
+              keys: item.keys?.map((k: any) => k.keyValue) || [],
+              orderId: order.id,
+            })
+          }
+        }
+
+        setOrderSuccess({
+          orders: orderData,
+          totalAmount: total,
+          items: orderItems,
+        })
+
+        clearCart()
+      } else {
+        const total = getTotal()
+        const stripe = await stripePromise
+        if (!stripe) {
+          snackbar.error('Payment system not available')
+          setLoading(false)
+          return
+        }
+
+        const res = await api.post('/stripe/create-order-checkout', {
+          amount: total,
+          orderData: {
+            items: items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+          },
+        })
+
+        const { error } = await stripe.redirectToCheckout({
+          sessionId: res.data.sessionId,
+        })
+
+        if (error) {
+          snackbar.error(error.message || 'Payment failed')
+        }
+      }
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Checkout failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      // Try modern clipboard API first
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        // Fallback for non-secure contexts (HTTP)
+        const textArea = document.createElement('textarea')
+        textArea.value = text
+        textArea.style.position = 'fixed'
+        textArea.style.left = '-999999px'
+        textArea.style.top = '-999999px'
+        document.body.appendChild(textArea)
+        textArea.focus()
+        textArea.select()
+        document.execCommand('copy')
+        textArea.remove()
+      }
+      setCopiedKey(text)
+      setTimeout(() => setCopiedKey(null), 2000)
+    } catch (err) {
+      console.error('Failed to copy:', err)
+      // Show the text in a prompt as last resort
+      window.prompt('Copy this key:', text)
+    }
+  }
+
+  const copyAllKeys = async () => {
+    if (!orderSuccess) return
+    const allKeys = orderSuccess.items.flatMap(item => item.keys).join('\n')
+    await copyToClipboard(allKeys)
+    setCopiedKey('all')
+    setTimeout(() => setCopiedKey(null), 2000)
+  }
+
+  const getConvertedTotal = () => {
+    return items.reduce((sum, item) => {
+      const price = convertedPrices[item.productId] ?? Number(item.product?.price || 0)
+      return sum + price * item.quantity
+    }, 0)
+  }
+  
+  const total = Object.keys(convertedPrices).length > 0 ? getConvertedTotal() : getTotal()
+  const canUseWallet = wallet && Number(wallet.balance) >= total
+
+  // Success Modal
+  if (orderSuccess) {
+    const allKeys = orderSuccess.items.flatMap(item => item.keys)
+    
+    return (
+      <div className="min-h-screen bg-background text-white relative z-10">
+        <Navigation />
+        
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-3xl">
+          <div className="glass rounded-2xl border border-card-border overflow-hidden">
+            {/* Header */}
+            <div className="bg-green-500/10 border-b border-green-500/30 p-6 text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-green-500/20 flex items-center justify-center">
+                <CheckCircleIcon className="w-10 h-10 text-green-400" />
+              </div>
+              <h1 className="text-2xl font-bold text-green-400 mb-2">Order Successful!</h1>
+              <p className="text-gray-400">Your purchase has been completed</p>
+            </div>
+
+            {/* Order Details */}
+            <div className="p-6 space-y-6">
+              {/* Order IDs */}
+              {orderSuccess.orders && orderSuccess.orders.length > 0 && (
+                <div className="p-4 bg-white/5 rounded-xl border border-card-border">
+                  <p className="text-xs text-gray-400 mb-2">Order ID{orderSuccess.orders.length > 1 ? 's' : ''} (save for reference)</p>
+                  <div className="space-y-2">
+                    {orderSuccess.orders.map((order: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between">
+                        <code className="font-mono text-sm text-white bg-black/30 px-3 py-1 rounded">
+                          #{order.id}
+                        </code>
+                        <button
+                          onClick={() => copyToClipboard(order.id)}
+                          className="text-xs text-gray-400 hover:text-white transition-colors"
+                        >
+                          {copiedKey === order.id ? 'Copied!' : 'Copy'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Summary */}
+              <div className="flex justify-between items-center py-4 border-b border-card-border">
+                <span className="text-gray-400">Total Paid</span>
+                <span className="text-2xl font-bold text-accent-cyan">
+                  {formatCurrency(orderSuccess.totalAmount, displayCurrency)}
+                </span>
+              </div>
+
+              {/* Items with Keys */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-lg">Your Digital Products</h3>
+                
+                {orderSuccess.items.map((item, idx) => (
+                  <div key={idx} className="glass rounded-xl p-4 border border-card-border">
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h4 className="font-medium">{item.productTitle}</h4>
+                        <p className="text-sm text-gray-500">Quantity: {item.quantity}</p>
+                      </div>
+                      <span className="text-accent-cyan font-medium">
+                        {formatCurrency(item.price * item.quantity, displayCurrency)}
+                      </span>
+                    </div>
+                    
+                    {item.keys.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-card-border">
+                        <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">
+                          Digital Keys ({item.keys.length})
+                        </p>
+                        <div className="space-y-2">
+                          {item.keys.map((key, keyIdx) => (
+                            <div 
+                              key={keyIdx} 
+                              className="flex items-center justify-between bg-black/30 p-3 rounded-lg border border-card-border group"
+                            >
+                              <code className="text-sm text-green-400 font-mono break-all flex-1 mr-2">
+                                {key}
+                              </code>
+                              <button
+                                onClick={() => copyToClipboard(key)}
+                                className="flex-shrink-0 p-2 hover:bg-white/10 rounded-lg transition-colors"
+                                title="Copy key"
+                              >
+                                <ClipboardDocumentIcon className={`w-4 h-4 ${copiedKey === key ? 'text-green-400' : 'text-gray-400'}`} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Copy All Keys */}
+              {allKeys.length > 0 && (
+                <button
+                  onClick={copyAllKeys}
+                  className="w-full py-3 border border-card-border rounded-lg text-gray-300 hover:bg-card hover:text-white transition-all flex items-center justify-center gap-2"
+                >
+                  <ClipboardDocumentIcon className="w-5 h-5" />
+                  {copiedKey === 'all' ? 'Copied!' : 'Copy All Keys'}
+                </button>
+              )}
+
+              {/* Actions */}
+              <div className="flex gap-4 pt-4">
+                <Link
+                  href="/dashboard?tab=library"
+                  className="flex-1 py-3 bg-accent-cyan hover:bg-accent-cyan/90 text-black font-semibold rounded-lg text-center transition-all"
+                >
+                  View in Library
+                </Link>
+                <Link
+                  href="/marketplace"
+                  className="flex-1 py-3 border border-card-border rounded-lg text-center hover:bg-card transition-all"
+                >
+                  Continue Shopping
+                </Link>
+              </div>
+
+              {/* Report Issue Link */}
+              <div className="text-center pt-4 border-t border-card-border mt-4">
+                <p className="text-sm text-gray-500">
+                  Having issues with your purchase?{' '}
+                  <Link href="/dashboard?tab=library" className="text-red-400 hover:text-red-300 underline">
+                    Report a problem
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-white relative z-10">
+      <Navigation />
+
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8">Shopping Cart</h1>
+
+        {errorMessage && (
+          <div className="mb-6 p-4 rounded-xl bg-red-500/20 border border-red-500/30 text-red-400 flex items-center justify-between">
+            <span>{errorMessage}</span>
+            <button onClick={() => setErrorMessage(null)} className="hover:opacity-70">✕</button>
+          </div>
+        )}
+
+        {items.length === 0 ? (
+          <div className="text-center py-12 glass rounded-2xl border border-card-border">
+            <p className="text-gray-400 mb-4 text-lg">Your cart is empty</p>
+            <Link
+              href="/marketplace"
+              className="inline-block px-6 py-3 bg-accent-cyan hover:bg-accent-cyan/90 text-black font-semibold rounded-lg transition-all"
+            >
+              Browse Products
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
+            <div className="lg:col-span-2 space-y-4">
+              {items.map((item, index) => {
+                const validated = validatedItems[index]
+                return (
+                  <div
+                    key={item.productId}
+                    className="glass rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 border border-card-border"
+                  >
+                    {item.product?.imageUrl && (
+                      <img
+                        src={item.product.imageUrl}
+                        alt={item.product.title}
+                        className="w-full sm:w-24 h-48 sm:h-24 object-cover rounded-xl"
+                      />
+                    )}
+                    <div className="flex-1 w-full">
+                      <h3 className="font-semibold text-lg mb-2">
+                        {item.product?.title || 'Loading...'}
+                      </h3>
+                      <p className="text-gray-400 mb-2">
+                        {formatCurrency(convertedPrices[item.productId] ?? Number(item.product?.price || 0), displayCurrency)} each
+                      </p>
+                      {validated && !validated.valid && (
+                        <p className="text-red-400 text-sm mb-2">
+                          {validated.error}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-card-border flex items-center justify-center transition-colors"
+                          >
+                            <MinusIcon className="w-4 h-4" />
+                          </button>
+                          <span className="w-8 text-center">{item.quantity}</span>
+                          <button
+                            onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-card-border flex items-center justify-center transition-colors"
+                          >
+                            <PlusIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => removeItem(item.productId)}
+                          className="text-red-400 hover:text-red-300 flex items-center gap-2"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xl font-bold">
+                        {formatCurrency((convertedPrices[item.productId] ?? Number(item.product?.price || 0)) * item.quantity, displayCurrency)}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="lg:col-span-1">
+              <div className="glass rounded-2xl p-6 border border-card-border sticky top-4">
+                <h2 className="text-xl font-semibold mb-6">Order Summary</h2>
+
+                {wallet && (
+                  <div className="mb-6 p-4 glass rounded-xl border border-card-border">
+                    <p className="text-sm text-gray-400 mb-1">Wallet Balance</p>
+                    <p className="text-2xl font-bold text-accent-cyan">
+                      {formatCurrency(Number(wallet.balance), displayCurrency)}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mb-6">
+                  <div className="flex justify-between mb-2 text-gray-400">
+                    <span>Subtotal</span>
+                    <span>{formatCurrency(total, displayCurrency)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-xl pt-4 border-t border-card-border">
+                    <span>Total</span>
+                    <span className="text-accent-cyan">{formatCurrency(total, displayCurrency)}</span>
+                  </div>
+                </div>
+
+                <div className="mb-6">
+                  <label className="block text-sm font-medium mb-3 text-gray-300">Payment Method</label>
+                  <div className="space-y-3">
+                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                      <input
+                        type="radio"
+                        value="wallet"
+                        checked={paymentMethod === 'wallet'}
+                        onChange={(e) => setPaymentMethod(e.target.value as 'wallet')}
+                        disabled={!canUseWallet}
+                        className="w-4 h-4"
+                      />
+                      <WalletIcon className="w-5 h-5" />
+                      <span className={!canUseWallet ? 'text-gray-500' : ''}>
+                        Wallet {!canUseWallet && '(Insufficient balance)'}
+                      </span>
+                    </label>
+                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                      <input
+                        type="radio"
+                        value="stripe"
+                        checked={paymentMethod === 'stripe'}
+                        onChange={(e) => setPaymentMethod(e.target.value as 'stripe')}
+                        className="w-4 h-4"
+                      />
+                      <CreditCardIcon className="w-5 h-5" />
+                      <span>Stripe (Card)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleCheckout}
+                  disabled={loading || validatedItems.some((item) => !item.valid)}
+                  className="w-full bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:cursor-not-allowed text-black font-semibold py-3 rounded-lg transition-all disabled:opacity-50"
+                >
+                  {loading ? 'Processing...' : 'Checkout'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,997 @@
+'use client'
+
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import {
+  Squares2X2Icon,
+  ClipboardDocumentListIcon,
+  ShoppingBagIcon,
+  InformationCircleIcon,
+  WalletIcon,
+  Cog6ToothIcon,
+  CurrencyDollarIcon,
+  ClockIcon,
+  ChartBarIcon,
+  BuildingStorefrontIcon,
+  PlusIcon,
+  PencilIcon,
+  TrashIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
+import { formatCurrency, getCurrencySymbol, CURRENCIES } from '@/src/lib/currency'
+import Navigation from '@/src/components/Navigation'
+import { useSnackbar } from '@/src/components/Snackbar'
+
+export default function SellerDashboardPage() {
+  const snackbar = useSnackbar()
+  const router = useRouter()
+  const { user } = useAuthStore()
+  const [dashboardData, setDashboardData] = useState<any>(null)
+  const [activeTab, setActiveTab] = useState('dashboard')
+  const [loading, setLoading] = useState(true)
+  const [currency, setCurrency] = useState('USD')
+
+  useEffect(() => {
+    if (!user) {
+      router.push('/login')
+      return
+    }
+    if (!user.isSeller) {
+      router.push('/dashboard')
+      return
+    }
+    fetchDashboardData()
+  }, [user])
+
+  const fetchDashboardData = async () => {
+    try {
+      const [dashboardRes, settingsRes] = await Promise.all([
+        api.get('/seller/dashboard'),
+        api.get('/seller/settings').catch(() => ({ data: { preferredCurrency: 'USD' } }))
+      ])
+      setDashboardData(dashboardRes.data)
+      setCurrency(settingsRes.data.preferredCurrency || 'USD')
+    } catch (error) {
+      console.error('Failed to fetch seller dashboard:', error)
+      // Don't show alert here - just log the error
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background relative z-10 flex items-center justify-center">
+        <div className="animate-pulse text-white text-xl">Loading...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background relative z-10">
+      <Navigation />
+
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+          Seller Dashboard
+        </h1>
+
+        {/* Modern Tabs - Scrollable on Mobile */}
+        <div className="flex gap-1 mb-6 sm:mb-8 glass rounded-xl p-1 border-purple-900/50 overflow-x-auto scrollbar-hide">
+          <div className="flex gap-1 min-w-max">
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
+              { id: 'listings', label: 'Listings', icon: ClipboardDocumentListIcon },
+              { id: 'orders', label: 'Orders', icon: ShoppingBagIcon },
+              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
+              { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
+              { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
+            ].map((tab) => {
+              const Icon = tab.icon
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
+                      ? 'bg-accent-cyan text-black'
+                      : 'text-gray-400 hover:text-white hover:bg-card'
+                    }`}
+                >
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {activeTab === 'dashboard' && dashboardData && (
+          <div className="space-y-8 animate-slide-up">
+            {/* Available Balance - Prominent Display */}
+            <div className="glass rounded-2xl p-6 sm:p-8 border-2 border-purple-800/50 bg-gradient-to-br from-purple-950/50 to-purple-900/30">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex-1">
+                  <p className="text-sm text-gray-400 mb-2">Available Balance</p>
+                  <p className="text-3xl sm:text-4xl lg:text-5xl font-bold text-purple-400 mb-2">
+                    {formatCurrency(Number(dashboardData.availableBalance), currency)}
+                  </p>
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    This is your withdrawable balance. Funds from sales are automatically added here.
+                  </p>
+                </div>
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shadow-lg">
+                  <WalletIcon className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
+                </div>
+              </div>
+              <div className="mt-6 pt-6 border-t border-purple-900/50">
+                <button
+                  onClick={() => setActiveTab('withdrawals')}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all text-white"
+                >
+                  <WalletIcon className="w-5 h-5" />
+                  Request Withdrawal
+                </button>
+              </div>
+            </div>
+
+            {/* Stats Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <StatCard
+                title="Total Revenue"
+                value={formatCurrency(Number(dashboardData.totalRevenue), currency)}
+                icon={CurrencyDollarIcon}
+                gradient="from-green-500 to-emerald-600"
+              />
+              <StatCard
+                title="Money on Hold"
+                value={formatCurrency(Number(dashboardData.moneyOnHold), currency)}
+                icon={ClockIcon}
+                gradient="from-yellow-500 to-orange-600"
+              />
+              <StatCard
+                title="Active Listings"
+                value={dashboardData.activeListings.toString()}
+                icon={BuildingStorefrontIcon}
+                gradient="from-purple-600 to-purple-800"
+              />
+              <StatCard
+                title="Total Sales"
+                value={dashboardData.totalSales.toString()}
+                icon={ShoppingBagIcon}
+                gradient="from-purple-500 to-pink-600"
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'listings' && <ListingsTab currency={currency} />}
+        {activeTab === 'orders' && <OrdersTab currency={currency} />}
+        {activeTab === 'disputes' && <DisputesTab />}
+        {activeTab === 'withdrawals' && <WithdrawalsTab currency={currency} />}
+        {activeTab === 'settings' && <SettingsTab onSettingsUpdate={fetchDashboardData} />}
+      </div>
+    </div>
+  )
+}
+
+// Stat Card Component
+function StatCard({ title, value, icon: Icon, gradient }: {
+  title: string
+  value: string
+  icon: any
+  gradient: string
+}) {
+  return (
+    <div className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all">
+      <div className="flex items-center justify-between mb-4">
+        <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
+          <Icon className="w-7 h-7 text-white" />
+        </div>
+      </div>
+      <h3 className="text-sm text-gray-400 mb-1">{title}</h3>
+      <p className="text-3xl font-bold">{value}</p>
+    </div>
+  )
+}
+
+function ListingsTab({ currency = 'USD' }: { currency?: string }) {
+  const snackbar = useSnackbar()
+  const [listings, setListings] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showForm, setShowForm] = useState(false)
+  const [editing, setEditing] = useState<any>(null)
+  const [showKeyUpload, setShowKeyUpload] = useState(false)
+  const [selectedProduct, setSelectedProduct] = useState<any>(null)
+  const [keyText, setKeyText] = useState('')
+  const [uploadingKeys, setUploadingKeys] = useState(false)
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    price: '',
+    categoryId: '',
+    imageUrl: '',
+    region: 'Global',
+    deliveryText: '',
+    regionText: '',
+  })
+  const [categories, setCategories] = useState<any[]>([])
+
+  useEffect(() => {
+    fetchListings()
+    fetchCategories()
+  }, [])
+
+  const fetchListings = async () => {
+    try {
+      const res = await api.get('/seller/listings')
+      setListings(res.data)
+    } catch (error) {
+      console.error('Failed to fetch listings:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchCategories = async () => {
+    try {
+      const res = await api.get('/categories')
+      setCategories(res.data)
+    } catch (error) {
+      console.error('Failed to fetch categories:', error)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      // Build payload, only include non-empty values
+      const payload: any = {
+        title: formData.title,
+        price: formData.price,
+        categoryId: formData.categoryId,
+      }
+      if (formData.description) payload.description = formData.description
+      if (formData.imageUrl) payload.imageUrl = formData.imageUrl
+      if (formData.region) payload.region = formData.region
+      if (formData.deliveryText) payload.deliveryText = formData.deliveryText
+      if (formData.regionText) payload.regionText = formData.regionText
+
+      if (editing) {
+        await api.put(`/products/${editing.id}`, payload)
+      } else {
+        await api.post('/products', payload)
+      }
+      setShowForm(false)
+      setEditing(null)
+      setFormData({
+        title: '',
+        description: '',
+        price: '',
+        categoryId: '',
+        imageUrl: '',
+        region: 'Global',
+        deliveryText: '',
+        regionText: '',
+      })
+      fetchListings()
+    } catch (error: any) {
+      const errorMsg = error.response?.data?.error ||
+        error.response?.data?.errors?.[0]?.msg ||
+        error.message ||
+        'Failed to save product'
+      snackbar.error(errorMsg)
+      console.error('Save product error:', error.response?.data || error)
+    }
+  }
+
+  const handleEdit = (product: any) => {
+    setEditing(product)
+    setFormData({
+      title: product.title,
+      description: product.description || '',
+      price: product.price.toString(),
+      categoryId: product.categoryId,
+      imageUrl: product.imageUrl || '',
+      region: product.region || 'Global',
+      deliveryText: product.deliveryText || '',
+      regionText: product.regionText || '',
+    })
+    setShowForm(true)
+  }
+
+  const handleUploadKeys = (product: any) => {
+    setSelectedProduct(product)
+    setKeyText('')
+    setShowKeyUpload(true)
+  }
+
+  const handleKeySubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedProduct || !keyText.trim()) return
+
+    setUploadingKeys(true)
+    try {
+      const res = await api.post(`/products/${selectedProduct.id}/keys`, {
+        keys: keyText,
+      })
+      snackbar.success(res.data.message || 'Keys uploaded successfully!')
+      setShowKeyUpload(false)
+      setKeyText('')
+      setSelectedProduct(null)
+      fetchListings() // Refresh to update stock
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to upload keys')
+    } finally {
+      setUploadingKeys(false)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this product?')) return
+    try {
+      await api.delete(`/products/${id}`)
+      fetchListings()
+      snackbar.success('Product deleted')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete product')
+    }
+  }
+
+  return (
+    <div className="animate-slide-up">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-3xl font-bold">My Listings</h2>
+        <button
+          onClick={() => {
+            setShowForm(true)
+            setEditing(null)
+            setFormData({
+              title: '',
+              description: '',
+              price: '',
+              categoryId: '',
+              imageUrl: '',
+              region: 'Global',
+              deliveryText: '',
+              regionText: '',
+            })
+          }}
+          className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all flex items-center gap-2"
+        >
+          <PlusIcon className="w-5 h-5" />
+          Create Listing
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="glass rounded-2xl p-6 mb-6 border border-card-border">
+          <h3 className="text-xl font-semibold mb-6">
+            {editing ? 'Edit Product' : 'Create Product'}
+          </h3>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Title</label>
+              <input
+                type="text"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                required
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Description</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                rows={3}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">
+                Price ({getCurrencySymbol(currency)})
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                required
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div className="glass rounded-xl p-4 border border-card-border bg-purple-900/10">
+              <p className="text-sm text-gray-400">
+                <span className="text-purple-400 font-semibold">Note:</span> Stock is automatically calculated from the number of available digital keys you upload. Upload keys using the "Upload Keys" button after creating the product.
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Category</label>
+              <select
+                value={formData.categoryId}
+                onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                required
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              >
+                <option value="">Select category</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Image URL</label>
+              <input
+                type="url"
+                value={formData.imageUrl}
+                onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Text (Optional)</label>
+              <input
+                type="text"
+                value={formData.deliveryText}
+                onChange={(e) => setFormData({ ...formData, deliveryText: e.target.value })}
+                placeholder="e.g. Instant digital delivery, Manual delivery within 24 hours"
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Region Text (Optional)</label>
+              <input
+                type="text"
+                value={formData.regionText}
+                onChange={(e) => setFormData({ ...formData, regionText: e.target.value })}
+                placeholder="e.g. Global, Malaysia, Asia"
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+              />
+            </div>
+            <div className="flex gap-4">
+              <button
+                type="submit"
+                className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all"
+              >
+                {editing ? 'Update' : 'Create'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false)
+                  setEditing(null)
+                }}
+                className="px-6 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Key Upload Modal */}
+      {showKeyUpload && selectedProduct && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="glass rounded-2xl p-6 border border-card-border max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold">Upload Keys / Accounts</h3>
+              <button
+                onClick={() => {
+                  setShowKeyUpload(false)
+                  setSelectedProduct(null)
+                  setKeyText('')
+                }}
+                className="text-gray-400 hover:text-white"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="mb-4">
+              <p className="text-sm text-gray-400 mb-2">
+                Product: <span className="text-white font-semibold">{selectedProduct.title}</span>
+              </p>
+              <p className="text-xs text-gray-500 mb-4">
+                Enter one key or account per line. Empty lines and duplicates will be automatically ignored.
+                <br />
+                <span className="text-purple-400 font-semibold">Account format:</span> user:password or email:password
+              </p>
+            </div>
+            <form onSubmit={handleKeySubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2 text-gray-300">
+                  Digital Keys / Accounts
+                </label>
+                <textarea
+                  value={keyText}
+                  onChange={(e) => setKeyText(e.target.value)}
+                  placeholder="KEY-12345-ABCDE&#10;user@example.com:password123&#10;username:password&#10;KEY-67890-FGHIJ"
+                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white font-mono text-sm"
+                  rows={10}
+                  required
+                />
+                <p className="text-xs text-gray-500 mt-2">
+                  {keyText.split('\n').filter(l => l.trim()).length} key/account(s) detected
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={uploadingKeys || !keyText.trim()}
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {uploadingKeys ? 'Uploading...' : 'Upload Keys / Accounts'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowKeyUpload(false)
+                    setSelectedProduct(null)
+                    setKeyText('')
+                  }}
+                  className="px-6 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="text-center py-12">Loading...</div>
+      ) : listings.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {listings.map((listing) => (
+            <div key={listing.id} className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all">
+              {listing.imageUrl && (
+                <img
+                  src={listing.imageUrl}
+                  alt={listing.title}
+                  className="w-full h-48 object-cover rounded-xl mb-4"
+                />
+              )}
+              <h3 className="font-semibold text-lg mb-2">{listing.title}</h3>
+              <p className="text-gray-400 text-sm mb-2">{listing.category.name}</p>
+              <p className="text-purple-400 font-bold text-xl mb-2">
+                {formatCurrency(Number(listing.price), currency)}
+              </p>
+              <p className="text-sm text-gray-400 mb-4">
+                Stock: {listing.stock} {listing.stock === 0 && <span className="text-orange-400">(Upload keys to increase stock)</span>}
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  onClick={() => handleUploadKeys(listing)}
+                  className="w-full px-4 py-2 bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 rounded-lg transition-colors border border-cyan-600/30 flex items-center justify-center gap-2"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  Upload Keys / Accounts
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleEdit(listing)}
+                    className="flex-1 px-4 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 rounded-lg transition-colors border border-purple-600/30 flex items-center justify-center gap-2"
+                  >
+                    <PencilIcon className="w-4 h-4" />
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(listing.id)}
+                    className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30 flex items-center justify-center gap-2"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400">No listings yet</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OrdersTab({ currency = 'USD' }: { currency?: string }) {
+  const [orders, setOrders] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchOrders()
+  }, [])
+
+  const fetchOrders = async () => {
+    try {
+      const res = await api.get('/seller/orders')
+      setOrders(res.data)
+    } catch (error) {
+      console.error('Failed to fetch orders:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-3xl font-bold mb-6">Sales Orders</h2>
+      {loading ? (
+        <div className="text-center py-12">Loading...</div>
+      ) : orders.length > 0 ? (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <div key={order.id} className="glass rounded-2xl p-6 border border-card-border">
+              <div className="flex justify-between mb-4">
+                <div>
+                  <p className="font-semibold text-lg">Order #{order.id.slice(0, 8)}</p>
+                  <p className="text-sm text-gray-400">
+                    Buyer: {order.buyer.firstName} {order.buyer.lastName}
+                  </p>
+                  <p className="text-sm text-gray-400">
+                    {new Date(order.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xl font-bold text-green-400">
+                    {formatCurrency(Number(order.sellerAmount), currency)}
+                  </p>
+                  <p className="text-sm text-gray-400 capitalize">{order.status}</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {order.items.map((item: any) => (
+                  <div key={item.id} className="flex justify-between text-sm p-2 glass rounded-lg">
+                    <span>{item.product.title} x {item.quantity}</span>
+                    <span className="font-semibold">{formatCurrency(Number(item.price), currency)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <ShoppingBagIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400">No orders yet</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DisputesTab() {
+  const user = useAuthStore((state) => state.user)
+  const [disputes, setDisputes] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchDisputes()
+  }, [])
+
+  const fetchDisputes = async () => {
+    try {
+      const res = await api.get('/disputes')
+      setDisputes(res.data.filter((d: any) => d.sellerId === user?.id))
+    } catch (error) {
+      console.error('Failed to fetch disputes:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-3xl font-bold mb-6">Disputes</h2>
+      {loading ? (
+        <div className="text-center py-12">Loading...</div>
+      ) : disputes.length > 0 ? (
+        <div className="space-y-4">
+          {disputes.map((dispute) => (
+            <div key={dispute.id} className="glass rounded-2xl p-6 border border-card-border">
+              <div className="flex justify-between mb-4">
+                <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
+                <span className={`px-4 py-2 rounded-lg text-sm font-medium ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                    dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                      'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                  }`}>
+                  {dispute.status}
+                </span>
+              </div>
+              <p className="text-gray-300 mb-2">{dispute.reason}</p>
+              {dispute.resolution && (
+                <div className="mt-4 p-4 bg-purple-500/10 border border-purple-500/30 rounded-lg">
+                  <p className="text-sm text-purple-300">
+                    <strong>Resolution:</strong> {dispute.resolution}
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <InformationCircleIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400">No disputes</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
+  const snackbar = useSnackbar()
+  const [withdrawals, setWithdrawals] = useState<any[]>([])
+  const [balance, setBalance] = useState<number>(0)
+  const [amount, setAmount] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetchWithdrawals()
+    fetchBalance()
+  }, [])
+
+  const fetchBalance = async () => {
+    try {
+      const res = await api.get('/wallet/balance')
+      setBalance(Number(res.data.balance))
+    } catch (error) {
+      console.error('Failed to fetch balance:', error)
+    }
+  }
+
+  const fetchWithdrawals = async () => {
+    try {
+      const res = await api.get('/seller/withdrawals')
+      setWithdrawals(res.data)
+    } catch (error) {
+      console.error('Failed to fetch withdrawals:', error)
+    }
+  }
+
+  const handleRequest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      await api.post('/withdrawals', { amount: parseFloat(amount) })
+      setAmount('')
+      fetchWithdrawals()
+      fetchBalance() // Refresh balance after withdrawal request
+      snackbar.success('Withdrawal requested')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to request withdrawal')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up space-y-6">
+      <h2 className="text-3xl font-bold">Withdrawals</h2>
+
+      {/* Balance Display */}
+      <div className="glass rounded-2xl p-6 border-2 border-purple-800/50 bg-gradient-to-br from-purple-950/50 to-purple-900/30">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm text-gray-400 mb-2">Available Balance</p>
+            <p className="text-3xl sm:text-4xl font-bold text-purple-400 mb-2">
+              {formatCurrency(balance, currency)}
+            </p>
+            <p className="text-xs sm:text-sm text-gray-500">
+              Funds from sales are automatically added to your wallet balance. You can withdraw any amount up to your available balance.
+            </p>
+          </div>
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shadow-lg">
+            <WalletIcon className="w-8 h-8 text-white" />
+          </div>
+        </div>
+      </div>
+
+      {/* Request Withdrawal Form */}
+      <div className="glass rounded-2xl p-6 border border-card-border">
+        <h3 className="text-xl font-semibold mb-4">Request Withdrawal</h3>
+        <form onSubmit={handleRequest} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-2 text-gray-300">Withdrawal Amount</label>
+            <div className="flex gap-4">
+              <input
+                type="number"
+                step="0.01"
+                min="1"
+                max={balance}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder={`Max: ${formatCurrency(balance, currency)}`}
+                required
+                className="flex-1 px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+              />
+              <button
+                type="button"
+                onClick={() => setAmount(balance.toFixed(2))}
+                className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all text-sm"
+              >
+                Max
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              You can withdraw up to {formatCurrency(balance, currency)}
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={loading || !amount || parseFloat(amount) > balance || parseFloat(amount) < 1}
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Requesting...' : 'Request Withdrawal'}
+          </button>
+        </form>
+      </div>
+
+      <div className="space-y-3">
+        {withdrawals.map((w) => (
+          <div key={w.id} className="glass rounded-xl p-4 flex justify-between items-center border border-card-border">
+            <div>
+              <p className="font-semibold text-lg">{formatCurrency(Number(w.amount), currency)}</p>
+              <p className="text-sm text-gray-400">
+                {new Date(w.createdAt).toLocaleDateString()}
+              </p>
+            </div>
+            <span className={`px-4 py-2 rounded-lg text-sm font-medium ${w.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                w.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                  'bg-red-500/20 text-red-400 border border-red-500/30'
+              }`}>
+              {w.status}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<void> }) {
+  const snackbar = useSnackbar()
+  const { user } = useAuthStore()
+  const [loading, setLoading] = useState(false)
+  const [settings, setSettings] = useState({
+    businessName: '',
+    businessDescription: '',
+    contactEmail: '',
+    preferredCurrency: 'USD',
+  })
+
+  useEffect(() => {
+    fetchSettings()
+  }, [])
+
+  const fetchSettings = async () => {
+    try {
+      const res = await api.get('/seller/settings')
+      setSettings({
+        businessName: res.data.businessName || '',
+        businessDescription: res.data.businessDescription || '',
+        contactEmail: res.data.contactEmail || '',
+        preferredCurrency: res.data.preferredCurrency || 'USD',
+      })
+    } catch (error) {
+      console.error('Failed to fetch settings:', error)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const res = await api.put('/seller/settings', settings)
+
+      // Update local state with response
+      setSettings({
+        businessName: res.data.businessName || '',
+        businessDescription: res.data.businessDescription || '',
+        contactEmail: res.data.contactEmail || '',
+        preferredCurrency: res.data.preferredCurrency || 'USD',
+      })
+
+      snackbar.success('Settings saved!')
+
+      // Refresh dashboard in background after alert (don't wait for it or show errors)
+      if (onSettingsUpdate) {
+        // Use setTimeout to ensure alert is shown first, then refresh happens in background
+        setTimeout(() => {
+          onSettingsUpdate().catch((error) => {
+            // Silently handle refresh errors - settings are already saved
+            console.error('Failed to refresh dashboard:', error)
+          })
+        }, 100)
+      }
+    } catch (error: any) {
+      console.error('Save settings error:', error)
+      snackbar.error(error.response?.data?.error || 'Failed to save settings')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-2xl sm:text-3xl font-bold mb-6">Seller Settings</h2>
+
+      <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium mb-2 text-gray-300">Business Name</label>
+            <input
+              type="text"
+              value={settings.businessName}
+              onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
+              placeholder="Your business name"
+              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2 text-gray-300">Business Description</label>
+            <textarea
+              value={settings.businessDescription}
+              onChange={(e) => setSettings({ ...settings, businessDescription: e.target.value })}
+              placeholder="Describe your business..."
+              rows={4}
+              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2 text-gray-300">Contact Email</label>
+            <input
+              type="email"
+              value={settings.contactEmail}
+              onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
+              placeholder={user?.email || "your-email@example.com"}
+              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">This email will be shown to buyers for inquiries</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2 text-gray-300">Preferred Currency</label>
+            <select
+              value={settings.preferredCurrency}
+              onChange={(e) => setSettings({ ...settings, preferredCurrency: e.target.value })}
+              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+            >
+              {CURRENCIES.map((currency) => (
+                <option key={currency.code} value={currency.code}>
+                  {currency.code} - {currency.name} ({currency.symbol})
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              All your product prices, balances, and withdrawals will be displayed in {settings.preferredCurrency} ({getCurrencySymbol(settings.preferredCurrency)})
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Saving...' : 'Save Settings'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}

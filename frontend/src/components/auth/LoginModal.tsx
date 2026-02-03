@@ -1,0 +1,126 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { KeyIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
+import { useUIStore } from '@/src/store/ui'
+import Modal from '../Modal'
+
+export default function LoginModal() {
+    const router = useRouter()
+    const { setAuth } = useAuthStore()
+    const { isLoginOpen, closeAll, openRegister, openResetPassword } = useUIStore()
+
+    const [email, setEmail] = useState('')
+    const [password, setPassword] = useState('')
+    const [error, setError] = useState('')
+    const [banReason, setBanReason] = useState('')
+    const [loading, setLoading] = useState(false)
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setError('')
+        setBanReason('')
+        setLoading(true)
+
+        try {
+            const res = await api.post('/auth/login', { email, password })
+            setAuth(res.data.user, res.data.token)
+            closeAll()
+            router.push('/dashboard')
+        } catch (err: any) {
+            const errorMessage = err.response?.data?.error || 'Login failed'
+            setError(errorMessage)
+
+            if (err.response?.status === 403 && err.response?.data?.banReason) {
+                setBanReason(err.response.data.banReason)
+            }
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    return (
+        <Modal isOpen={isLoginOpen} onClose={closeAll}>
+            <div className="text-center mb-8">
+                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-accent-cyan/10 flex items-center justify-center">
+                    <KeyIcon className="w-8 h-8 text-accent-cyan" />
+                </div>
+                <h1 className="text-2xl font-bold text-white mb-2">
+                    Sign In
+                </h1>
+                <p className="text-gray-400 text-sm">
+                    Welcome back! Sign in to your account
+                </p>
+            </div>
+
+            {error && (
+                <div className={`px-4 py-3 rounded-lg mb-6 ${error === 'Account banned'
+                    ? 'bg-red-900/30 border border-red-700 text-red-300'
+                    : 'bg-red-500/10 border border-red-500/30 text-red-400'
+                    }`}>
+                    <p className="font-medium text-sm">{error}</p>
+                    {banReason && (
+                        <p className="text-sm mt-1 text-red-300/80">{banReason}</p>
+                    )}
+                </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Email Address</label>
+                    <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        placeholder="you@example.com"
+                        className="w-full px-4 py-3 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500"
+                    />
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">
+                        <div className="flex justify-between items-center">
+                            <span>Password</span>
+                            <button
+                                type="button"
+                                onClick={openResetPassword}
+                                className="text-xs text-accent-cyan hover:text-accent-cyan/80 transition-colors"
+                            >
+                                Forgot password?
+                            </button>
+                        </div>
+                    </label>
+                    <input
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        placeholder="Enter your password"
+                        className="w-full px-4 py-3 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500"
+                    />
+                </div>
+
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 text-black font-semibold py-3 rounded-lg transition-all flex items-center justify-center gap-2"
+                >
+                    {loading ? 'Signing In...' : 'Sign In'}
+                </button>
+            </form>
+
+            <div className="mt-6 pt-6 border-t border-card-border">
+                <p className="text-center text-gray-400 text-sm">
+                    Don't have an account?{' '}
+                    <button onClick={openRegister} className="text-accent-cyan hover:text-accent-cyan/80 font-medium">
+                        Sign up
+                    </button>
+                </p>
+            </div>
+        </Modal>
+    )
+}

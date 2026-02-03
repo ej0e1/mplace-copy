@@ -1,0 +1,310 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter, useParams } from 'next/navigation'
+import Link from 'next/link'
+import {
+  ShoppingCartIcon,
+  StarIcon,
+  ShieldCheckIcon,
+  ClockIcon,
+  BuildingStorefrontIcon,
+  EyeIcon,
+} from '@heroicons/react/24/outline'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
+import { useCartStore } from '@/src/store/cart'
+import { useCartDrawer } from '@/src/store/cartDrawer'
+import { useCurrencyStore } from '@/src/store/currency'
+import { formatCurrency, getCurrencySymbol } from '@/src/lib/currency'
+import { convertCurrency } from '@/src/lib/exchangeRates'
+import Navigation from '@/src/components/Navigation'
+import { useSnackbar } from '@/src/components/Snackbar'
+
+interface Product {
+  id: string
+  title: string
+  description?: string
+  price: number
+  stock: number
+  imageUrl?: string
+  region?: string
+  deliveryText?: string
+  regionText?: string
+  category: {
+    id: string
+    name: string
+    slug: string
+  }
+  seller: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    preferredCurrency?: string
+    isAdmin?: boolean
+  }
+}
+
+export default function ProductDetailPage() {
+  const snackbar = useSnackbar()
+  const router = useRouter()
+  const params = useParams()
+  const { user } = useAuthStore()
+  const { addItem } = useCartStore()
+  const { openDrawer } = useCartDrawer()
+  const { currency: buyerCurrency } = useCurrencyStore()
+  const [product, setProduct] = useState<Product | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [quantity, setQuantity] = useState(1)
+  const [convertedPrice, setConvertedPrice] = useState<number | null>(null)
+  const [addingToCart, setAddingToCart] = useState(false)
+
+  useEffect(() => {
+    if (params.id) {
+      fetchProduct()
+    }
+  }, [params.id])
+
+  useEffect(() => {
+    if (product && buyerCurrency) {
+      convertPrice()
+    }
+  }, [product, buyerCurrency])
+
+  const fetchProduct = async () => {
+    try {
+      const res = await api.get(`/products/${params.id}`)
+      setProduct(res.data)
+    } catch (error) {
+      console.error('Failed to fetch product:', error)
+      router.push('/marketplace')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const convertPrice = async () => {
+    if (!product) return
+    const sellerCurrency = product.seller?.preferredCurrency || 'USD'
+    if (sellerCurrency === buyerCurrency) {
+      setConvertedPrice(Number(product.price))
+      return
+    }
+    try {
+      const converted = await convertCurrency(
+        Number(product.price),
+        sellerCurrency,
+        buyerCurrency
+      )
+      setConvertedPrice(converted)
+    } catch (error) {
+      setConvertedPrice(Number(product.price))
+    }
+  }
+
+  const handleAddToCart = () => {
+    if (!product) return
+    setAddingToCart(true)
+    addItem({
+      productId: product.id,
+      quantity,
+      product: {
+        id: product.id,
+        title: product.title,
+        price: product.price,
+        imageUrl: product.imageUrl,
+        stock: product.stock,
+        sellerCurrency: product.seller?.preferredCurrency || 'MYR',
+      },
+    })
+    setTimeout(() => {
+      setAddingToCart(false)
+      openDrawer()
+    }, 300)
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-white text-xl">Loading...</div>
+      </div>
+    )
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-white text-xl">Product not found</div>
+      </div>
+    )
+  }
+
+  const sellerCurrency = product.seller?.preferredCurrency || 'USD'
+  const displayPrice = convertedPrice !== null ? convertedPrice : Number(product.price)
+  const displayCurrency = convertedPrice !== null ? buyerCurrency : sellerCurrency
+
+  return (
+    <div className="min-h-screen bg-background text-white relative z-10">
+      <Navigation />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Back Button */}
+        <Link
+          href="/marketplace"
+          className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
+        >
+          <span className="text-lg">←</span>
+          <span>Back to store</span>
+        </Link>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+          {/* Left: Product Image */}
+          <div className="space-y-4">
+            <div className="aspect-square bg-white rounded-2xl p-8 flex items-center justify-center">
+              {product.imageUrl ? (
+                <img
+                  src={product.imageUrl}
+                  alt={product.title}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <ShoppingCartIcon className="w-32 h-32 text-gray-400" />
+              )}
+            </div>
+            {/* Category Tags */}
+            <div className="flex gap-2 flex-wrap">
+              <span className="px-4 py-2 bg-card rounded-lg text-sm text-gray-300 border border-card-border">
+                {product.category.name}
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Product Details */}
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-3xl sm:text-4xl font-bold mb-4">{product.title}</h1>
+              <div className="glass rounded-2xl p-6 border border-card-border mb-6">
+                <h2 className="text-lg font-semibold mb-3 text-gray-300">Description</h2>
+                <p className="text-gray-400 text-base leading-relaxed whitespace-pre-wrap">
+                  {product.description || 'No description provided.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Seller Info */}
+            <div className="glass rounded-2xl p-6 border border-card-border">
+              <div className="flex items-center gap-3 mb-4">
+                <BuildingStorefrontIcon className="w-5 h-5 text-accent-cyan" />
+                <div>
+                  <Link
+                    href={`/sellers/${product.seller.id}`}
+                    className={`font-semibold transition-colors ${product.seller.isAdmin
+                      ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
+                      : 'hover:text-accent-cyan'
+                      }`}
+                  >
+                    {product.seller.firstName} {product.seller.lastName}
+                  </Link>
+                  <div className="flex items-center gap-4 mt-2 text-sm text-gray-400">
+                    <div className="flex items-center gap-1">
+                      <StarIcon className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                      <span>0 rating</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <EyeIcon className="w-4 h-4 text-orange-500" />
+                      <span className={product.stock < 10 ? 'text-orange-500' : ''}>
+                        {product.stock} in stock
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Price */}
+            <div className="glass rounded-2xl p-6 border border-card-border">
+              <div className="mb-4">
+                <span className="text-4xl font-bold text-accent-cyan">
+                  {formatCurrency(displayPrice, displayCurrency)}
+                </span>
+                {sellerCurrency !== buyerCurrency && (
+                  <p className="text-sm text-gray-500 mt-1">
+                    {formatCurrency(Number(product.price), sellerCurrency)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Quantity Selector */}
+            <div className="glass rounded-2xl p-6 border border-card-border">
+              <label className="block text-sm font-medium mb-3 text-gray-300">
+                Quantity
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 border border-card-border rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="px-4 py-2 bg-white/5 hover:bg-white/10 transition-colors"
+                    disabled={quantity <= 1}
+                  >
+                    -
+                  </button>
+                  <span className="px-6 py-2 min-w-[60px] text-center">{quantity}</span>
+                  <button
+                    onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
+                    className="px-4 py-2 bg-white/5 hover:bg-white/10 transition-colors"
+                    disabled={quantity >= product.stock}
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-sm text-gray-400">{product.stock} available</span>
+              </div>
+            </div>
+
+            {/* Add to Cart Button */}
+            <button
+              onClick={handleAddToCart}
+              disabled={product.stock === 0 || addingToCart}
+              className="w-full py-4 bg-accent-cyan hover:bg-accent-cyan/90 rounded-xl font-semibold text-lg text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              <ShoppingCartIcon className="w-6 h-6" />
+              {addingToCart
+                ? 'Adding...'
+                : `Add to cart • ${formatCurrency(displayPrice * quantity, displayCurrency)}`}
+            </button>
+
+            {/* Delivery & Protection Info */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 text-gray-400">
+                <ClockIcon className="w-5 h-5 text-accent-cyan" />
+                <span>{product.deliveryText || 'Instant digital delivery'}</span>
+              </div>
+              <div className="flex items-center gap-3 text-gray-400">
+                <ShieldCheckIcon className="w-5 h-5 text-accent-cyan" />
+                <span>Buyer protection included</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Additional Info Section */}
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="glass rounded-2xl p-6 border border-card-border">
+            <h3 className="text-sm font-medium text-gray-400 mb-2">Platform</h3>
+            <p className="text-lg font-semibold">{product.category.name}</p>
+          </div>
+          <div className="glass rounded-2xl p-6 border border-card-border">
+            <h3 className="text-sm font-medium text-gray-400 mb-2">Region</h3>
+            <p className="text-lg font-semibold">{product.regionText || product.region || 'Global'}</p>
+          </div>
+          <div className="glass rounded-2xl p-6 border border-card-border">
+            <h3 className="text-sm font-medium text-gray-400 mb-2">Delivery</h3>
+            <p className="text-lg font-semibold">{product.deliveryText || 'Instant digital delivery'}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

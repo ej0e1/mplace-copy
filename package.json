@@ -1,0 +1,21 @@
+{
+  "name": "marketplace-app",
+  "version": "1.0.0",
+  "description": "Full-stack digital marketplace",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "cd frontend && npm run dev -- -p 3000 -H 0.0.0.0",
+    "dev:backend": "cd backend && npm run dev",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "cd frontend && NODE_ENV=production npm run build",
+    "build:backend": "cd backend && npm run build",
+    "start": "concurrently \"npm run start:frontend\" \"npm run start:backend\"",
+    "start:frontend": "cd frontend && npm run start -- -p 3000 -H 0.0.0.0",
+    "start:backend": "cd backend && npm run start",
+    "install:all": "cd backend && npm install && cd ../frontend && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

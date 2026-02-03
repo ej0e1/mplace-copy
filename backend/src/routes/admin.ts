@@ -1,0 +1,547 @@
+import express from 'express'
+import bcrypt from 'bcryptjs'
+import { prisma } from '../utils/prisma'
+import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth'
+import { body, validationResult } from 'express-validator'
+import { sanitizeInput, strictRateLimiter } from '../middleware/security'
+
+const router = express.Router()
+
+router.use(authenticate)
+router.use(requireAdmin)
+
+// Get all users
+router.get('/users', async (req: AuthRequest, res) => {
+  try {
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        isSeller: true,
+        isAdmin: true,
+        isBanned: true,
+        banReason: true,
+        createdAt: true,
+        wallet: {
+          select: {
+            balance: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    res.json(users)
+  } catch (error) {
+    console.error('Get users error:', error)
+    res.status(500).json({ error: 'Failed to fetch users' })
+  }
+})
+
+// Get all transactions
+router.get('/transactions', async (req: AuthRequest, res) => {
+  try {
+    const transactions = await prisma.transaction.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+
+    res.json(transactions)
+  } catch (error) {
+    console.error('Get transactions error:', error)
+    res.status(500).json({ error: 'Failed to fetch transactions' })
+  }
+})
+
+// Get all orders
+router.get('/orders', async (req: AuthRequest, res) => {
+  try {
+    const orders = await prisma.order.findMany({
+      include: {
+        buyer: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        seller: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        items: {
+          include: {
+            product: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+
+    res.json(orders)
+  } catch (error) {
+    console.error('Get orders error:', error)
+    res.status(500).json({ error: 'Failed to fetch orders' })
+  }
+})
+
+// Get disputes
+router.get('/disputes', async (req: AuthRequest, res) => {
+  try {
+    const disputes = await prisma.dispute.findMany({
+      include: {
+        order: {
+          include: {
+            items: {
+              include: {
+                product: true,
+              },
+            },
+          },
+        },
+        buyer: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        seller: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    res.json(disputes)
+  } catch (error) {
+    console.error('Get disputes error:', error)
+    res.status(500).json({ error: 'Failed to fetch disputes' })
+  }
+})
+
+// Resolve dispute
+router.post(
+  '/disputes/:id/resolve',
+  strictRateLimiter,
+  sanitizeInput,
+  [body('resolution').trim().notEmpty().isLength({ max: 2000 }).escape()],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { id } = req.params
+      const { resolution, status } = req.body
+
+      const dispute = await prisma.dispute.update({
+        where: { id },
+        data: {
+          status: status || 'resolved',
+          resolution,
+          resolvedBy: req.userId!,
+          resolvedAt: new Date(),
+        },
+      })
+
+      res.json(dispute)
+    } catch (error) {
+      console.error('Resolve dispute error:', error)
+      res.status(500).json({ error: 'Failed to resolve dispute' })
+    }
+  }
+)
+
+// Update user
+router.put('/users/:id', strictRateLimiter, sanitizeInput, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+
+    // Validate ID format
+    if (!id || typeof id !== 'string' || id.length > 100) {
+      return res.status(400).json({ error: 'Invalid user ID' })
+    }
+
+    const { isSeller, isAdmin, email, password, isBanned, banReason } = req.body
+
+    const updateData: any = {}
+
+    if (isSeller !== undefined) {
+      if (typeof isSeller !== 'boolean') {
+        return res.status(400).json({ error: 'Invalid isSeller value' })
+      }
+      updateData.isSeller = isSeller
+    }
+    if (isAdmin !== undefined) {
+      if (typeof isAdmin !== 'boolean') {
+        return res.status(400).json({ error: 'Invalid isAdmin value' })
+      }
+      updateData.isAdmin = isAdmin
+    }
+    if (isBanned !== undefined) {
+      if (typeof isBanned !== 'boolean') {
+        return res.status(400).json({ error: 'Invalid isBanned value' })
+      }
+      updateData.isBanned = isBanned
+    }
+    if (banReason !== undefined) {
+      if (typeof banReason !== 'string' || banReason.length > 1000) {
+        return res.status(400).json({ error: 'Invalid ban reason' })
+      }
+      updateData.banReason = banReason.trim()
+    }
+    if (email !== undefined) {
+      if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Invalid email format' })
+      }
+      updateData.email = email.toLowerCase().trim()
+    }
+    if (password !== undefined) {
+      if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' })
+      }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) {
+        return res.status(400).json({ error: 'Password must contain uppercase, lowercase, and number' })
+      }
+      updateData.password = await bcrypt.hash(password, 10)
+    }
+
+    const user = await prisma.user.update({
+      where: { id },
+      data: updateData,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        isSeller: true,
+        isAdmin: true,
+        isBanned: true,
+        banReason: true,
+        wallet: {
+          select: {
+            balance: true,
+          },
+        },
+      },
+    })
+
+    res.json(user)
+  } catch (error: any) {
+    console.error('Update user error:', error)
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'Email already exists' })
+    }
+    res.status(500).json({ error: 'Failed to update user' })
+  }
+})
+
+// Get platform config
+router.get('/config', async (req: AuthRequest, res) => {
+  try {
+    let config = await prisma.platformConfig.findFirst()
+
+    if (!config) {
+      config = await prisma.platformConfig.create({
+        data: {
+          platformFee: 5,
+          referralBonus: 5,
+          defaultCurrency: 'USD',
+        },
+      })
+    }
+
+    res.json(config)
+  } catch (error) {
+    console.error('Get config error:', error)
+    res.status(500).json({ error: 'Failed to fetch config' })
+  }
+})
+
+// Update platform config
+router.put(
+  '/config',
+  strictRateLimiter,
+  sanitizeInput,
+  [
+    body('platformFee').optional().isFloat({ min: 0, max: 100 }),
+    body('referralBonus').optional().isFloat({ min: 0, max: 100 }),
+    body('defaultCurrency').optional().isString().isLength({ min: 3, max: 3 }),
+    body('termsContent').optional().isString(),
+    body('privacyContent').optional().isString(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { platformFee, referralBonus, defaultCurrency } = req.body
+
+      let config = await prisma.platformConfig.findFirst()
+
+      if (!config) {
+        config = await prisma.platformConfig.create({
+          data: {
+            platformFee: platformFee || 5,
+            referralBonus: referralBonus || 5,
+            defaultCurrency: defaultCurrency || 'USD',
+          },
+        })
+      } else {
+        config = await prisma.platformConfig.update({
+          where: { id: config.id },
+          data: {
+            ...(platformFee !== undefined && { platformFee }),
+            ...(referralBonus !== undefined && { referralBonus }),
+            ...(defaultCurrency !== undefined && { defaultCurrency }),
+            ...(req.body.termsContent !== undefined && {
+              termsContent: req.body.termsContent,
+              termsUpdatedAt: new Date()
+            }),
+            ...(req.body.privacyContent !== undefined && {
+              privacyContent: req.body.privacyContent,
+              privacyUpdatedAt: new Date()
+            }),
+          },
+        })
+      }
+
+      res.json(config)
+    } catch (error) {
+      console.error('Update config error:', error)
+      res.status(500).json({ error: 'Failed to update config' })
+    }
+  }
+)
+
+// Get platform stats
+router.get('/stats', async (req: AuthRequest, res) => {
+  try {
+    const [users, sellers, products, orders, totalRevenue, pendingWithdrawals, pendingSellerApplications] = await Promise.all([
+      prisma.user.count(),
+      prisma.user.count({ where: { isSeller: true } }),
+      prisma.product.count({ where: { isActive: true } }),
+      prisma.order.count(),
+      prisma.order.aggregate({
+        _sum: {
+          platformFee: true,
+        },
+      }),
+      prisma.withdrawal.count({ where: { status: 'pending' } }),
+      prisma.sellerApplication.count({ where: { status: 'pending' } }),
+    ])
+
+    res.json({
+      users,
+      sellers,
+      products,
+      orders,
+      totalRevenue: totalRevenue._sum.platformFee || 0,
+      pendingWithdrawals,
+      pendingSellerApplications,
+    })
+  } catch (error) {
+    console.error('Get stats error:', error)
+    res.status(500).json({ error: 'Failed to fetch stats' })
+  }
+})
+
+// Get all withdrawals
+router.get('/withdrawals', async (req: AuthRequest, res) => {
+  try {
+    const withdrawals = await prisma.withdrawal.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            wallet: {
+              select: {
+                balance: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    res.json(withdrawals)
+  } catch (error) {
+    console.error('Get withdrawals error:', error)
+    res.status(500).json({ error: 'Failed to fetch withdrawals' })
+  }
+})
+
+// Approve withdrawal
+router.post(
+  '/withdrawals/:id/approve',
+  strictRateLimiter,
+  sanitizeInput,
+  async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params
+      const { stripePayoutId } = req.body
+
+      const withdrawal = await prisma.withdrawal.findUnique({
+        where: { id },
+      })
+
+      if (!withdrawal) {
+        return res.status(404).json({ error: 'Withdrawal not found' })
+      }
+
+      if (withdrawal.status !== 'pending') {
+        return res.status(400).json({ error: 'Withdrawal is not pending' })
+      }
+
+      // Update withdrawal status to completed
+      const updatedWithdrawal = await prisma.withdrawal.update({
+        where: { id },
+        data: {
+          status: 'completed',
+          stripePayoutId: stripePayoutId || null,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      })
+
+      res.json(updatedWithdrawal)
+    } catch (error) {
+      console.error('Approve withdrawal error:', error)
+      res.status(500).json({ error: 'Failed to approve withdrawal' })
+    }
+  }
+)
+
+// Reject withdrawal (refunds the user)
+router.post(
+  '/withdrawals/:id/reject',
+  strictRateLimiter,
+  sanitizeInput,
+  [body('reason').trim().notEmpty().isLength({ max: 500 }).escape()],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { id } = req.params
+      const { reason } = req.body
+
+      const result = await prisma.$transaction(async (tx) => {
+        const withdrawal = await tx.withdrawal.findUnique({
+          where: { id },
+        })
+
+        if (!withdrawal) {
+          throw new Error('Withdrawal not found')
+        }
+
+        if (withdrawal.status !== 'pending') {
+          throw new Error('Withdrawal is not pending')
+        }
+
+        // Refund the amount to user's wallet
+        const wallet = await tx.wallet.findUnique({
+          where: { userId: withdrawal.userId },
+        })
+
+        if (!wallet) {
+          throw new Error('User wallet not found')
+        }
+
+        await tx.wallet.update({
+          where: { userId: withdrawal.userId },
+          data: {
+            balance: { increment: Number(withdrawal.amount) },
+          },
+        })
+
+        // Create refund transaction
+        await tx.transaction.create({
+          data: {
+            userId: withdrawal.userId,
+            walletId: wallet.id,
+            type: 'refund' as const,
+            amount: Number(withdrawal.amount),
+            description: `Withdrawal rejected: ${reason}`,
+          },
+        })
+
+        // Update withdrawal status
+        const updatedWithdrawal = await tx.withdrawal.update({
+          where: { id },
+          data: {
+            status: 'rejected',
+            reason,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        })
+
+        return updatedWithdrawal
+      })
+
+      res.json(result)
+    } catch (error: any) {
+      console.error('Reject withdrawal error:', error)
+      res.status(400).json({ error: error.message || 'Failed to reject withdrawal' })
+    }
+  }
+)
+
+export default router

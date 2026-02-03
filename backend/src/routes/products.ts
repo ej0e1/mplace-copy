@@ -1,0 +1,281 @@
+import express from 'express'
+import { prisma } from '../utils/prisma'
+import { authenticate, requireSeller, AuthRequest } from '../middleware/auth'
+import { body, validationResult } from 'express-validator'
+import { sanitizeInput, generalRateLimiter } from '../middleware/security'
+
+const router = express.Router()
+
+// Get all products (with filters)
+router.get('/', async (req, res) => {
+  try {
+    const { category, search, sort = 'popular' } = req.query
+
+    // Sanitize and validate inputs
+    const sanitizedCategory = typeof category === 'string' ? category.trim().substring(0, 100) : undefined
+    const sanitizedSearch = typeof search === 'string' ? search.trim().substring(0, 200) : undefined
+    const sanitizedSort = typeof sort === 'string' && ['popular', 'price_low', 'price_high'].includes(sort) ? sort : 'popular'
+
+    const where: any = {
+      isActive: true,
+    }
+
+    if (sanitizedCategory && sanitizedCategory !== 'all') {
+      where.category = { slug: sanitizedCategory }
+    }
+
+    if (sanitizedSearch) {
+      where.OR = [
+        { title: { contains: sanitizedSearch, mode: 'insensitive' } },
+        { description: { contains: sanitizedSearch, mode: 'insensitive' } },
+      ]
+    }
+
+    const orderBy: any = {}
+    if (sanitizedSort === 'popular') {
+      orderBy.createdAt = 'desc'
+    } else if (sanitizedSort === 'price_low') {
+      orderBy.price = 'asc'
+    } else if (sanitizedSort === 'price_high') {
+      orderBy.price = 'desc'
+    }
+
+    const products = await prisma.product.findMany({
+      where,
+      include: {
+        category: true,
+        seller: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            preferredCurrency: true,
+            isAdmin: true,
+          },
+        },
+      },
+      orderBy,
+    })
+
+    res.json(products)
+  } catch (error) {
+    console.error('Get products error:', error)
+    res.status(500).json({ error: 'Failed to fetch products' })
+  }
+})
+
+// Get single product
+router.get('/:id', async (req, res) => {
+  try {
+    // Validate ID format
+    const productId = req.params.id
+    if (!productId || typeof productId !== 'string' || productId.length > 100) {
+      return res.status(400).json({ error: 'Invalid product ID' })
+    }
+
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      include: {
+        category: true,
+        seller: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            preferredCurrency: true,
+            isAdmin: true,
+          },
+        },
+      },
+    })
+
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' })
+    }
+
+    res.json(product)
+  } catch (error) {
+    console.error('Get product error:', error)
+    res.status(500).json({ error: 'Failed to fetch product' })
+  }
+})
+
+// Create product (seller only)
+router.post(
+  '/',
+  authenticate,
+  requireSeller,
+  sanitizeInput,
+  [
+    body('title').trim().notEmpty().isLength({ max: 500 }).escape(),
+    body('description').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).escape(),
+    body('price').isFloat({ min: 0, max: 999999.99 }),
+    body('categoryId').notEmpty().isString().isLength({ min: 1, max: 50 }),
+    body('imageUrl').optional({ values: 'falsy' }).isURL().isLength({ max: 1000 }),
+    body('region').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).escape(),
+    body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
+    body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        const errorMessages = errors.array().map((e: any) => e.msg).join(', ')
+        return res.status(400).json({ error: `Validation failed: ${errorMessages}`, errors: errors.array() })
+      }
+
+      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText } = req.body
+
+      // Verify category exists
+      const category = await prisma.category.findUnique({ where: { id: categoryId } })
+      if (!category) {
+        return res.status(400).json({ error: 'Invalid category selected' })
+      }
+
+      // Stock is automatically calculated from available keys (defaults to 0)
+      const product = await prisma.product.create({
+        data: {
+          title,
+          description: description || null,
+          price: parseFloat(price),
+          stock: 0, // Stock will be updated when keys are uploaded
+          imageUrl: imageUrl || null,
+          region: region || 'Global',
+          deliveryText: deliveryText || null,
+          regionText: regionText || null,
+          categoryId,
+          sellerId: req.userId!,
+        },
+        include: {
+          category: true,
+          seller: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      })
+
+      res.status(201).json(product)
+    } catch (error) {
+      console.error('Create product error:', error)
+      res.status(500).json({ error: 'Failed to create product' })
+    }
+  }
+)
+
+// Update product (seller only - own products)
+router.put(
+  '/:id',
+  authenticate,
+  requireSeller,
+  sanitizeInput,
+  [
+    body('title').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
+    body('description').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).escape(),
+    body('price').optional({ values: 'falsy' }).isFloat({ min: 0, max: 999999.99 }),
+    body('categoryId').optional({ values: 'falsy' }).isString().isLength({ min: 1, max: 50 }),
+    body('imageUrl').optional({ values: 'falsy' }).isURL().isLength({ max: 1000 }),
+    body('region').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).escape(),
+    body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
+    body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
+    body('isActive').optional().isBoolean(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { id } = req.params
+
+      const existingProduct = await prisma.product.findUnique({
+        where: { id },
+      })
+
+      if (!existingProduct) {
+        return res.status(404).json({ error: 'Product not found' })
+      }
+
+      if (existingProduct.sellerId !== req.userId && !req.isAdmin) {
+        return res.status(403).json({ error: 'Not authorized' })
+      }
+
+      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText } =
+        req.body
+
+      // Calculate stock from available keys (stock cannot be manually edited)
+      const availableKeysCount = await prisma.productKey.count({
+        where: {
+          productId: id,
+          status: 'available',
+        },
+      })
+
+      const product = await prisma.product.update({
+        where: { id },
+        data: {
+          ...(title && { title }),
+          ...(description !== undefined && { description }),
+          ...(price !== undefined && { price: parseFloat(price) }),
+          stock: availableKeysCount, // Always sync with available keys
+          ...(imageUrl !== undefined && { imageUrl }),
+          ...(region !== undefined && { region }),
+          ...(deliveryText !== undefined && { deliveryText }),
+          ...(regionText !== undefined && { regionText }),
+          ...(categoryId && { categoryId }),
+          ...(isActive !== undefined && { isActive }),
+        },
+        include: {
+          category: true,
+          seller: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      })
+
+      res.json(product)
+    } catch (error) {
+      console.error('Update product error:', error)
+      res.status(500).json({ error: 'Failed to update product' })
+    }
+  }
+)
+
+// Delete product (seller only - own products)
+router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+    })
+
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' })
+    }
+
+    if (product.sellerId !== req.userId && !req.isAdmin) {
+      return res.status(403).json({ error: 'Not authorized' })
+    }
+
+    await prisma.product.delete({
+      where: { id },
+    })
+
+    res.json({ message: 'Product deleted' })
+  } catch (error) {
+    console.error('Delete product error:', error)
+    res.status(500).json({ error: 'Failed to delete product' })
+  }
+})
+
+export default router
