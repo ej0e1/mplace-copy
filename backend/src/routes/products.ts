@@ -147,7 +147,7 @@ router.post(
           region: region || 'Global',
           deliveryText: deliveryText || null,
           regionText: regionText || null,
-          regionText: regionText || null,
+
           deliveryType: deliveryType || 'AUTO',
           warrantyHours: req.body.warrantyHours ? parseInt(req.body.warrantyHours) : 24,
           categoryId,
