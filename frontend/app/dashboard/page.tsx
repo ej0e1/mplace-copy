@@ -647,7 +647,7 @@ function LibraryTab() {
                         Manual Delivery
                       </p>
                     </div>
-                    {item.isManuallyDelivered || item.deliveredAt ? (
+                    {item.orderStatus === 'completed' || item.status === 'completed' ? (
                       <div>
                         <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium">
                           ✓ Delivered
@@ -678,10 +678,10 @@ function LibraryTab() {
                     ) : (
                       <div>
                         <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium">
-                          ⏳ Pending Delivery
+                          Pending Delivery
                         </span>
                         <p className="text-xs text-gray-400 mt-2 italic">
-                          Seller will deliver this item manually.
+                          Seller will deliver your item shortly
                         </p>
                       </div>
                     )}
