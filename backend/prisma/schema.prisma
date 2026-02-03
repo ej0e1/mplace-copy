@@ -16,6 +16,7 @@ enum OrderStatus {
   completed
   cancelled
   refunded
+  cancelled_refunded
 }
 
 enum DeliveryType {
@@ -180,6 +181,7 @@ model Order {
   stripePaymentId String?   @map("stripe_payment_id")
   deliveredAt   DateTime?   @map("delivered_at")
   deliveryContent String?   @map("delivery_content")
+  cancelReason  String?     @map("cancel_reason")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 

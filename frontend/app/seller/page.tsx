@@ -1050,8 +1050,11 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
 
   // Modal State
   const [showDeliverModal, setShowDeliverModal] = useState(false)
+  const [showCancelModal, setShowCancelModal] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<any>(null)
   const [deliveryContent, setDeliveryContent] = useState('')
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchManualOrders()
@@ -1074,6 +1077,12 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
     setShowDeliverModal(true)
   }
 
+  const openCancelModal = (order: any) => {
+    setSelectedOrder(order)
+    setCancelReason('')
+    setShowCancelModal(true)
+  }
+
   const submitDelivery = async () => {
     if (!selectedOrder || !deliveryContent.trim()) return
 
@@ -1090,6 +1099,27 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
       snackbar.error(error.response?.data?.error || 'Failed to deliver order')
     } finally {
       setDeliveringId(null)
+    }
+  }
+
+  const submitCancellation = async () => {
+    if (!selectedOrder || !cancelReason.trim()) return
+
+    if (!confirm('Are you sure you want to cancel this order and refund the buyer? This action cannot be undone.')) return
+
+    try {
+      setCancellingId(selectedOrder.id)
+      await api.post(`/orders/${selectedOrder.id}/cancel-manual`, {
+        reason: cancelReason
+      })
+      snackbar.success('Order cancelled and refunded successfully')
+      setShowCancelModal(false)
+      setSelectedOrder(null)
+      fetchManualOrders()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to cancel order')
+    } finally {
+      setCancellingId(null)
     }
   }
 
@@ -1131,11 +1161,19 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center">
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <button
+                    onClick={() => openCancelModal(order)}
+                    disabled={deliveringId === order.id || cancellingId === order.id}
+                    className="w-full sm:w-auto px-4 py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <XMarkIcon className="w-5 h-5" />
+                    Cancel & Refund
+                  </button>
                   <button
                     onClick={() => openDeliverModal(order)}
-                    disabled={deliveringId === order.id}
-                    className="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    disabled={deliveringId === order.id || cancellingId === order.id}
+                    className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     <TruckIcon className="w-5 h-5" />
                     Deliver to Buyer
@@ -1181,6 +1219,50 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
                 className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium disabled:opacity-50"
               >
                 {deliveringId === selectedOrder.id ? 'Sending...' : 'Send Delivery'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancellation Modal */}
+      {showCancelModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="glass rounded-2xl p-6 border border-red-500/30 max-w-lg w-full">
+            <h3 className="text-xl font-bold mb-4 text-red-400">Cancel Order #{selectedOrder.id.slice(0, 8)}</h3>
+            <p className="text-gray-300 mb-4 text-sm">
+              Are you sure you want to cancel this order? <br />
+              The buyer will be <span className="text-white font-bold">refunded 100%</span> of their payment. This action cannot be undone.
+            </p>
+            <div className="mb-6">
+              <label className="block text-sm font-medium mb-2 text-gray-400">Reason for Cancellation</label>
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Out of stock, pricing error..."
+                className="w-full h-32 px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-500 resize-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowCancelModal(false)}
+                className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg"
+              >
+                Back
+              </button>
+              <button
+                onClick={submitCancellation}
+                disabled={!cancelReason.trim() || cancellingId === selectedOrder.id}
+                className="px-6 py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 rounded-lg font-medium disabled:opacity-50 flex items-center gap-2"
+              >
+                {cancellingId === selectedOrder.id ? (
+                  <>Processing...</>
+                ) : (
+                  <>
+                    <XMarkIcon className="w-5 h-5" />
+                    Confirm Cancel & Refund
+                  </>
+                )}
               </button>
             </div>
           </div>
