@@ -818,22 +818,11 @@ function LibraryTab() {
                       </p>
 
                       {(() => {
-                        // Warranty Logic
-                        // Assuming item.warrantyHours is available (default 24 if not)
-                        const warrantyHours = item.warrantyHours || 24;
-                        let isWarrantyExpired = false;
-                        let warrantyExpiresAt = null;
+                        // Warranty Logic (Now using Backend Source of Truth)
+                        const warrantyExpiresAt = item.warrantyEndsAt ? new Date(item.warrantyEndsAt) : null
+                        const isWarrantyExpired = warrantyExpiresAt ? Date.now() > warrantyExpiresAt.getTime() : false
 
-                        if (item.deliveredAt) {
-                          const deliveredTime = new Date(item.deliveredAt).getTime();
-                          const warrantyDurationMs = warrantyHours * 60 * 60 * 1000;
-                          const expiryTime = deliveredTime + warrantyDurationMs;
-                          warrantyExpiresAt = new Date(expiryTime);
-                          if (Date.now() > expiryTime) {
-                            isWarrantyExpired = true;
-                          }
-                        }
-
+                        // Check resolution first
                         if (isResolved) {
                           return (
                             <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
@@ -842,7 +831,8 @@ function LibraryTab() {
                           )
                         }
 
-                        if (hasDispute && !isResolved) {
+                        // Check pending dispute (Using Backend Boolean)
+                        if (item.hasOpenDispute) {
                           return (
                             <span className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30">
                               ⏳ Pending

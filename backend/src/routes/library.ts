@@ -17,6 +17,7 @@ router.get('/', async (req: AuthRequest, res) => {
         status: { in: ['completed', 'pending_delivery', 'cancelled_refunded'] },
       },
       include: {
+        disputes: true, // Fetch disputes to check status
         items: {
           include: {
             product: {
@@ -33,11 +34,7 @@ router.get('/', async (req: AuthRequest, res) => {
                     lastName: true,
                     email: true,
                   },
-                }, // Add warrantyHours to product include implicit or explicit? 
-                // Wait, product include here is implicit all fields because no select is specified for product.
-                // It says include: { category: ..., seller: ... }
-                // So warrantyHours should be already included in item.product!
-                // But let me check the map function.
+                },
               },
             },
           },
@@ -63,6 +60,18 @@ router.get('/', async (req: AuthRequest, res) => {
         // Check if this is a manual delivery product
         const isManuallyDelivered = item.product.deliveryType === 'MANUAL'
 
+        // Calculate Warranty Ends At (Backend Source of Truth)
+        let warrantyEndsAt: Date | null = null
+        if (order.deliveredAt) {
+          const warrantyHours = item.product.warrantyHours || 24
+          warrantyEndsAt = new Date(order.deliveredAt.getTime() + (warrantyHours * 60 * 60 * 1000))
+        }
+
+        // Determine if there is an OPEN dispute
+        const hasOpenDispute = order.disputes.some(d =>
+          ['open', 'seller_responded', 'in_review'].includes(d.status)
+        )
+
         return {
           id: item.id,
           orderId: order.id,
@@ -85,6 +94,8 @@ router.get('/', async (req: AuthRequest, res) => {
           isManuallyDelivered,
           orderStatus: order.status,
           cancelReason: order.cancelReason,
+          warrantyEndsAt, // Return calculated warranty expiration
+          hasOpenDispute, // Return explicit boolean
           keys: keys.map((k) => ({
             value: k.keyValue,
             deliveredAt: k.soldAt,
