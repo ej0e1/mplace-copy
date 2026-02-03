@@ -1412,6 +1412,15 @@ function DisputesTab() {
           ))}
         </div>
       )}
+      {selectedDisputeId && (
+        <DisputeDetailModal
+          disputeId={selectedDisputeId}
+          onClose={() => {
+            setSelectedDisputeId(null)
+            fetchDisputes()
+          }}
+        />
+      )}
     </div>
   )
 }
