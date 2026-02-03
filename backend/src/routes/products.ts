@@ -292,10 +292,11 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
     if (mode === 'permanent') {
       const salesCount = product._count.orderItems
 
-      // sellers can only permanent delete if no sales history
-      if (!req.isAdmin && salesCount > 0) {
+      // ALL users (including admins) are blocked from permanent deletion if there is sales history
+      // This is because the database foreign key constraint on OrderItem will fail (P2003)
+      if (salesCount > 0) {
         return res.status(400).json({
-          error: 'Cannot permanently delete product with sales history. Please use Archive instead.',
+          error: 'Cannot permanently delete product with sales history. This would break existing order records. Please use Archive instead.',
           salesCount
         })
       }

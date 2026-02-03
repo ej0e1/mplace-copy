@@ -34,7 +34,9 @@ export default function DeleteListingModal({
 
     const hasErrors = validationErrors.length > 0
     const canDelete = !hasErrors
-    const isPermanentDisabled = !isAdmin && orderCount > 0
+    // Permanent deletion is strictly disabled for ALL users if there is sales history
+    // to preserve referential integrity and prevent P2003 Prisma errors.
+    const isPermanentDisabled = orderCount > 0
 
     const modes = [
         {
@@ -166,12 +168,12 @@ export default function DeleteListingModal({
                                                         </RadioGroup>
                                                     </div>
 
-                                                    {isAdmin && mode === 'permanent' && orderCount > 0 && (
+                                                    {mode === 'permanent' && orderCount > 0 && (
                                                         <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex gap-3 items-start text-left">
                                                             <ExclamationTriangleIcon className="h-5 w-5 text-red-400 mt-0.5" />
                                                             <div>
-                                                                <p className="text-xs font-bold text-red-400 uppercase tracking-wider">Admin Override Active</p>
-                                                                <p className="text-xs text-red-300">This product has {orderCount} sales. Permanent deletion will break their library links.</p>
+                                                                <p className="text-xs font-bold text-red-400 uppercase tracking-wider">Permanent Deletion Blocked</p>
+                                                                <p className="text-xs text-red-300">This product has {orderCount} sales. Permanent deletion is disabled to preserve order history and referential integrity. Please use Archive instead.</p>
                                                             </div>
                                                         </div>
                                                     )}
@@ -191,10 +193,10 @@ export default function DeleteListingModal({
                                     <button
                                         type="button"
                                         className={`flex-1 justify-center rounded-xl px-4 py-3 text-sm font-bold shadow-sm transition-all ${canDelete
-                                                ? mode === 'permanent'
-                                                    ? 'bg-red-600 text-white hover:bg-red-500 focus-visible:outline-red-600'
-                                                    : 'bg-blue-600 text-white hover:bg-blue-500 focus-visible:outline-blue-600'
-                                                : 'bg-gray-700 text-gray-400 cursor-not-allowed'
+                                            ? mode === 'permanent'
+                                                ? 'bg-red-600 text-white hover:bg-red-500 focus-visible:outline-red-600'
+                                                : 'bg-blue-600 text-white hover:bg-blue-500 focus-visible:outline-blue-600'
+                                            : 'bg-gray-700 text-gray-400 cursor-not-allowed'
                                             }`}
                                         onClick={() => onConfirm(mode)}
                                         disabled={!canDelete || isLoading}
