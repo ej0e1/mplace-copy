@@ -7,7 +7,7 @@ RUN apt-get update -y && apt-get install -y openssl ca-certificates
 
 # Copy package files
 COPY package*.json ./
-RUN npm install --production
+RUN npm ci
 
 # Copy application code
 COPY . .
