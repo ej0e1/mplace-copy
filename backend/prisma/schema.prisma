@@ -12,9 +12,15 @@ datasource db {
 enum OrderStatus {
   pending
   processing
+  pending_delivery
   completed
   cancelled
   refunded
+}
+
+enum DeliveryType {
+  AUTO
+  MANUAL
 }
 
 enum TransactionType {
@@ -126,6 +132,7 @@ model Product {
   region      String?   @default("Global")
   deliveryText String?  @map("delivery_text")
   regionText   String?  @map("region_text")
+  deliveryType DeliveryType @default(AUTO) @map("delivery_type")
   categoryId  String    @map("category_id")
   sellerId    String    @map("seller_id")
   isActive    Boolean   @default(true) @map("is_active")
@@ -171,6 +178,7 @@ model Order {
   sellerAmount  Decimal     @map("seller_amount") @db.Decimal(10, 2)
   paymentMethod String?     @map("payment_method")
   stripePaymentId String?   @map("stripe_payment_id")
+  deliveredAt   DateTime?   @map("delivered_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 

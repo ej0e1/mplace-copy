@@ -19,6 +19,7 @@ import {
   PencilIcon,
   TrashIcon,
   XMarkIcon,
+  TruckIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -87,6 +88,7 @@ export default function SellerDashboardPage() {
               { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
               { id: 'listings', label: 'Listings', icon: ClipboardDocumentListIcon },
               { id: 'orders', label: 'Orders', icon: ShoppingBagIcon },
+              { id: 'manualOrders', label: 'Manual Orders', icon: TruckIcon },
               { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
               { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
               { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
@@ -171,6 +173,7 @@ export default function SellerDashboardPage() {
 
         {activeTab === 'listings' && <ListingsTab currency={currency} />}
         {activeTab === 'orders' && <OrdersTab currency={currency} />}
+        {activeTab === 'manualOrders' && <ManualOrdersTab currency={currency} />}
         {activeTab === 'disputes' && <DisputesTab />}
         {activeTab === 'withdrawals' && <WithdrawalsTab currency={currency} />}
         {activeTab === 'settings' && <SettingsTab onSettingsUpdate={fetchDashboardData} />}
@@ -223,7 +226,6 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     lines: [] as string[]
   })
 
-  // Product Form State
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -233,6 +235,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     region: 'Global',
     deliveryText: '',
     regionText: '',
+    deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
   })
   const [categories, setCategories] = useState<any[]>([])
 
@@ -310,6 +313,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       if (formData.region) payload.region = formData.region
       if (formData.deliveryText) payload.deliveryText = formData.deliveryText
       if (formData.regionText) payload.regionText = formData.regionText
+      payload.deliveryType = formData.deliveryType
 
       if (editing) {
         await api.put(`/products/${editing.id}`, payload)
@@ -335,6 +339,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       region: 'Global',
       deliveryText: '',
       regionText: '',
+      deliveryType: 'AUTO',
     })
   }
 
@@ -357,6 +362,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       region: product.region || 'Global',
       deliveryText: product.deliveryText || '',
       regionText: product.regionText || '',
+      deliveryType: product.deliveryType || 'AUTO',
     })
     setShowForm(true)
   }
@@ -559,6 +565,21 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 placeholder="e.g. Global, Malaysia, Asia"
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Type</label>
+              <select
+                value={formData.deliveryType}
+                onChange={(e) => setFormData({ ...formData, deliveryType: e.target.value as 'AUTO' | 'MANUAL' })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              >
+                <option value="AUTO">Auto (Digital Keys)</option>
+                <option value="MANUAL">Manual Delivery</option>
+              </select>
+              <p className="mt-2 text-xs text-gray-500">
+                <span className="text-purple-400">Auto:</span> Keys are sent automatically after purchase.
+                <span className="text-purple-400 ml-2">Manual:</span> You deliver items manually to buyers.
+              </p>
             </div>
             <div className="flex gap-4">
               <button
@@ -909,8 +930,8 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
                       </td>
                       <td className="p-3">
                         <span className={`px-2 py-1 rounded text-xs font-medium border ${key.status === 'available' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                            key.status === 'sold' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                              'bg-gray-500/10 text-gray-400 border-gray-500/20'
+                          key.status === 'sold' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                            'bg-gray-500/10 text-gray-400 border-gray-500/20'
                           }`}>
                           {key.status}
                         </span>
@@ -1015,6 +1036,103 @@ function OrdersTab({ currency = 'USD' }: { currency?: string }) {
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <ShoppingBagIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
           <p className="text-gray-400">No orders yet</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
+  const snackbar = useSnackbar()
+  const [orders, setOrders] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [deliveringId, setDeliveringId] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchManualOrders()
+  }, [])
+
+  const fetchManualOrders = async () => {
+    try {
+      const res = await api.get('/seller/manual-orders')
+      setOrders(res.data)
+    } catch (error) {
+      console.error('Failed to fetch manual orders:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDeliver = async (orderId: string) => {
+    if (deliveringId) return
+    try {
+      setDeliveringId(orderId)
+      await api.post(`/seller/orders/${orderId}/deliver`)
+      snackbar.success('Order delivered successfully!')
+      fetchManualOrders()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to deliver order')
+    } finally {
+      setDeliveringId(null)
+    }
+  }
+
+  return (
+    <div className="animate-slide-up">
+      <h2 className="text-3xl font-bold mb-6">Manual Orders</h2>
+      <p className="text-gray-400 mb-6">
+        Orders from products set to "Manual Delivery". Click "Deliver to Buyer" after you've sent the item.
+      </p>
+      {loading ? (
+        <div className="text-center py-12">Loading...</div>
+      ) : orders.length > 0 ? (
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <div key={order.id} className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/50 transition-all">
+              <div className="flex flex-col lg:flex-row justify-between gap-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-3">
+                    <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium">
+                      Pending Delivery
+                    </span>
+                    <span className="text-sm text-gray-500">Order #{order.id.slice(0, 8)}</span>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-gray-300">
+                      <span className="text-gray-500">Buyer:</span>{' '}
+                      {order.buyer?.firstName} {order.buyer?.lastName} ({order.buyer?.email})
+                    </p>
+                    <p className="text-gray-300">
+                      <span className="text-gray-500">Items:</span>{' '}
+                      {order.items?.map((item: any) => item.product?.title).join(', ')}
+                    </p>
+                    <p className="text-gray-300">
+                      <span className="text-gray-500">Amount:</span>{' '}
+                      {formatCurrency(Number(order.totalAmount), currency)}
+                    </p>
+                    <p className="text-gray-500 text-sm">
+                      Ordered: {new Date(order.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center">
+                  <button
+                    onClick={() => handleDeliver(order.id)}
+                    disabled={deliveringId === order.id}
+                    className="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  >
+                    <TruckIcon className="w-5 h-5" />
+                    {deliveringId === order.id ? 'Delivering...' : 'Deliver to Buyer'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 glass rounded-2xl border border-card-border">
+          <TruckIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+          <p className="text-gray-400">No pending manual orders</p>
         </div>
       )}
     </div>

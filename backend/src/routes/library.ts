@@ -56,6 +56,9 @@ router.get('/', async (req: AuthRequest, res) => {
           },
         })
 
+        // Check if this is a manual delivery product
+        const isManuallyDelivered = item.product.deliveryType === 'MANUAL'
+
         return {
           id: item.id,
           orderId: order.id,
@@ -72,6 +75,9 @@ router.get('/', async (req: AuthRequest, res) => {
           price: Number(item.price),
           quantity: item.quantity,
           purchaseDate: order.createdAt,
+          deliveredAt: order.deliveredAt,
+          deliveryType: item.product.deliveryType,
+          isManuallyDelivered,
           keys: keys.map((k) => ({
             value: k.keyValue,
             deliveredAt: k.soldAt,

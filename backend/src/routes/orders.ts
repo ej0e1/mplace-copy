@@ -76,6 +76,7 @@ router.post(
             quantity: item.quantity,
             price: product.price,
             sellerId: product.sellerId,
+            deliveryType: product.deliveryType,
           })
         }
 
@@ -160,6 +161,11 @@ router.post(
           const sellerPlatformFee = (sellerTotal * platformFeePercent) / 100
           const sellerSellerAmount = sellerTotal - sellerPlatformFee
 
+          // Determine order status based on delivery type
+          // If any item is MANUAL delivery, the order is pending_delivery
+          const hasManualDelivery = sellerItems.some(item => item.deliveryType === 'MANUAL')
+          const orderStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
+
           const order = await tx.order.create({
             data: {
               buyerId,
@@ -169,7 +175,7 @@ router.post(
               sellerAmount: sellerSellerAmount,
               paymentMethod,
               stripePaymentId,
-              status: 'completed',
+              status: orderStatus,
               items: {
                 create: sellerItems.map((item) => ({
                   productId: item.productId,
@@ -187,11 +193,23 @@ router.post(
             },
           })
 
-          // Assign keys and update stock for each order item
+          // Assign keys and update stock for each order item (only for AUTO delivery)
           for (const orderItem of order.items) {
             const product = orderItem.product
 
-            // Check if product has keys
+            // Skip key assignment for MANUAL delivery products
+            if (product.deliveryType === 'MANUAL') {
+              // Just update stock for MANUAL products
+              await tx.product.update({
+                where: { id: product.id },
+                data: {
+                  stock: { decrement: orderItem.quantity },
+                },
+              })
+              continue
+            }
+
+            // Check if product has keys (AUTO delivery)
             const hasKeys = await tx.productKey.count({
               where: {
                 productId: product.id,

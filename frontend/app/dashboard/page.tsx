@@ -23,6 +23,7 @@ import {
   ClipboardDocumentListIcon,
   CheckCircleIcon,
   XCircleIcon,
+  TruckIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -170,18 +171,17 @@ export default function DashboardPage() {
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Notification Banner */}
         {notification && (
-          <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 animate-fade-in ${
-            notification.type === 'success' 
-              ? 'bg-green-500/20 border border-green-500/30 text-green-400'
-              : 'bg-red-500/20 border border-red-500/30 text-red-400'
-          }`}>
+          <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 animate-fade-in ${notification.type === 'success'
+            ? 'bg-green-500/20 border border-green-500/30 text-green-400'
+            : 'bg-red-500/20 border border-red-500/30 text-red-400'
+            }`}>
             {notification.type === 'success' ? (
               <CheckCircleIcon className="w-6 h-6 flex-shrink-0" />
             ) : (
               <XCircleIcon className="w-6 h-6 flex-shrink-0" />
             )}
             <span className="flex-1">{notification.message}</span>
-            <button 
+            <button
               onClick={() => setNotification(null)}
               className="text-current hover:opacity-70"
             >
@@ -201,31 +201,30 @@ export default function DashboardPage() {
         {/* Modern Tabs - Scrollable on Mobile */}
         <div className="flex gap-1 mb-6 sm:mb-8 glass rounded-xl p-1 overflow-x-auto scrollbar-hide">
           <div className="flex gap-1 min-w-max">
-          {[
-            { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
-            { id: 'library', label: 'My Library', icon: BookOpenIcon },
-            { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
-            { id: 'referrals', label: 'Referrals', icon: GiftIcon },
-            { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
-            { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
-          ].map((tab) => {
-            const Icon = tab.icon
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${
-                  activeTab === tab.id
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
+              { id: 'library', label: 'My Library', icon: BookOpenIcon },
+              { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
+              { id: 'referrals', label: 'Referrals', icon: GiftIcon },
+              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
+              { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
+            ].map((tab) => {
+              const Icon = tab.icon
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
                     ? 'bg-accent-cyan text-black'
                     : 'text-gray-400 hover:text-white hover:bg-card'
-                }`}
-              >
-                <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span className="hidden sm:inline">{tab.label}</span>
-                <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
-              </button>
-            )
-          })}
+                    }`}
+                >
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -588,11 +587,10 @@ function LibraryTab() {
             const dispute = disputesMap[item.orderId]
             const hasDispute = !!dispute
             const isResolved = dispute?.status === 'resolved'
-            
+
             return (
-              <div key={item.id} className={`glass rounded-2xl p-6 border transition-all ${
-                isResolved ? 'border-green-500/30' : hasDispute ? 'border-yellow-500/30' : 'border-card-border hover:border-purple-800/70'
-              }`}>
+              <div key={item.id} className={`glass rounded-2xl p-6 border transition-all ${isResolved ? 'border-green-500/30' : hasDispute ? 'border-yellow-500/30' : 'border-card-border hover:border-purple-800/70'
+                }`}>
                 {/* Order ID Header */}
                 <div className="flex items-center justify-between mb-3 pb-3 border-b border-card-border">
                   <div className="flex items-center gap-2">
@@ -619,37 +617,69 @@ function LibraryTab() {
                 <p className="text-sm text-gray-500 mb-3">
                   Purchased: {new Date(item.purchaseDate).toLocaleDateString()}
                 </p>
-                
-                {/* Digital Keys Section */}
-                {item.keys && item.keys.length > 0 ? (
-                  <div className="mb-3 p-4 bg-purple-900/20 rounded-lg border border-purple-800/30">
-                    <p className="text-xs font-semibold text-purple-300 mb-2 uppercase tracking-wide">
-                      Digital Keys ({item.keys.length})
-                    </p>
-                    <div className="space-y-2">
-                      {item.keys.map((key: any, idx: number) => (
-                        <div key={idx} className="bg-black/30 p-2 rounded border border-card-border flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <code className="text-sm text-green-400 font-mono break-all">{key.value}</code>
-                            {key.deliveredAt && (
-                              <p className="text-xs text-gray-500 mt-1">
-                                Delivered: {new Date(key.deliveredAt).toLocaleString()}
-                              </p>
-                            )}
-                          </div>
-                          <button
-                            onClick={() => copyToClipboard(key.value)}
-                            className="flex-shrink-0 p-1.5 hover:bg-white/10 rounded transition-colors"
-                            title="Copy key"
-                          >
-                            <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
-                          </button>
-                        </div>
-                      ))}
+
+                {/* Digital Keys Section (Auto Delivery) */}
+                {item.deliveryType === 'MANUAL' ? (
+                  <div className="mb-3 p-4 bg-purple-900/10 rounded-lg border border-purple-800/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <TruckIcon className="w-4 h-4 text-purple-400" />
+                      <p className="text-xs font-semibold text-purple-300 uppercase tracking-wide">
+                        Manual Delivery
+                      </p>
                     </div>
+                    {item.isManuallyDelivered || item.deliveredAt ? (
+                      <div>
+                        <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium">
+                          ✓ Delivered
+                        </span>
+                        {item.deliveredAt && (
+                          <p className="text-xs text-gray-500 mt-2">
+                            Delivered on: {new Date(item.deliveredAt).toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium">
+                          ⏳ Pending Delivery
+                        </span>
+                        <p className="text-xs text-gray-400 mt-2 italic">
+                          Seller will deliver this item manually.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <p className="text-xs text-gray-500 mb-3 italic">No digital keys available</p>
+                  item.keys && item.keys.length > 0 ? (
+                    <div className="mb-3 p-4 bg-purple-900/20 rounded-lg border border-purple-800/30">
+                      <p className="text-xs font-semibold text-purple-300 mb-2 uppercase tracking-wide">
+                        Digital Keys ({item.keys.length})
+                      </p>
+                      <div className="space-y-2">
+                        {item.keys.map((key: any, idx: number) => (
+                          <div key={idx} className="bg-black/30 p-2 rounded border border-card-border flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <code className="text-sm text-green-400 font-mono break-all">{key.value}</code>
+                              {key.deliveredAt && (
+                                <p className="text-xs text-gray-500 mt-1">
+                                  Delivered: {new Date(key.deliveredAt).toLocaleString()}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              onClick={() => copyToClipboard(key.value)}
+                              className="flex-shrink-0 p-1.5 hover:bg-white/10 rounded transition-colors"
+                              title="Copy key"
+                            >
+                              <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500 mb-3 italic">No digital keys available</p>
+                  )
                 )}
 
                 {/* Dispute Resolution Section */}
@@ -683,7 +713,7 @@ function LibraryTab() {
                     </div>
                   </div>
                 )}
-                
+
                 <div className="flex items-center justify-between mt-4">
                   <p className="text-purple-400 font-bold text-xl">
                     {getAdminSymbol()}{Number(item.price).toFixed(2)}
@@ -832,11 +862,11 @@ function WithdrawalsTab() {
   return (
     <div className="animate-slide-up space-y-6">
       <h2 className="text-3xl font-bold">Withdrawals</h2>
-      
+
       <div className="glass rounded-2xl p-6 border border-card-border">
         <h3 className="text-xl font-semibold mb-4">Request Withdrawal</h3>
         <p className="text-sm text-gray-400 mb-4">
-          When you request a withdrawal, the funds will be reserved from your balance immediately. 
+          When you request a withdrawal, the funds will be reserved from your balance immediately.
           You can cancel pending withdrawals to return the funds to your balance.
         </p>
         <form onSubmit={handleRequest} className="flex flex-col sm:flex-row gap-4">
@@ -864,12 +894,11 @@ function WithdrawalsTab() {
         <div className="space-y-3">
           <h3 className="text-xl font-semibold">Withdrawal History</h3>
           {withdrawals.map((w) => (
-            <div key={w.id} className={`glass rounded-xl p-4 border ${
-              w.status === 'pending' ? 'border-yellow-500/30' :
+            <div key={w.id} className={`glass rounded-xl p-4 border ${w.status === 'pending' ? 'border-yellow-500/30' :
               w.status === 'completed' ? 'border-green-500/30' :
-              w.status === 'rejected' ? 'border-red-500/30' :
-              'border-card-border'
-            }`}>
+                w.status === 'rejected' ? 'border-red-500/30' :
+                  'border-card-border'
+              }`}>
               <div className="flex flex-col sm:flex-row justify-between gap-4">
                 <div className="flex-1">
                   <p className="font-semibold text-lg">{getAdminSymbol()}{Number(w.amount).toFixed(2)}</p>
@@ -883,13 +912,12 @@ function WithdrawalsTab() {
                   )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`px-4 py-2 rounded-lg text-sm font-medium ${
-                    w.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                  <span className={`px-4 py-2 rounded-lg text-sm font-medium ${w.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
                     w.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                    w.status === 'rejected' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                    w.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400 border border-gray-500/30' :
-                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
-                  }`}>
+                      w.status === 'rejected' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                        w.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400 border border-gray-500/30' :
+                          'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                    }`}>
                     {w.status}
                   </span>
                   {w.status === 'pending' && (
@@ -1036,9 +1064,8 @@ function DisputesTab() {
       {disputes.length > 0 ? (
         <div className="space-y-4">
           {disputes.map((dispute) => (
-            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${
-              dispute.status === 'resolved' ? 'border-green-500/30' : 'border-card-border'
-            }`}>
+            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${dispute.status === 'resolved' ? 'border-green-500/30' : 'border-card-border'
+              }`}>
               {/* Header */}
               <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
                 <div>
@@ -1047,11 +1074,10 @@ function DisputesTab() {
                     <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
                   )}
                 </div>
-                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${
-                  dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
                   dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                  'bg-gray-500/20 text-gray-400 border border-gray-500/30'
-                }`}>
+                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                  }`}>
                   {dispute.status === 'resolved' ? '✓ Resolved' : dispute.status === 'open' ? '⏳ Open' : dispute.status}
                 </span>
               </div>
@@ -1175,9 +1201,8 @@ function SettingsTab() {
       <h2 className="text-3xl font-bold">Settings</h2>
 
       {message && (
-        <div className={`p-4 rounded-xl ${
-          message.includes('success') ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'
-        }`}>
+        <div className={`p-4 rounded-xl ${message.includes('success') ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'
+          }`}>
           {message}
         </div>
       )}

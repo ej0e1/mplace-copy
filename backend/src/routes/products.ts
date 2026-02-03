@@ -116,6 +116,7 @@ router.post(
     body('region').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).escape(),
     body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
+    body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -125,7 +126,7 @@ router.post(
         return res.status(400).json({ error: `Validation failed: ${errorMessages}`, errors: errors.array() })
       }
 
-      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText } = req.body
+      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText, deliveryType } = req.body
 
       // Verify category exists
       const category = await prisma.category.findUnique({ where: { id: categoryId } })
@@ -144,6 +145,7 @@ router.post(
           region: region || 'Global',
           deliveryText: deliveryText || null,
           regionText: regionText || null,
+          deliveryType: deliveryType || 'AUTO',
           categoryId,
           sellerId: req.userId!,
         },
@@ -182,6 +184,7 @@ router.put(
     body('region').optional({ values: 'falsy' }).isString().isLength({ max: 100 }).escape(),
     body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
+    body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
     body('isActive').optional().isBoolean(),
   ],
   async (req: AuthRequest, res) => {
@@ -205,7 +208,7 @@ router.put(
         return res.status(403).json({ error: 'Not authorized' })
       }
 
-      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText } =
+      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType } =
         req.body
 
       // Calculate stock from available keys (stock cannot be manually edited)
@@ -227,6 +230,7 @@ router.put(
           ...(region !== undefined && { region }),
           ...(deliveryText !== undefined && { deliveryText }),
           ...(regionText !== undefined && { regionText }),
+          ...(deliveryType !== undefined && { deliveryType }),
           ...(categoryId && { categoryId }),
           ...(isActive !== undefined && { isActive }),
         },

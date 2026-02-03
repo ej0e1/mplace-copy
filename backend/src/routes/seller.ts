@@ -15,7 +15,7 @@ router.get('/profile/:id', async (req, res) => {
     }
 
     const seller = await prisma.user.findFirst({
-      where: { 
+      where: {
         id: sellerId,
         isSeller: true,
       },
@@ -35,7 +35,7 @@ router.get('/profile/:id', async (req, res) => {
 
     // Get seller's products
     const products = await prisma.product.findMany({
-      where: { 
+      where: {
         sellerId,
         isActive: true,
       },
@@ -200,6 +200,145 @@ router.get('/orders', async (req: AuthRequest, res) => {
   }
 })
 
+// Get seller's pending manual delivery orders
+router.get('/manual-orders', async (req: AuthRequest, res) => {
+  try {
+    const orders = await prisma.order.findMany({
+      where: {
+        sellerId: req.userId!,
+        status: 'pending_delivery',
+      },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                title: true,
+                imageUrl: true,
+                deliveryType: true,
+              },
+            },
+          },
+        },
+        buyer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    res.json(orders)
+  } catch (error) {
+    console.error('Get manual orders error:', error)
+    res.status(500).json({ error: 'Failed to fetch manual orders' })
+  }
+})
+
+// Deliver a manual order to buyer
+router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
+  try {
+    const orderId = req.params.id
+    const sellerId = req.userId!
+
+    // Find the order
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        buyer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    })
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' })
+    }
+
+    // Check authorization - must be seller or admin
+    if (order.sellerId !== sellerId && !req.isAdmin) {
+      return res.status(403).json({ error: 'Not authorized to deliver this order' })
+    }
+
+    // Check order status
+    if (order.status !== 'pending_delivery') {
+      return res.status(400).json({ error: `Order cannot be delivered. Current status: ${order.status}` })
+    }
+
+    // Update order status and credit seller wallet in a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Update order status
+      const updatedOrder = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: 'completed',
+          deliveredAt: new Date(),
+        },
+        include: {
+          buyer: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+          items: {
+            include: {
+              product: true,
+            },
+          },
+        },
+      })
+
+      // Credit seller wallet
+      const sellerWallet = await tx.wallet.findUnique({
+        where: { userId: sellerId },
+      })
+
+      if (sellerWallet) {
+        await tx.wallet.update({
+          where: { userId: sellerId },
+          data: {
+            balance: { increment: Number(order.sellerAmount) },
+          },
+        })
+
+        await tx.transaction.create({
+          data: {
+            userId: sellerId,
+            walletId: sellerWallet.id,
+            type: 'sale',
+            amount: Number(order.sellerAmount),
+            description: `Manual delivery sale from order #${orderId.slice(0, 8)}`,
+            orderId: orderId,
+          },
+        })
+      }
+
+      return updatedOrder
+    })
+
+    res.json({
+      message: 'Order delivered successfully',
+      order: result,
+    })
+  } catch (error) {
+    console.error('Deliver order error:', error)
+    res.status(500).json({ error: 'Failed to deliver order' })
+  }
+})
+
 // Get seller withdrawals
 router.get('/withdrawals', async (req: AuthRequest, res) => {
   try {
@@ -249,7 +388,7 @@ router.put('/settings', sanitizeInput, [
 ], async (req: AuthRequest, res) => {
   try {
     console.log('Seller settings update request:', JSON.stringify(req.body))
-    
+
     const errors = validationResult(req)
     if (!errors.isEmpty()) {
       console.log('Validation errors:', JSON.stringify(errors.array()))
@@ -259,7 +398,7 @@ router.put('/settings', sanitizeInput, [
     const { businessName, businessDescription, contactEmail, preferredCurrency } = req.body
 
     const validCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'CNY', 'INR', 'BRL', 'MXN', 'KRW', 'SGD', 'HKD', 'NZD', 'ZAR', 'SEK', 'NOK', 'DKK', 'PLN', 'RUB', 'TRY', 'THB', 'IDR', 'MYR', 'PHP', 'VND']
-    
+
     if (preferredCurrency && !validCurrencies.includes(preferredCurrency)) {
       return res.status(400).json({ error: 'Invalid currency code' })
     }
