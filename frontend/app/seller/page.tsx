@@ -26,6 +26,7 @@ import { useAuthStore } from '@/src/store/auth'
 import { formatCurrency, getCurrencySymbol, CURRENCIES } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
+import { useSellerNotifications } from '@/src/hooks/useNotifications'
 
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
@@ -35,6 +36,9 @@ export default function SellerDashboardPage() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
   const [currency, setCurrency] = useState('USD')
+
+  // Notifications
+  const { counts } = useSellerNotifications()
 
   useEffect(() => {
     if (!user) {
@@ -88,8 +92,8 @@ export default function SellerDashboardPage() {
               { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
               { id: 'listings', label: 'Listings', icon: ClipboardDocumentListIcon },
               { id: 'orders', label: 'Orders', icon: ShoppingBagIcon },
-              { id: 'manualOrders', label: 'Manual Orders', icon: TruckIcon },
-              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
+              { id: 'manualOrders', label: 'Manual Orders', icon: TruckIcon, badge: counts.manualOrders },
+              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon, badge: counts.disputes },
               { id: 'withdrawals', label: 'Withdrawals', icon: WalletIcon },
               { id: 'settings', label: 'Settings', icon: Cog6ToothIcon },
             ].map((tab) => {
@@ -106,6 +110,11 @@ export default function SellerDashboardPage() {
                   <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                  {'badge' in tab && (tab.badge as number) > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-xs bg-red-500 text-white rounded-full transition-all animate-pulse-subtle">
+                      {tab.badge}
+                    </span>
+                  )}
                 </button>
               )
             })}

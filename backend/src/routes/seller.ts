@@ -85,6 +85,43 @@ router.get('/profile/:id', async (req, res) => {
 router.use(authenticate)
 router.use(requireSeller)
 
+// Get notification counts
+router.get('/notifications/counts', async (req: AuthRequest, res) => {
+  try {
+    const sellerId = req.userId!
+
+    const [manualOrders, disputes] = await Promise.all([
+      prisma.order.count({
+        where: {
+          sellerId,
+          status: 'pending_delivery',
+          items: {
+            some: {
+              product: {
+                deliveryType: 'MANUAL'
+              }
+            }
+          }
+        }
+      }),
+      prisma.dispute.count({
+        where: {
+          sellerId,
+          status: 'open'
+        }
+      })
+    ])
+
+    res.json({
+      manualOrders,
+      disputes
+    })
+  } catch (error) {
+    console.error('Get seller notification counts error:', error)
+    res.status(500).json({ error: 'Failed to fetch notification counts' })
+  }
+})
+
 // Get seller dashboard metrics
 router.get('/dashboard', async (req: AuthRequest, res) => {
   try {

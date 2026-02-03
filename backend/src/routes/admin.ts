@@ -10,6 +10,60 @@ const router = express.Router()
 router.use(authenticate)
 router.use(requireAdmin)
 
+// Get notification counts
+router.get('/notifications/counts', async (req: AuthRequest, res) => {
+  try {
+    const [
+      newUsers,
+      pendingSellerApps,
+      newOrders,
+      pendingWithdrawals,
+      openDisputes
+    ] = await Promise.all([
+      prisma.user.count({ where: { isReviewed: false } }),
+      prisma.sellerApplication.count({ where: { status: 'pending' } }),
+      prisma.order.count({ where: { isViewedByAdmin: false } }),
+      prisma.withdrawal.count({ where: { status: 'pending' } }),
+      prisma.dispute.count({ where: { status: 'open' } })
+    ])
+
+    res.json({
+      users: newUsers,
+      sellerApps: pendingSellerApps,
+      orders: newOrders,
+      withdrawals: pendingWithdrawals,
+      disputes: openDisputes
+    })
+  } catch (error) {
+    console.error('Get notification counts error:', error)
+    res.status(500).json({ error: 'Failed to fetch notification counts' })
+  }
+})
+
+// Mark notifications as viewed
+router.post('/notifications/mark-viewed', async (req: AuthRequest, res) => {
+  try {
+    const { type } = req.body
+
+    if (type === 'users') {
+      await prisma.user.updateMany({
+        where: { isReviewed: false },
+        data: { isReviewed: true }
+      })
+    } else if (type === 'orders') {
+      await prisma.order.updateMany({
+        where: { isViewedByAdmin: false },
+        data: { isViewedByAdmin: true }
+      })
+    }
+
+    res.json({ success: true })
+  } catch (error) {
+    console.error('Mark viewed error:', error)
+    res.status(500).json({ error: 'Failed to mark notifications as viewed' })
+  }
+})
+
 // Get all users
 router.get('/users', async (req: AuthRequest, res) => {
   try {

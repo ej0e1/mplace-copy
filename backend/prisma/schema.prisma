@@ -59,6 +59,7 @@ model User {
   isAdmin       Boolean   @default(false) @map("is_admin")
   isBanned      Boolean   @default(false) @map("is_banned")
   banReason     String?   @map("ban_reason")
+  isReviewed    Boolean   @default(false) @map("is_reviewed") // For admin "New User" notifications
   referralCode        String?   @unique @map("referral_code")
   referredBy          String?   @map("referred_by")
   businessName        String?   @map("business_name")
@@ -174,6 +175,7 @@ model Order {
   buyerId       String      @map("buyer_id")
   sellerId      String      @map("seller_id")
   status        OrderStatus @default(pending)
+  isViewedByAdmin Boolean   @default(false) @map("is_viewed_by_admin") // For admin "New Order" notifications
   totalAmount   Decimal     @map("total_amount") @db.Decimal(10, 2)
   platformFee   Decimal     @map("platform_fee") @db.Decimal(10, 2)
   sellerAmount  Decimal     @map("seller_amount") @db.Decimal(10, 2)

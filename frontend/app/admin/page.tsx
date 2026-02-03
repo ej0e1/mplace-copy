@@ -28,6 +28,7 @@ import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar, ConfirmModal } from '@/src/components/Snackbar'
+import { useAdminNotifications } from '@/src/hooks/useNotifications'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -38,6 +39,9 @@ export default function AdminPage() {
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [mounted, setMounted] = useState(false)
+
+  // Notifications
+  const { counts, markAsViewed } = useAdminNotifications()
 
   useEffect(() => {
     setMounted(true)
@@ -59,6 +63,16 @@ export default function AdminPage() {
     setLoading(false)
     fetchStats()
   }, [user, router, mounted])
+
+  // Handle badge marking
+  useEffect(() => {
+    if (activeTab === 'users' && counts.users > 0) {
+      markAsViewed('users')
+    }
+    if (activeTab === 'orders' && counts.orders > 0) {
+      markAsViewed('orders')
+    }
+  }, [activeTab, counts.users, counts.orders])
 
   const fetchStats = async () => {
     try {
@@ -91,13 +105,13 @@ export default function AdminPage() {
           <div className="flex gap-1 min-w-max">
             {[
               { id: 'stats', label: 'Stats', icon: ChartBarIcon },
-              { id: 'users', label: 'Users', icon: UsersIcon },
-              { id: 'seller-apps', label: 'Seller Apps', icon: ClipboardDocumentListIcon, badge: stats?.pendingSellerApplications },
+              { id: 'users', label: 'Users', icon: UsersIcon, badge: counts.users },
+              { id: 'seller-apps', label: 'Seller Apps', icon: ClipboardDocumentListIcon, badge: counts.sellerApps },
               { id: 'categories', label: 'Categories', icon: TagIcon },
-              { id: 'orders', label: 'Orders', icon: ShoppingBagIcon },
+              { id: 'orders', label: 'Orders', icon: ShoppingBagIcon, badge: counts.orders },
               { id: 'transactions', label: 'Transactions', icon: CurrencyDollarIcon },
-              { id: 'withdrawals', label: 'Withdrawals', icon: BanknotesIcon, badge: stats?.pendingWithdrawals },
-              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon },
+              { id: 'withdrawals', label: 'Withdrawals', icon: BanknotesIcon, badge: counts.withdrawals },
+              { id: 'disputes', label: 'Disputes', icon: InformationCircleIcon, badge: counts.disputes },
               { id: 'config', label: 'Config', icon: Cog6ToothIcon },
             ].map((tab) => {
               const Icon = tab.icon
@@ -106,15 +120,15 @@ export default function AdminPage() {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
-                      ? 'bg-accent-cyan text-black'
-                      : 'text-gray-400 hover:text-white hover:bg-card'
+                    ? 'bg-accent-cyan text-black'
+                    : 'text-gray-400 hover:text-white hover:bg-card'
                     }`}
                 >
                   <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
-                  {'badge' in tab && tab.badge > 0 && (
-                    <span className="ml-1 px-2 py-0.5 text-xs bg-red-500 text-white rounded-full">
+                  {'badge' in tab && (tab.badge as number) > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-xs bg-red-500 text-white rounded-full transition-all animate-pulse-subtle">
                       {tab.badge}
                     </span>
                   )}
@@ -365,8 +379,8 @@ function UsersTab() {
                         setBanForm({ reason: '' })
                       }}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${user.isBanned
-                          ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
-                          : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
+                        ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
+                        : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
                         }`}
                     >
                       {user.isBanned ? 'Unban' : 'Ban'}
@@ -449,8 +463,8 @@ function UsersTab() {
                   <button
                     onClick={() => handleBanUser(user.id, user.isBanned)}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${user.isBanned
-                        ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
-                        : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
+                      ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
+                      : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
                       }`}
                   >
                     {user.isBanned ? 'Unban User' : 'Ban User'}
@@ -752,9 +766,9 @@ function OrdersTab() {
                       Fee: <span className="text-accent-cyan">{adminSymbol}{Number(order.platformFee || 0).toFixed(2)}</span>
                     </p>
                     <span className={`inline-block mt-2 px-3 py-1 rounded-lg text-xs font-medium ${order.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                        order.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                          order.status === 'refunded' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                            'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                      order.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                        order.status === 'refunded' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                          'bg-gray-500/20 text-gray-400 border border-gray-500/30'
                       }`}>
                       {order.status}
                     </span>
@@ -953,12 +967,12 @@ function TransactionsTab() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`text-xs px-2 py-1 rounded ${tx.type === 'deposit' ? 'bg-green-500/20 text-green-400' :
-                        tx.type === 'withdrawal' ? 'bg-red-500/20 text-red-400' :
-                          tx.type === 'sale' ? 'bg-purple-500/20 text-purple-400' :
-                            tx.type === 'purchase' ? 'bg-blue-500/20 text-blue-400' :
-                              tx.type === 'referral_bonus' ? 'bg-yellow-500/20 text-yellow-400' :
-                                tx.type === 'withdrawal_refund' ? 'bg-orange-500/20 text-orange-400' :
-                                  'bg-gray-500/20 text-gray-400'
+                      tx.type === 'withdrawal' ? 'bg-red-500/20 text-red-400' :
+                        tx.type === 'sale' ? 'bg-purple-500/20 text-purple-400' :
+                          tx.type === 'purchase' ? 'bg-blue-500/20 text-blue-400' :
+                            tx.type === 'referral_bonus' ? 'bg-yellow-500/20 text-yellow-400' :
+                              tx.type === 'withdrawal_refund' ? 'bg-orange-500/20 text-orange-400' :
+                                'bg-gray-500/20 text-gray-400'
                       }`}>
                       {tx.type.replace(/_/g, ' ')}
                     </span>
@@ -1161,7 +1175,7 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
               <div className="space-y-3">
                 {completedWithdrawals.map((withdrawal) => (
                   <div key={withdrawal.id} className={`glass rounded-xl p-4 border ${withdrawal.status === 'completed' ? 'border-green-500/30' :
-                      withdrawal.status === 'rejected' ? 'border-red-500/30' : 'border-card-border'
+                    withdrawal.status === 'rejected' ? 'border-red-500/30' : 'border-card-border'
                     }`}>
                     <div className="flex justify-between items-start">
                       <div>
@@ -1183,9 +1197,9 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
                           {adminSymbol}{Number(withdrawal.amount).toFixed(2)}
                         </p>
                         <span className={`inline-block px-2 py-1 text-xs rounded ${withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                            withdrawal.status === 'rejected' ? 'bg-red-500/20 text-red-400' :
-                              withdrawal.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400' :
-                                'bg-yellow-500/20 text-yellow-400'
+                          withdrawal.status === 'rejected' ? 'bg-red-500/20 text-red-400' :
+                            withdrawal.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400' :
+                              'bg-yellow-500/20 text-yellow-400'
                           }`}>
                           {withdrawal.status}
                         </span>
@@ -1362,8 +1376,8 @@ function DisputesTab() {
                   </p>
                 </div>
                 <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                    dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                      'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                  dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
                   }`}>
                   {dispute.status === 'open' ? '⏳ Open' : '✓ Resolved'}
                 </span>
@@ -1502,8 +1516,8 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
               key={f}
               onClick={() => setFilter(f)}
               className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${filter === f
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-white/5 text-gray-400 hover:text-white'
+                ? 'bg-purple-600 text-white'
+                : 'bg-white/5 text-gray-400 hover:text-white'
                 }`}
             >
               {f.charAt(0).toUpperCase() + f.slice(1)}
