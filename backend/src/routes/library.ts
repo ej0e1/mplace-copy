@@ -14,7 +14,7 @@ router.get('/', async (req: AuthRequest, res) => {
     const orders = await prisma.order.findMany({
       where: {
         buyerId: userId,
-        status: 'completed',
+        status: { in: ['completed', 'pending_delivery'] },
       },
       include: {
         items: {
