@@ -263,13 +263,21 @@ router.put(
   }
 )
 
-// Delete product (seller only - own products) - SOFT DELETE with validation
+// Delete product (seller only - own products) - SOFT or HARD DELETE
 router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res) => {
   try {
     const { id } = req.params
+    const mode = req.query.mode === 'permanent' ? 'permanent' : 'archive'
 
     const product = await prisma.product.findUnique({
       where: { id },
+      include: {
+        _count: {
+          select: {
+            orderItems: true
+          }
+        }
+      }
     })
 
     if (!product) {
@@ -280,23 +288,45 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
       return res.status(403).json({ error: 'Not authorized' })
     }
 
-    // Check if already deleted
-    if (product.isDeleted) {
-      return res.status(400).json({ error: 'Product is already deleted' })
+    // --- HARD DELETE LOGIC ---
+    if (mode === 'permanent') {
+      const salesCount = product._count.orderItems
+
+      // sellers can only permanent delete if no sales history
+      if (!req.isAdmin && salesCount > 0) {
+        return res.status(400).json({
+          error: 'Cannot permanently delete product with sales history. Please use Archive instead.',
+          salesCount
+        })
+      }
+
+      // Perform hard delete
+      await prisma.product.delete({
+        where: { id }
+      })
+
+      console.log(`[Delete Product] [PERMANENT] User ${req.userId} deleted product: ${id}`)
+      return res.json({ message: 'Product permanently deleted', deleted: true, id })
     }
 
-    // Validate if product can be safely deleted
+    // --- SOFT DELETE LOGIC (Archive) ---
+    // Check if already deleted
+    if (product.isDeleted) {
+      return res.status(400).json({ error: 'Product is already archived' })
+    }
+
+    // Validate if product can be safely archived
     const validation = await deleteValidationService.validateProductDeletion(prisma, id)
 
     if (!validation.canDelete) {
       return res.status(400).json({
-        error: 'Cannot delete listing',
+        error: 'Cannot archive listing',
         errorCode: validation.errorCode,
         reasons: validation.reasons,
       })
     }
 
-    // Perform soft delete
+    // Perform soft delete (archive)
     const updatedProduct = await prisma.product.update({
       where: { id },
       data: {
@@ -313,10 +343,10 @@ router.delete('/:id', authenticate, requireSeller, async (req: AuthRequest, res)
       },
     })
 
-    console.log(`[Delete Product] Successfully soft-deleted product: ${id}`)
+    console.log(`[Delete Product] [ARCHIVE] Successfully archived product: ${id}`)
 
     res.json({
-      message: 'Product deleted successfully',
+      message: 'Product archived successfully',
       product: updatedProduct
     })
   } catch (error) {

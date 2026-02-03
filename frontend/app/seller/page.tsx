@@ -475,26 +475,31 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     setIsDeleteModalOpen(true)
   }
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (mode: 'archive' | 'permanent' = 'archive') => {
     if (!productToDelete) return
 
     setIsDeleting(true)
     setDeleteValidationErrors([])
 
     try {
-      const res = await api.delete(`/products/${productToDelete.id}`)
-      snackbar.success('Product deleted successfully')
+      const res = await api.delete(`/products/${productToDelete.id}?mode=${mode}`)
+      snackbar.success(res.data.message || 'Action completed successfully')
 
-      // Update local state immediately with the soft-deleted product
-      if (res.data.product) {
-        setListings(prev => prev.map(l =>
-          l.id === res.data.product.id ? res.data.product : l
-        ))
+      if (mode === 'permanent') {
+        // Remove from state entirely
+        setListings(prev => prev.filter(l => l.id !== productToDelete.id))
       } else {
-        // Fallback: manually update the status if backend didn't return the object
-        setListings(prev => prev.map(l =>
-          l.id === productToDelete.id ? { ...l, isDeleted: true } : l
-        ))
+        // Update local state immediately with the archived product
+        if (res.data.product) {
+          setListings(prev => prev.map(l =>
+            l.id === res.data.product.id ? res.data.product : l
+          ))
+        } else {
+          // Fallback: manually update the status if backend didn't return the object
+          setListings(prev => prev.map(l =>
+            l.id === productToDelete.id ? { ...l, isDeleted: true } : l
+          ))
+        }
       }
 
       setIsDeleteModalOpen(false)
@@ -505,16 +510,16 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     } catch (error: any) {
       if (error.response?.status === 400 && error.response.data.reasons) {
         setDeleteValidationErrors(error.response.data.reasons)
-      } else if (error.response?.status === 400 && error.response.data.error === 'Product is already deleted') {
-        // If already deleted, sync local state and close modal
+      } else if (error.response?.status === 400 && (error.response.data.error === 'Product is already deleted' || error.response.data.error === 'Product is already archived')) {
+        // If already deleted/archived, sync local state and close modal
         setListings(prev => prev.map(l =>
           l.id === productToDelete.id ? { ...l, isDeleted: true } : l
         ))
-        snackbar.info('Product was already deleted')
+        snackbar.info('Listing was already processed')
         setIsDeleteModalOpen(false)
         setProductToDelete(null)
       } else {
-        handleError(error, 'Failed to delete product')
+        handleError(error, 'Failed to process deletion')
       }
     } finally {
       setIsDeleting(false)
@@ -902,6 +907,8 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
         productTitle={productToDelete?.title || ''}
         validationErrors={deleteValidationErrors}
         isLoading={isDeleting}
+        isAdmin={user?.isAdmin}
+        orderCount={productToDelete?._count?.orderItems || 0}
       />
     </div>
   )
