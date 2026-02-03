@@ -14,7 +14,7 @@ router.get('/', async (req: AuthRequest, res) => {
     const orders = await prisma.order.findMany({
       where: {
         buyerId: userId,
-        status: { in: ['completed', 'pending_delivery'] },
+        status: { in: ['completed', 'pending_delivery', 'cancelled_refunded'] },
       },
       include: {
         items: {
@@ -79,6 +79,8 @@ router.get('/', async (req: AuthRequest, res) => {
           deliveryContent: order.deliveryContent,
           deliveryType: item.product.deliveryType,
           isManuallyDelivered,
+          orderStatus: order.status,
+          cancelReason: order.cancelReason,
           keys: keys.map((k) => ({
             value: k.keyValue,
             deliveredAt: k.soldAt,
