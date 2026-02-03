@@ -22,7 +22,9 @@ import {
   BuildingStorefrontIcon,
   ClipboardDocumentListIcon,
   CheckCircleIcon,
+  BoltIcon,
   XCircleIcon,
+  ClockIcon,
   TruckIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
