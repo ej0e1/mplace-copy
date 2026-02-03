@@ -63,7 +63,20 @@ app.use((req, res, next) => {
   next()
 })
 
-// Routes
+// Health check endpoint (BEFORE rate limiting)
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', message: 'Marketplace API is running' })
+})
+
+// Apply general rate limiting to all API routes (except health check)
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health') {
+    return next()
+  }
+  return generalRateLimiter(req, res, next)
+})
+
+// Routes (AFTER rate limiter)
 app.use('/api/auth', authRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/products', productRoutes)
@@ -83,17 +96,6 @@ app.use('/api/products', productKeyRoutes)
 app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 
-// Apply general rate limiting to all API routes (except health check)
-app.use('/api', (req, res, next) => {
-  if (req.path === '/health') {
-    return next()
-  }
-  return generalRateLimiter(req, res, next)
-})
-
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Marketplace API is running' })
-})
 
 // 404 handler
 app.use((req, res) => {
