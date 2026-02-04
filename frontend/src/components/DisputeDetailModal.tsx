@@ -189,12 +189,12 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const showAdminControls = user?.isAdmin && dispute.status === 'escalated'
 
     return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="glass rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-card-border overflow-hidden">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+            <div className="glass rounded-2xl w-full max-w-4xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col border border-card-border overflow-hidden">
                 {/* Header */}
-                <div className="p-4 sm:p-6 border-b border-card-border flex items-center justify-between bg-black/20">
+                <div className="p-3 sm:p-6 border-b border-card-border flex items-center justify-between bg-black/20 flex-shrink-0">
                     <div>
-                        <h2 className="text-xl font-bold flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2">
                             Dispute #{dispute.id.slice(0, 8)}
                             <span className={`text-xs px-2 py-1 rounded-full border ${isResolved ? 'bg-green-500/20 text-green-400 border-green-500/30' :
                                 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30'
@@ -202,7 +202,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                 {dispute.status.replace('_', ' ').toUpperCase()}
                             </span>
                         </h2>
-                        <p className="text-sm text-gray-400 mt-1">
+                        <p className="text-xs sm:text-sm text-gray-400 mt-1">
                             Order #{dispute.orderId.slice(0, 8)} • {dispute.order.items[0]?.product.title}
                         </p>
                     </div>
@@ -211,10 +211,10 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                     </button>
                 </div>
 
-                <div className="flex-1 flex flex-col sm:flex-row overflow-hidden">
+                <div className="flex-1 flex flex-col sm:flex-row overflow-hidden min-h-0">
                     {/* Info Sidebar */}
-                    <div className="w-full sm:w-1/3 bg-black/20 border-r border-card-border p-4 sm:p-6 overflow-y-auto">
-                        <div className="aspect-video rounded-lg bg-gray-800 mb-4 overflow-hidden">
+                    <div className="w-full sm:w-1/3 bg-black/20 border-r border-card-border p-3 sm:p-6 overflow-y-auto flex-shrink-0 sm:flex-shrink">
+                        <div className="aspect-video rounded-lg bg-gray-800 mb-3 sm:mb-4 overflow-hidden">
                             {dispute.order.items[0]?.product.imageUrl ? (
                                 <img src={dispute.order.items[0].product.imageUrl} alt="Product" className="w-full h-full object-cover" />
                             ) : (
@@ -222,7 +222,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                             )}
                         </div>
 
-                        <div className="space-y-4">
+                        <div className="space-y-3 sm:space-y-4">
                             <div>
                                 <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Reason</h3>
                                 <p className="text-sm bg-white/5 p-3 rounded-lg border border-card-border">
@@ -261,14 +261,14 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                             )}
 
                             {(canEscalate || canSellerResolve || canBuyerConfirm) && (
-                                <div className="mt-8 pt-6 border-t border-card-border">
-                                    <h3 className="text-sm font-bold text-white mb-3">Actions</h3>
-                                    <div className="space-y-3">
+                                <div className="mt-4 sm:mt-8 pt-4 sm:pt-6 border-t border-card-border">
+                                    <h3 className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Actions</h3>
+                                    <div className="space-y-2 sm:space-y-3">
                                         {canEscalate && (
                                             <button
                                                 onClick={handleEscalate}
                                                 disabled={escalating}
-                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 {escalating ? 'Escalating...' : 'Escalate to Admin'}
                                             </button>
@@ -277,7 +277,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                             <button
                                                 onClick={handleConfirmResolved}
                                                 disabled={confirming}
-                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 {confirming ? 'Confirming...' : 'Confirm Resolved'}
                                             </button>
@@ -286,7 +286,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                             <button
                                                 onClick={handleResolveBySeller}
                                                 disabled={sellerResolving}
-                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 {sellerResolving ? 'Resolving...' : 'Resolve Dispute'}
                                             </button>
@@ -303,14 +303,14 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
                             {/* Admin Controls */}
                             {showAdminControls && (
-                                <div className="mt-8 pt-6 border-t border-card-border">
-                                    <h3 className="text-sm font-bold text-white mb-3">Admin Actions</h3>
-                                    <div className="space-y-3">
+                                <div className="mt-4 sm:mt-8 pt-4 sm:pt-6 border-t border-card-border">
+                                    <h3 className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Admin Actions</h3>
+                                    <div className="space-y-2 sm:space-y-3">
                                         <textarea
                                             value={resolutionText}
                                             onChange={(e) => setResolutionText(e.target.value)}
                                             placeholder="Resolution details / decision..."
-                                            className="w-full bg-black/20 border border-gray-700 rounded-lg p-2 text-sm focus:border-purple-500 outline-none resize-none h-24"
+                                            className="w-full bg-black/20 border border-gray-700 rounded-lg p-2 text-xs sm:text-sm focus:border-purple-500 outline-none resize-none h-20 sm:h-24"
                                         />
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <button
@@ -329,7 +329,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                         <button
                                             onClick={() => handleResolve()}
                                             disabled={!resolutionAction || !resolutionText.trim() || resolving}
-                                            className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                            className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                         >
                                             {resolving ? 'Processing...' : 'Confirm Decision'}
                                         </button>
@@ -340,15 +340,15 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                     </div>
 
                     {/* Chat Area */}
-                    <div className="flex-1 flex flex-col h-[60vh] sm:h-auto min-h-0">
-                        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+                    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 space-y-3 sm:space-y-4">
                             {dispute.messages.map((msg: any) => {
                                 const isMe = msg.user.id === user?.id
                                 const isAdminMsg = msg.user.isAdmin
 
                                 return (
                                     <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-4 ${isMe ? 'bg-purple-600 text-white rounded-br-none' :
+                                        <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3 sm:p-4 ${isMe ? 'bg-purple-600 text-white rounded-br-none' :
                                             isAdminMsg ? 'bg-red-900/40 border border-red-500/30 text-red-100 rounded-bl-none' :
                                                 'bg-white/10 text-gray-200 rounded-bl-none'
                                             }`}>
@@ -375,25 +375,25 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
                         {/* Message Input */}
                         {canReply && (
-                            <div className="p-3 sm:p-4 bg-black/20 border-t border-card-border sticky bottom-0">
+                            <div className="p-2 sm:p-4 bg-black/20 border-t border-card-border flex-shrink-0">
                                 <form onSubmit={handleSendMessage} className="flex gap-2">
                                     <input
                                         type="text"
                                         value={newMessage}
                                         onChange={(e) => setNewMessage(e.target.value)}
                                         placeholder="Type your message..."
-                                        className="flex-1 bg-white/5 border border-card-border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                                        className="flex-1 bg-white/5 border border-card-border rounded-lg px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
                                         disabled={sending}
                                     />
                                     <button
                                         type="submit"
                                         disabled={!newMessage.trim() || sending}
-                                        className="px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg text-white hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center min-w-[50px]"
+                                        className="px-3 sm:px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg text-white hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center min-w-[44px] sm:min-w-[50px]"
                                     >
                                         {sending ? (
-                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                                            <div className="animate-spin rounded-full h-4 w-4 sm:h-5 sm:w-5 border-b-2 border-white"></div>
                                         ) : (
-                                            <PaperAirplaneIcon className="w-5 h-5" />
+                                            <PaperAirplaneIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                                         )}
                                     </button>
                                 </form>
