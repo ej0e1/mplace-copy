@@ -273,7 +273,7 @@ router.post(
         where: {
           orderItemId,
           status: {
-            in: ['open', 'seller_responded', 'in_review']
+            in: ['open', 'seller_responded', 'escalated']
           }
         },
       })
@@ -537,7 +537,7 @@ router.post(
         return res.status(404).json({ error: 'Dispute not found' })
       }
 
-      if (dispute.status === 'resolved' || dispute.status === 'closed') {
+      if (dispute.status === 'resolved_by_admin' || dispute.status === 'resolved_by_seller') {
         return res.status(400).json({ error: 'Dispute is already resolved' })
       }
 
@@ -547,7 +547,7 @@ router.post(
         await tx.dispute.update({
           where: { id },
           data: {
-            status: 'resolved',
+            status: 'resolved_by_admin',
             resolution,
             resolvedBy: req.userId,
             resolvedAt: new Date(),
