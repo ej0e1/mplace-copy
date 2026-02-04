@@ -17,12 +17,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SnackbarProvider>
-        <ConfirmProvider>
+      <ConfirmProvider>
+        <SnackbarProvider>
           {children}
           <CartDrawer />
-        </ConfirmProvider>
-      </SnackbarProvider>
+        </SnackbarProvider>
+      </ConfirmProvider>
     </QueryClientProvider>
   )
 }

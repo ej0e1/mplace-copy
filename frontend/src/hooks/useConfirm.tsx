@@ -72,9 +72,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
     // Store resolve function for the promise
     const resolveRef = useRef<((result: ConfirmResult) => void) | null>(null)
+    const resetTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
     // Main API function - returns a promise that resolves when user confirms/cancels
     const confirmAction = useCallback((options: ConfirmOptions): Promise<ConfirmResult> => {
+        // Clear any pending reset
+        if (resetTimeoutRef.current) {
+            clearTimeout(resetTimeoutRef.current)
+            resetTimeoutRef.current = null
+        }
+
         return new Promise((resolve) => {
             resolveRef.current = resolve
             setState({
@@ -95,19 +102,21 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             return
         }
 
-        // Set loading state
-        setState(prev => ({ ...prev, isLoading: true, error: null }))
-
-        // Resolve the promise and close modal
+        // Resolve the promise and start closing
         if (resolveRef.current) {
             resolveRef.current({ confirmed: true, inputValue: inputValue.trim() || undefined })
             resolveRef.current = null
         }
 
-        // Reset state after short delay for animation
-        setTimeout(() => {
+        // Close modal but keep metadata for animation
+        setState(prev => ({ ...prev, isOpen: false }))
+
+        // Reset state after delay for animation
+        if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current)
+        resetTimeoutRef.current = setTimeout(() => {
             setState(defaultState)
-        }, 150)
+            resetTimeoutRef.current = null
+        }, 500) // Longer delay to be safe
     }, [state])
 
     // Handle cancel/close
@@ -119,7 +128,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             resolveRef.current = null
         }
 
-        setState(defaultState)
+        // Close modal but keep metadata for animation
+        setState(prev => ({ ...prev, isOpen: false }))
+
+        if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current)
+        resetTimeoutRef.current = setTimeout(() => {
+            setState(defaultState)
+            resetTimeoutRef.current = null
+        }, 500)
     }, [state.isLoading])
 
     // Handle input change

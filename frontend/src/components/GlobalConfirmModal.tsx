@@ -82,7 +82,7 @@ export default function GlobalConfirmModal({
     const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null)
     const confirmButtonRef = useRef<HTMLButtonElement>(null)
 
-    const config = variantConfig[variant]
+    const config = variantConfig[variant] || variantConfig.info
     const Icon = config.icon
 
     // Determine if confirm button should be disabled
