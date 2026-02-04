@@ -515,14 +515,12 @@ function LibraryTab() {
   const { getAdminSymbol } = useCurrencyStore()
   const [library, setLibrary] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [disputeModal, setDisputeModal] = useState<{ orderId: string; productTitle: string } | null>(null)
+  const [disputeModal, setDisputeModal] = useState<{ orderId: string; itemId: string; productTitle: string } | null>(null)
   const [disputeReason, setDisputeReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [disputesMap, setDisputesMap] = useState<{ [orderId: string]: any }>({})
 
   useEffect(() => {
     fetchLibrary()
-    fetchExistingDisputes()
   }, [])
 
   const fetchLibrary = async () => {
@@ -536,19 +534,6 @@ function LibraryTab() {
     }
   }
 
-  const fetchExistingDisputes = async () => {
-    try {
-      const res = await api.get('/disputes')
-      const map: { [orderId: string]: any } = {}
-      res.data.forEach((d: any) => {
-        map[d.orderId] = d
-      })
-      setDisputesMap(map)
-    } catch (error) {
-      console.error('Failed to fetch disputes:', error)
-    }
-  }
-
   const handleSubmitDispute = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!disputeModal || !disputeReason.trim()) return
@@ -557,12 +542,13 @@ function LibraryTab() {
     try {
       await api.post('/disputes', {
         orderId: disputeModal.orderId,
+        orderItemId: disputeModal.itemId,
         reason: disputeReason,
       })
       snackbar.success('Dispute submitted! We\'ll review within 24-48 hours.')
       setDisputeModal(null)
       setDisputeReason('')
-      fetchExistingDisputes()
+      fetchLibrary()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to submit dispute')
     } finally {
@@ -599,10 +585,9 @@ function LibraryTab() {
       {library.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {library.map((item) => {
-            const dispute = disputesMap[item.orderId]
-            const hasDispute = !!dispute
-            const isResolved = dispute?.status === 'resolved'
-            const isCancelled = item.orderStatus === 'cancelled_refunded' || item.status === 'cancelled_refunded' // Check both potentially depending on API response structure matching
+            const hasDispute = item.hasOpenDispute
+            const isResolved = item.isResolved
+            const isCancelled = item.orderStatus === 'cancelled_refunded' || item.status === 'cancelled_refunded'
 
 
             return (
@@ -778,11 +763,11 @@ function LibraryTab() {
                       <p className="text-xs font-semibold text-green-400 uppercase tracking-wide">Dispute Resolved</p>
                     </div>
                     <p className="text-sm text-green-300">
-                      {dispute.resolution || 'This dispute has been reviewed and resolved.'}
+                      {item.resolution || 'This dispute has been reviewed and resolved.'}
                     </p>
-                    {dispute.resolvedAt && (
+                    {item.resolvedAt && (
                       <p className="text-xs text-green-400/70 mt-2">
-                        {new Date(dispute.resolvedAt).toLocaleDateString()}
+                        {new Date(item.resolvedAt).toLocaleDateString()}
                       </p>
                     )}
                   </div>
@@ -859,7 +844,7 @@ function LibraryTab() {
                         return (
                           <div className="text-right">
                             <button
-                              onClick={() => setDisputeModal({ orderId: item.orderId, productTitle: item.productTitle })}
+                              onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
                               className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
                             >
                               Report Issue
@@ -1209,7 +1194,9 @@ function DisputesTab() {
               <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
                 <div>
                   <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
-                  {dispute.order?.items?.[0]?.product && (
+                  {dispute.orderItem?.product ? (
+                    <p className="text-sm text-gray-400">{dispute.orderItem.product.title}</p>
+                  ) : dispute.order?.items?.[0]?.product && (
                     <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
                   )}
                 </div>

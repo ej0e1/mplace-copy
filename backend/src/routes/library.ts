@@ -17,9 +17,12 @@ router.get('/', async (req: AuthRequest, res) => {
         status: { in: ['completed', 'pending_delivery', 'cancelled_refunded'] },
       },
       include: {
-        disputes: true, // Fetch disputes to check status
+        disputes: {
+          where: { orderItemId: null }
+        },
         items: {
           include: {
+            disputes: true,
             product: {
               include: {
                 category: {
@@ -65,16 +68,14 @@ router.get('/', async (req: AuthRequest, res) => {
         let itemDeliveredAt: Date | null = null
 
         if (isManuallyDelivered) {
-          // For MANUAL: Default to order status logic
-          isDelivered = order.status === 'completed'
-          itemDeliveredAt = order.deliveredAt
+          // For MANUAL: Check item level delivery first
+          isDelivered = !!item.deliveryContent || order.status === 'completed'
+          itemDeliveredAt = item.deliveryContent ? order.updatedAt : order.deliveredAt // rough estimate for item deliver time if not tracked
         } else {
           // For AUTO: Delivered if keys are assigned
-          // Note: In some mixed orders, AUTO keys are delivered immediately even if order is 'pending_delivery'
           isDelivered = keys.length >= item.quantity
           itemDeliveredAt = keys.length > 0 ? (keys[0].soldAt || order.deliveredAt) : null
 
-          // Fallback: If order is completed, mark as delivered anyway (failsafe)
           if (order.status === 'completed') {
             isDelivered = true
             if (!itemDeliveredAt) itemDeliveredAt = order.deliveredAt
@@ -88,10 +89,12 @@ router.get('/', async (req: AuthRequest, res) => {
           warrantyEndsAt = new Date(itemDeliveredAt.getTime() + (warrantyHours * 60 * 60 * 1000))
         }
 
-        // Determine if there is an OPEN dispute
-        const hasOpenDispute = order.disputes.some(d =>
+        // Determine if there is a dispute for THIS item (or legacy order-level dispute)
+        const relevantDisputes = [...item.disputes, ...order.disputes]
+        const hasOpenDispute = relevantDisputes.some(d =>
           ['open', 'seller_responded', 'in_review'].includes(d.status)
         )
+        const resolvedDispute = relevantDisputes.find(d => d.status === 'resolved')
 
         return {
           id: item.id,
@@ -111,13 +114,16 @@ router.get('/', async (req: AuthRequest, res) => {
           purchaseDate: order.createdAt,
           deliveredAt: itemDeliveredAt,
           isDelivered,
-          deliveryContent: order.deliveryContent,
+          deliveryContent: item.deliveryContent || (order.items.length === 1 ? order.deliveryContent : null), // Fallback for single item orders or legacy
           deliveryType: item.product.deliveryType,
           isManuallyDelivered,
           orderStatus: order.status,
           cancelReason: order.cancelReason,
-          warrantyEndsAt, // Return calculated warranty expiration
-          hasOpenDispute, // Return explicit boolean
+          warrantyEndsAt,
+          hasOpenDispute,
+          isResolved: !!resolvedDispute,
+          resolution: resolvedDispute?.resolution || null,
+          resolvedAt: resolvedDispute?.resolvedAt || null,
           keys: keys.map((k) => ({
             value: k.keyValue,
             deliveredAt: k.soldAt,

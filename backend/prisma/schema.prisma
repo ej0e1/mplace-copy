@@ -213,11 +213,13 @@ model OrderItem {
   productId String   @map("product_id")
   quantity  Int
   price     Decimal  @db.Decimal(10, 2)
+  deliveryContent String? @map("delivery_content")
   createdAt DateTime @default(now()) @map("created_at")
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
   keys    ProductKey[]
+  disputes Dispute[]
 
   @@map("order_items")
   @@index([orderId])
@@ -283,6 +285,7 @@ model Withdrawal {
 model Dispute {
   id          String       @id @default(cuid())
   orderId     String       @map("order_id")
+  orderItemId String?      @map("order_item_id")
   buyerId     String       @map("buyer_id")
   sellerId    String       @map("seller_id")
   reason      String
@@ -294,12 +297,14 @@ model Dispute {
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
   order   Order  @relation(fields: [orderId], references: [id])
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
   buyer   User   @relation("buyer_disputes", fields: [buyerId], references: [id])
   seller  User   @relation("seller_disputes", fields: [sellerId], references: [id])
   messages DisputeMessage[]
 
   @@map("disputes")
   @@index([orderId])
+  @@index([orderItemId])
   @@index([buyerId])
   @@index([sellerId])
   @@index([status])

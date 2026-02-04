@@ -283,39 +283,47 @@ router.get('/manual-orders', async (req: AuthRequest, res) => {
   }
 })
 
-// Deliver a manual order to buyer
-router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
+// Deliver a specific manual order item to buyer
+router.post('/order-items/:id/deliver', async (req: AuthRequest, res) => {
   try {
-    const orderId = req.params.id
+    const itemId = req.params.id
     const sellerId = req.userId!
 
-    // Find the order
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+    // Find the order item
+    const item = await prisma.orderItem.findUnique({
+      where: { id: itemId },
       include: {
-        buyer: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
+        order: {
+          include: {
+            buyer: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+            items: true,
           },
         },
+        product: true,
       },
     })
 
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' })
+    if (!item) {
+      return res.status(404).json({ error: 'Order item not found' })
     }
+
+    const { order } = item
 
     // Check authorization - must be seller or admin
     if (order.sellerId !== sellerId && !req.isAdmin) {
-      return res.status(403).json({ error: 'Not authorized to deliver this order' })
+      return res.status(403).json({ error: 'Not authorized to deliver this item' })
     }
 
-    // Check order status
-    if (order.status !== 'pending_delivery') {
-      return res.status(400).json({ error: `Order cannot be delivered. Current status: ${order.status}` })
+    // Check if already delivered
+    if (item.deliveryContent) {
+      return res.status(400).json({ error: 'Item already delivered' })
     }
 
     const { content } = req.body
@@ -323,65 +331,164 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
       return res.status(400).json({ error: 'Delivery content is required' })
     }
 
-    // Update order status and credit seller wallet in a transaction
+    // Calculate item-specific seller amount
+    // Pro-rate the order's sellerAmount based on this item's share of the totalAmount
+    const itemTotal = Number(item.price) * item.quantity
+    const orderTotal = Number(order.totalAmount)
+    const itemShare = itemTotal / orderTotal
+    const itemSellerAmount = Number(order.sellerAmount) * itemShare
+
+    // Update item and potentially the whole order in a transaction
     const result = await prisma.$transaction(async (tx) => {
-      // Update order status
-      const updatedOrder = await tx.order.update({
-        where: { id: orderId },
+      // 1. Update order item content
+      const updatedItem = await tx.orderItem.update({
+        where: { id: itemId },
         data: {
-          status: 'completed',
-          deliveredAt: new Date(),
           deliveryContent: content.trim(),
-        },
-        include: {
-          buyer: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
-          items: {
-            include: {
-              product: true,
-            },
-          },
         },
       })
 
-      // Credit seller wallet
+      // 2. Check if all items in the order are now delivered
+      const allItems = await tx.orderItem.findMany({
+        where: { orderId: order.id },
+        include: { product: true }
+      })
+
+      // An item is delivered if it's AUTO (fulfilled) or MANUAL (has content)
+      // Actually, we should check if all MANUAL items now have content.
+      // And we know AUTO items are fulfilled at purchase (or they wouldn't be in library correctly)
+      const allManualDelivered = allItems
+        .filter((i: any) => i.product.deliveryType === 'MANUAL')
+        .every((i: any) => i.deliveryContent !== null)
+
+      let finalOrder = order
+      if (allManualDelivered && order.status !== 'completed') {
+        finalOrder = await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: 'completed',
+            deliveredAt: new Date(),
+          },
+          include: {
+            buyer: true,
+            items: { include: { product: true } }
+          }
+        })
+      }
+
+      // 3. Credit seller wallet for this specific item
       const sellerWallet = await tx.wallet.findUnique({
-        where: { userId: sellerId },
+        where: { userId: order.sellerId },
       })
 
       if (sellerWallet) {
         await tx.wallet.update({
-          where: { userId: sellerId },
+          where: { userId: order.sellerId },
           data: {
-            balance: { increment: Number(order.sellerAmount) },
+            balance: { increment: itemSellerAmount },
           },
         })
 
         await tx.transaction.create({
           data: {
-            userId: sellerId,
+            userId: order.sellerId,
             walletId: sellerWallet.id,
             type: 'sale',
-            amount: Number(order.sellerAmount),
-            description: `Manual delivery sale from order #${orderId.slice(0, 8)}`,
-            orderId: orderId,
+            amount: itemSellerAmount,
+            description: `Manual delivery: ${item.product.title} (Order #${order.id.slice(0, 8)})`,
+            orderId: order.id,
           },
         })
       }
 
-      return updatedOrder
+      return { updatedItem, finalOrder }
     })
 
     res.json({
-      message: 'Order delivered successfully',
-      order: result,
+      message: 'Item delivered successfully',
+      item: result.updatedItem,
+      order: result.finalOrder
     })
+  } catch (error) {
+    console.error('Deliver item error:', error)
+    res.status(500).json({ error: 'Failed to deliver item' })
+  }
+})
+
+// Deliver a manual order to buyer (Legacy/Convenience: delivers ALL pending manual items in one go)
+router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
+  try {
+    const orderId = req.params.id
+    const sellerId = req.userId!
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: {
+          where: {
+            deliveryContent: null,
+            product: { deliveryType: 'MANUAL' }
+          },
+          include: { product: true }
+        }
+      }
+    })
+
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+    if (order.sellerId !== sellerId && !req.isAdmin) return res.status(403).json({ error: 'Not authorized' })
+    if (order.items.length === 0) return res.status(400).json({ error: 'No pending manual items in this order' })
+
+    const { content } = req.body
+    if (!content) return res.status(400).json({ error: 'Delivery content is required' })
+
+    // If multiple items, we apply same content to all or just fail? 
+    // To be safe and isolated, we prefer item-level. But for legacy compatibility:
+    const result = await prisma.$transaction(async (tx) => {
+      // Deliver all pending manual items
+      for (const item of order.items) {
+        await tx.orderItem.update({
+          where: { id: item.id },
+          data: { deliveryContent: content.trim() }
+        })
+
+        // Credit seller per item
+        const itemTotal = Number(item.price) * item.quantity
+        const itemShare = itemTotal / Number(order.totalAmount)
+        const itemSellerAmount = Number(order.sellerAmount) * itemShare
+
+        const sellerWallet = await tx.wallet.findUnique({ where: { userId: sellerId } })
+        if (sellerWallet) {
+          await tx.wallet.update({
+            where: { userId: sellerId },
+            data: { balance: { increment: itemSellerAmount } }
+          })
+          await tx.transaction.create({
+            data: {
+              userId: sellerId,
+              walletId: sellerWallet.id,
+              type: 'sale',
+              amount: itemSellerAmount,
+              description: `Legacy order delivery: ${item.product.title}`,
+              orderId: order.id
+            }
+          })
+        }
+      }
+
+      const updatedOrder = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: 'completed',
+          deliveredAt: new Date(),
+          deliveryContent: content.trim(), // Keep for legacy
+        },
+        include: { items: { include: { product: true } }, buyer: true }
+      })
+
+      return updatedOrder
+    })
+
+    res.json({ message: 'Order items delivered successfully', order: result })
   } catch (error) {
     console.error('Deliver order error:', error)
     res.status(500).json({ error: 'Failed to deliver order' })

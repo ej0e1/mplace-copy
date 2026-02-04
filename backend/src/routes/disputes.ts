@@ -32,6 +32,11 @@ router.get('/:id', async (req: AuthRequest, res) => {
             }
           }
         },
+        orderItem: {
+          include: {
+            product: true
+          }
+        },
         buyer: {
           select: {
             id: true,
@@ -95,6 +100,7 @@ router.get('/', async (req: AuthRequest, res) => {
       select: {
         id: true,
         orderId: true,
+        orderItemId: true,
         reason: true,
         status: true,
         resolution: true,
@@ -120,6 +126,17 @@ router.get('/', async (req: AuthRequest, res) => {
               },
             },
           },
+        },
+        orderItem: {
+          select: {
+            id: true,
+            product: {
+              select: {
+                title: true,
+                imageUrl: true
+              }
+            }
+          }
         },
         buyer: {
           select: {
@@ -154,6 +171,7 @@ router.post(
   sanitizeInput,
   [
     body('orderId').notEmpty().isString().isLength({ min: 1, max: 50 }),
+    body('orderItemId').notEmpty().isString().isLength({ min: 1, max: 50 }),
     body('reason').trim().notEmpty().isLength({ max: 2000 }).escape(),
   ],
   async (req: AuthRequest, res) => {
@@ -163,53 +181,70 @@ router.post(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { orderId, reason } = req.body
+      const { orderId, orderItemId, reason } = req.body
 
-      // Verify order exists and user is buyer
+      // Verify order and item exist
       const order = await prisma.order.findUnique({
         where: { id: orderId },
         include: {
           items: {
-            include: {
-              product: true
-            }
+            where: { id: orderItemId },
+            include: { product: true }
           }
         }
       })
 
-      if (!order) {
-        return res.status(404).json({ error: 'Order not found' })
+      if (!order || order.items.length === 0) {
+        return res.status(404).json({ error: 'Order or item not found' })
       }
+
+      const item = order.items[0]
 
       if (order.buyerId !== req.userId!) {
         return res.status(403).json({ error: 'Not authorized' })
       }
 
-      // Check warranty status
-      if (!order.deliveredAt) {
-        return res.status(400).json({ error: 'Order has not been delivered yet' })
+      // Check warranty status at ITEM level
+      // We previously calculated this in library.ts, but let's re-calculate or check schema
+      const isAUTO = item.product.deliveryType === 'AUTO'
+
+      // Determine delivery time for this item
+      let deliveredTime: number | null = null
+      if (isAUTO) {
+        const keys = await prisma.productKey.findMany({
+          where: { orderItemId: item.id, status: 'sold' },
+          orderBy: { soldAt: 'asc' },
+          take: 1
+        })
+        deliveredTime = keys.length > 0 ? new Date(keys[0].soldAt!).getTime() : null
+      } else {
+        deliveredTime = item.deliveryContent ? new Date(order.updatedAt).getTime() : null
       }
 
-      // We assume one product per order for warranty calculation basics, or take the max warranty?
-      // For now, let's assume the first item defines the warranty or check all items?
-      // In this marketplace, it seems orders have items. Let's check if ANY item is within warranty? 
-      // Or strictly, the dispute is usually about the whole order or specific item?
-      // The requirement says "Product / Listing: Add warrantyDuration". 
-      // Let's check if the warranty period has passed for the order based on the item with the longest warranty or just strictly first item?
-      // Given the requirement "current_time <= warrantyEndsAt", let's calculate based on the items.
+      if (!deliveredTime && order.status !== 'completed') {
+        return res.status(400).json({ error: 'Item has not been delivered yet' })
+      }
 
-      const warrantyDuration = order.items.length > 0 ? order.items[0].product.warrantyHours : 24
-      const deliveredTime = new Date(order.deliveredAt).getTime()
+      // Fallback to order delivery time if item-specific not found but order completed
+      if (!deliveredTime && order.deliveredAt) {
+        deliveredTime = new Date(order.deliveredAt).getTime()
+      }
+
+      if (!deliveredTime) {
+        return res.status(400).json({ error: 'Could not determine delivery time for this item' })
+      }
+
+      const warrantyDuration = item.product.warrantyHours || 24
       const warrantyEndsAt = deliveredTime + (warrantyDuration * 60 * 60 * 1000)
 
       if (Date.now() > warrantyEndsAt) {
-        return res.status(400).json({ error: 'Warranty period has expired' })
+        return res.status(400).json({ error: 'Warranty period for this item has expired' })
       }
 
-      // Check if dispute already exists and is OPEN
+      // Check if dispute already exists for THIS item and is OPEN
       const existing = await prisma.dispute.findFirst({
         where: {
-          orderId,
+          orderItemId,
           status: {
             in: ['open', 'seller_responded', 'in_review']
           }
@@ -217,12 +252,13 @@ router.post(
       })
 
       if (existing) {
-        return res.status(400).json({ error: 'An active dispute already exists for this order' })
+        return res.status(400).json({ error: 'An active dispute already exists for this item' })
       }
 
       const dispute = await prisma.dispute.create({
         data: {
           orderId,
+          orderItemId,
           buyerId: order.buyerId,
           sellerId: order.sellerId,
           reason,
@@ -237,6 +273,7 @@ router.post(
         },
         include: {
           order: true,
+          orderItem: { include: { product: true } },
           buyer: {
             select: {
               firstName: true,

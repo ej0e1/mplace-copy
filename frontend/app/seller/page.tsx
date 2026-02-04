@@ -1164,6 +1164,7 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
   const [showDeliverModal, setShowDeliverModal] = useState(false)
   const [showCancelModal, setShowCancelModal] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<any>(null)
+  const [selectedItem, setSelectedItem] = useState<any>(null)
   const [deliveryContent, setDeliveryContent] = useState('')
   const [cancelReason, setCancelReason] = useState('')
   const [cancellingId, setCancellingId] = useState<string | null>(null)
@@ -1183,8 +1184,8 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
     }
   }
 
-  const openDeliverModal = (order: any) => {
-    setSelectedOrder(order)
+  const openDeliverModal = (item: any, order: any) => {
+    setSelectedItem({ ...item, orderId: order.id })
     setDeliveryContent('')
     setShowDeliverModal(true)
   }
@@ -1196,19 +1197,19 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
   }
 
   const submitDelivery = async () => {
-    if (!selectedOrder || !deliveryContent.trim()) return
+    if (!selectedItem || !deliveryContent.trim()) return
 
     try {
-      setDeliveringId(selectedOrder.id)
-      await api.post(`/seller/orders/${selectedOrder.id}/deliver`, {
+      setDeliveringId(selectedItem.id)
+      await api.post(`/seller/order-items/${selectedItem.id}/deliver`, {
         content: deliveryContent
       })
-      snackbar.success('Order delivered successfully!')
+      snackbar.success('Item delivered successfully!')
       setShowDeliverModal(false)
-      setSelectedOrder(null)
+      setSelectedItem(null)
       fetchManualOrders()
     } catch (error: any) {
-      snackbar.error(error.response?.data?.error || 'Failed to deliver order')
+      snackbar.error(error.response?.data?.error || 'Failed to deliver item')
     } finally {
       setDeliveringId(null)
     }
@@ -1273,23 +1274,34 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-col sm:flex-row items-center gap-2">
-                  <button
-                    onClick={() => openCancelModal(order)}
-                    disabled={deliveringId === order.id || cancellingId === order.id}
-                    className="w-full sm:w-auto px-4 py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                  >
-                    <XMarkIcon className="w-5 h-5" />
-                    Cancel & Refund
-                  </button>
-                  <button
-                    onClick={() => openDeliverModal(order)}
-                    disabled={deliveringId === order.id || cancellingId === order.id}
-                    className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                  >
-                    <TruckIcon className="w-5 h-5" />
-                    Deliver to Buyer
-                  </button>
+                <div className="mt-4 flex flex-col gap-3">
+                  {order.items?.filter((item: any) => item.product?.deliveryType === 'MANUAL' && !item.deliveryContent).map((item: any) => (
+                    <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-white/5 rounded-xl border border-card-border gap-4">
+                      <div>
+                        <p className="font-semibold text-purple-300">{item.product?.title}</p>
+                        <p className="text-xs text-gray-500">Quantity: {item.quantity}</p>
+                      </div>
+                      <button
+                        onClick={() => openDeliverModal(item, order)}
+                        disabled={deliveringId === item.id || cancellingId === order.id}
+                        className="w-full sm:w-auto px-6 py-2 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm"
+                      >
+                        <TruckIcon className="w-4 h-4" />
+                        Deliver Item
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="flex justify-end mt-2">
+                    <button
+                      onClick={() => openCancelModal(order)}
+                      disabled={!!deliveringId || cancellingId === order.id}
+                      className="text-xs text-red-400 hover:text-red-300 transition-colors flex items-center gap-1"
+                    >
+                      <XMarkIcon className="w-4 h-4" />
+                      Cancel & Refund Entire Order
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1306,7 +1318,8 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
       {showDeliverModal && selectedOrder && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass rounded-2xl p-6 border border-card-border max-w-lg w-full">
-            <h3 className="text-xl font-bold mb-4">Deliver Order #{selectedOrder.id.slice(0, 8)}</h3>
+            <h3 className="text-xl font-bold mb-4">Deliver: {selectedItem.product?.title}</h3>
+            <p className="text-sm text-gray-400 mb-2">Order #{selectedItem.orderId.slice(0, 8)}</p>
             <p className="text-gray-300 mb-4 text-sm">
               Enter the content you want to send to the buyer (e.g. download links, account credentials, codes).
             </p>
@@ -1327,10 +1340,10 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
               </button>
               <button
                 onClick={submitDelivery}
-                disabled={!deliveryContent.trim() || deliveringId === selectedOrder.id}
+                disabled={!deliveryContent.trim() || deliveringId === selectedItem.id}
                 className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium disabled:opacity-50"
               >
-                {deliveringId === selectedOrder.id ? 'Sending...' : 'Send Delivery'}
+                {deliveringId === selectedItem.id ? 'Sending...' : 'Send DeliveryContent'}
               </button>
             </div>
           </div>
