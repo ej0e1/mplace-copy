@@ -24,7 +24,7 @@ router.get('/notifications/counts', async (req: AuthRequest, res) => {
       prisma.sellerApplication.count({ where: { status: 'pending' } }),
       prisma.order.count({ where: { isViewedByAdmin: false } }),
       prisma.withdrawal.count({ where: { status: 'pending' } }),
-      prisma.dispute.count({ where: { status: 'open' } })
+      prisma.dispute.count({ where: { status: 'escalated' } })
     ])
 
     res.json({

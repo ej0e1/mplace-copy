@@ -21,6 +21,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const [escalating, setEscalating] = useState(false)
     const [sellerResolving, setSellerResolving] = useState(false)
     const [confirming, setConfirming] = useState(false)
+    const [closing, setClosing] = useState(false)
 
     // Admin Resolution State
     const [resolutionText, setResolutionText] = useState('')
@@ -170,6 +171,28 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
         }
     }
 
+    const handleCloseDispute = async () => {
+        const result = await confirmAction({
+            title: 'Close Dispute',
+            description: 'Are you sure you want to close this dispute? This action cannot be undone.',
+            confirmText: 'Close Dispute',
+            variant: 'warning'
+        })
+
+        if (!result.confirmed) return
+
+        setClosing(true)
+        try {
+            await api.post(`/disputes/${disputeId}/close-by-buyer`)
+            snackbar.success('Dispute closed')
+            onClose()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to close dispute')
+        } finally {
+            setClosing(false)
+        }
+    }
+
     if (loading) {
         return (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
@@ -185,6 +208,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const canEscalate = dispute.buyerId === user?.id && ['open', 'seller_responded', 'awaiting_buyer_confirmation'].includes(dispute.status)
     const canSellerResolve = dispute.sellerId === user?.id && dispute.status === 'seller_responded'
     const canBuyerConfirm = dispute.buyerId === user?.id && dispute.status === 'awaiting_buyer_confirmation'
+    const canBuyerClose = dispute.buyerId === user?.id && ['open', 'seller_responded', 'awaiting_buyer_confirmation'].includes(dispute.status)
     const isAwaitingBuyer = dispute.status === 'awaiting_buyer_confirmation'
     const showAdminControls = user?.isAdmin && dispute.status === 'escalated'
 
@@ -260,7 +284,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                 </div>
                             )}
 
-                            {(canEscalate || canSellerResolve || canBuyerConfirm) && (
+                            {(canEscalate || canSellerResolve || canBuyerConfirm || canBuyerClose) && (
                                 <div className="mt-4 sm:mt-8 pt-4 sm:pt-6 border-t border-card-border">
                                     <h3 className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3">Actions</h3>
                                     <div className="space-y-2 sm:space-y-3">
@@ -280,6 +304,15 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                                 className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 {confirming ? 'Confirming...' : 'Confirm Resolved'}
+                                            </button>
+                                        )}
+                                        {canBuyerClose && (
+                                            <button
+                                                onClick={handleCloseDispute}
+                                                disabled={closing}
+                                                className="w-full py-2 text-sm sm:text-base bg-gray-600 text-white font-bold rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                            >
+                                                {closing ? 'Closing...' : 'Close Dispute'}
                                             </button>
                                         )}
                                         {canSellerResolve && (

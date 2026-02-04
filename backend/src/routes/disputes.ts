@@ -601,6 +601,54 @@ router.post('/:id/confirm-resolved', async (req: AuthRequest, res) => {
   }
 })
 
+// Close dispute (Buyer only)
+router.post('/:id/close-by-buyer', async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+    const userId = req.userId!
+
+    const dispute = await prisma.dispute.findUnique({ where: { id } })
+
+    if (!dispute) {
+      return res.status(404).json({ error: 'Dispute not found' })
+    }
+
+    if (dispute.buyerId !== userId) {
+      return res.status(403).json({ error: 'Not authorized' })
+    }
+
+    if (!['open', 'seller_responded', 'awaiting_buyer_confirmation'].includes(dispute.status)) {
+      return res.status(400).json({ error: 'Dispute cannot be closed in its current status' })
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedDispute = await tx.dispute.update({
+        where: { id },
+        data: {
+          status: 'resolved_by_seller',
+          resolvedAt: new Date(),
+        },
+      })
+
+      await tx.disputeMessage.create({
+        data: {
+          disputeId: id,
+          userId,
+          content: 'Dispute closed by buyer',
+          isInternal: false,
+        },
+      })
+
+      return updatedDispute
+    })
+
+    res.json(updated)
+  } catch (error) {
+    console.error('Close dispute by buyer error:', error)
+    res.status(500).json({ error: 'Failed to close dispute' })
+  }
+})
+
 // Resolve dispute (Admin only)
 router.post(
   '/:id/resolve',
