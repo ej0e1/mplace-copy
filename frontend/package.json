@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next build",
+    "build": "node -e \"const fs=require('fs'); const dir='.next'; if (fs.existsSync(dir)) { fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }\" && next build",
     "start": "next start",
     "lint": "next lint"
   },
