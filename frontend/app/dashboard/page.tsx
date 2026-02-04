@@ -395,7 +395,9 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {activeTab === 'library' && <LibraryTab />}
+        {activeTab === 'library' && (
+          <LibraryTab onOpenDisputes={() => setActiveTab('disputes')} />
+        )}
         {activeTab === 'withdrawals' && <WithdrawalsTab />}
         {activeTab === 'referrals' && <ReferralsTab />}
         {activeTab === 'disputes' && (
@@ -512,7 +514,7 @@ function QuickActionCard({ href, title, description, icon: Icon, gradient }: {
 }
 
 // Library Tab Component
-function LibraryTab() {
+function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
   const snackbar = useSnackbar()
   const { getAdminSymbol } = useCurrencyStore()
   const [library, setLibrary] = useState<any[]>([])
@@ -777,12 +779,15 @@ function LibraryTab() {
 
                 {/* Pending Dispute Notice */}
                 {hasDispute && !isResolved && (
-                  <div className="mb-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
+                  <div
+                    className="mb-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/30 cursor-pointer"
+                    onClick={onOpenDisputes}
+                  >
                     <div className="flex items-center gap-2">
                       <svg className="w-4 h-4 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      <p className="text-xs text-yellow-300">Dispute pending review</p>
+                      <p className="text-xs text-yellow-300">Dispute in progress</p>
                     </div>
                   </div>
                 )}
@@ -822,9 +827,13 @@ function LibraryTab() {
                         // Check pending dispute (Using Backend Boolean)
                         if (item.hasOpenDispute) {
                           return (
-                            <span className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30">
-                              ⏳ Pending
-                            </span>
+                            <button
+                              type="button"
+                              onClick={onOpenDisputes}
+                              className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30"
+                            >
+                              ⏳ Dispute Open
+                            </button>
                           )
                         }
 
@@ -1175,8 +1184,7 @@ function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => voi
   const fetchDisputes = async () => {
     try {
       const res = await api.get('/disputes?view=buyer')
-      const buyerDisputes = res.data.filter((d: any) => d.buyerId === user?.id)
-      setDisputes(buyerDisputes)
+      setDisputes(res.data)
     } catch (error) {
       console.error('Failed to fetch disputes:', error)
     } finally {
