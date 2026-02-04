@@ -18,6 +18,8 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const [loading, setLoading] = useState(true)
     const [newMessage, setNewMessage] = useState('')
     const [sending, setSending] = useState(false)
+    const [escalating, setEscalating] = useState(false)
+    const [sellerResolving, setSellerResolving] = useState(false)
 
     // Admin Resolution State
     const [resolutionText, setResolutionText] = useState('')
@@ -95,6 +97,56 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
         }
     }
 
+    const handleEscalate = async () => {
+        const result = await confirmAction({
+            title: 'Escalate to Admin',
+            description: 'Are you sure you want to escalate this dispute to admin? This action cannot be undone.',
+            confirmText: 'Escalate',
+            variant: 'warning'
+        })
+
+        if (!result.confirmed) return
+
+        setEscalating(true)
+        try {
+            await api.post(`/disputes/${disputeId}/escalate`)
+            snackbar.success('Dispute escalated to admin')
+            fetchDispute()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to escalate dispute')
+        } finally {
+            setEscalating(false)
+        }
+    }
+
+    const handleResolveBySeller = async () => {
+        const result = await confirmAction({
+            title: 'Resolve Dispute',
+            description: 'Provide a resolution to close this dispute.',
+            confirmText: 'Resolve',
+            variant: 'success',
+            requireInput: true,
+            inputLabel: 'Resolution',
+            inputPlaceholder: 'Describe the resolution...',
+            inputType: 'textarea'
+        })
+
+        if (!result.confirmed || !result.inputValue) return
+
+        setSellerResolving(true)
+        try {
+            await api.post(`/disputes/${disputeId}/resolve-by-seller`, {
+                resolution: result.inputValue
+            })
+            snackbar.success('Dispute resolved')
+            fetchDispute()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to resolve dispute')
+        } finally {
+            setSellerResolving(false)
+        }
+    }
+
     if (loading) {
         return (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
@@ -105,7 +157,11 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
     if (!dispute) return null
 
-    const isResolved = dispute.status === 'resolved' || dispute.status === 'closed'
+    const isResolved = ['resolved_by_seller', 'resolved_by_admin', 'resolved', 'closed'].includes(dispute.status)
+    const canReply = ['open', 'seller_responded'].includes(dispute.status)
+    const canEscalate = dispute.buyerId === user?.id && canReply
+    const canSellerResolve = dispute.sellerId === user?.id && canReply
+    const showAdminControls = user?.isAdmin && dispute.status === 'escalated'
 
     return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -171,8 +227,34 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                 </div>
                             )}
 
+                            {(canEscalate || canSellerResolve) && (
+                                <div className="mt-8 pt-6 border-t border-card-border">
+                                    <h3 className="text-sm font-bold text-white mb-3">Actions</h3>
+                                    <div className="space-y-3">
+                                        {canEscalate && (
+                                            <button
+                                                onClick={handleEscalate}
+                                                disabled={escalating}
+                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                            >
+                                                {escalating ? 'Escalating...' : 'Escalate to Admin'}
+                                            </button>
+                                        )}
+                                        {canSellerResolve && (
+                                            <button
+                                                onClick={handleResolveBySeller}
+                                                disabled={sellerResolving}
+                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                            >
+                                                {sellerResolving ? 'Resolving...' : 'Resolve Dispute'}
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Admin Controls */}
-                            {user?.isAdmin && !isResolved && (
+                            {showAdminControls && (
                                 <div className="mt-8 pt-6 border-t border-card-border">
                                     <h3 className="text-sm font-bold text-white mb-3">Admin Actions</h3>
                                     <div className="space-y-3">
@@ -244,7 +326,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                         </div>
 
                         {/* Message Input */}
-                        {!isResolved && (
+                        {canReply && (
                             <div className="p-4 bg-black/20 border-t border-card-border">
                                 <form onSubmit={handleSendMessage} className="flex gap-2">
                                     <input

@@ -1207,14 +1207,15 @@ function DisputesTab() {
   const [resolutionTexts, setResolutionTexts] = useState<{ [key: string]: string }>({})
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     fetchDisputes()
-  }, [])
+  }, [showAll])
 
   const fetchDisputes = async () => {
     try {
-      const res = await api.get('/admin/disputes')
+      const res = await api.get(showAll ? '/admin/disputes?all=true' : '/admin/disputes')
       setDisputes(res.data)
     } catch (error) {
       console.error('Failed to fetch disputes:', error)
@@ -1271,8 +1272,10 @@ function DisputesTab() {
   })
 
   // Stats
-  const openCount = disputes.filter(d => d.status === 'open').length
-  const resolvedCount = disputes.filter(d => d.status === 'resolved').length
+  const openCount = disputes.filter(d => d.status === 'escalated').length
+  const resolvedCount = disputes.filter(d =>
+    d.status === 'resolved_by_admin' || d.status === 'resolved_by_seller'
+  ).length
 
   return (
     <div className="animate-slide-up">
@@ -1282,7 +1285,7 @@ function DisputesTab() {
         {/* Stats */}
         <div className="flex gap-4 text-sm">
           <div className="glass px-4 py-2 rounded-lg border border-yellow-500/30">
-            <span className="text-gray-400">Open:</span>{' '}
+            <span className="text-gray-400">Escalated:</span>{' '}
             <span className="font-bold text-yellow-400">{openCount}</span>
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-green-500/30">
@@ -1310,9 +1313,16 @@ function DisputesTab() {
           className="px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
         >
           <option value="all" className="bg-gray-900">All Statuses</option>
-          <option value="open" className="bg-gray-900">Open</option>
-          <option value="resolved" className="bg-gray-900">Resolved</option>
+          <option value="escalated" className="bg-gray-900">Escalated</option>
+          <option value="resolved_by_admin" className="bg-gray-900">Resolved by Admin</option>
+          <option value="resolved_by_seller" className="bg-gray-900">Resolved by Seller</option>
         </select>
+        <button
+          onClick={() => setShowAll(!showAll)}
+          className="px-4 py-3 bg-white/5 border border-card-border rounded-lg hover:bg-white/10 transition-colors text-white"
+        >
+          {showAll ? 'Show Escalated Only' : 'View All'}
+        </button>
       </div>
 
       {loading ? (
@@ -1326,7 +1336,7 @@ function DisputesTab() {
       ) : (
         <div className="space-y-4">
           {filteredDisputes.map((dispute) => (
-            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${dispute.status === 'open' ? 'border-yellow-500/30' : 'border-green-500/30'
+            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${dispute.status === 'escalated' ? 'border-yellow-500/30' : 'border-green-500/30'
               }`}>
               <div className="flex flex-col sm:flex-row justify-between gap-4 mb-4">
                 <div>
@@ -1358,11 +1368,11 @@ function DisputesTab() {
                     Submitted: {new Date(dispute.createdAt).toLocaleString()}
                   </p>
                 </div>
-                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                  dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${dispute.status === 'resolved_by_admin' || dispute.status === 'resolved_by_seller' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                  dispute.status === 'escalated' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
                     'bg-gray-500/20 text-gray-400 border border-gray-500/30'
                   }`}>
-                  {dispute.status === 'open' ? '⏳ Open' : '✓ Resolved'}
+                  {dispute.status === 'escalated' ? '⚠ Escalated' : '✓ Resolved'}
                 </span>
               </div>
 

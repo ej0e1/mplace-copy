@@ -29,6 +29,7 @@ import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
 import { useCategoryStore } from '@/src/store/category'
 import { useConfirm } from '@/src/hooks/useConfirm'
+import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
@@ -1390,9 +1391,9 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
 }
 
 function DisputesTab() {
-  const user = useAuthStore((state) => state.user)
   const [disputes, setDisputes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchDisputes()
@@ -1400,8 +1401,8 @@ function DisputesTab() {
 
   const fetchDisputes = async () => {
     try {
-      const res = await api.get('/disputes')
-      setDisputes(res.data.filter((d: any) => d.sellerId === user?.id))
+      const res = await api.get('/disputes?view=seller')
+      setDisputes(res.data)
     } catch (error) {
       console.error('Failed to fetch disputes:', error)
     } finally {
@@ -1435,6 +1436,14 @@ function DisputesTab() {
                   </p>
                 </div>
               )}
+              <div className="mt-4 flex justify-end">
+                <button
+                  onClick={() => setSelectedDisputeId(dispute.id)}
+                  className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+                >
+                  View Details
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -1443,6 +1452,12 @@ function DisputesTab() {
           <InformationCircleIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
           <p className="text-gray-400">No disputes</p>
         </div>
+      )}
+      {selectedDisputeId && (
+        <DisputeDetailModal
+          disputeId={selectedDisputeId}
+          onClose={() => setSelectedDisputeId(null)}
+        />
       )}
     </div>
   )

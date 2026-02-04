@@ -8,6 +8,22 @@ const router = express.Router()
 
 router.use(authenticate)
 
+const SELLER_RESPONSE_TIMEOUT_HOURS = 48
+const SELLER_RESPONSE_TIMEOUT_MS = SELLER_RESPONSE_TIMEOUT_HOURS * 60 * 60 * 1000
+
+const maybeEscalateForTimeout = async (dispute: { id: string; status: string; createdAt: Date; updatedAt?: Date }) => {
+  if (dispute.status !== 'open') return dispute
+  const createdAtMs = new Date(dispute.createdAt).getTime()
+  if (Date.now() - createdAtMs < SELLER_RESPONSE_TIMEOUT_MS) return dispute
+
+  const updated = await prisma.dispute.update({
+    where: { id: dispute.id },
+    data: { status: 'escalated' },
+  })
+
+  return { ...dispute, status: updated.status, updatedAt: updated.updatedAt }
+}
+
 // Get single dispute
 router.get('/:id', async (req: AuthRequest, res) => {
   try {
@@ -83,7 +99,8 @@ router.get('/:id', async (req: AuthRequest, res) => {
       return res.status(403).json({ error: 'Not authorized' })
     }
 
-    res.json(dispute)
+    const maybeUpdated = await maybeEscalateForTimeout(dispute)
+    res.json(maybeUpdated)
   } catch (error) {
     console.error('Get dispute error:', error)
     res.status(500).json({ error: 'Failed to fetch dispute' })
@@ -93,10 +110,16 @@ router.get('/:id', async (req: AuthRequest, res) => {
 // Get user disputes
 router.get('/', async (req: AuthRequest, res) => {
   try {
+    const view = typeof req.query.view === 'string' ? req.query.view : undefined
+    const where =
+      view === 'buyer'
+        ? { buyerId: req.userId! }
+        : view === 'seller'
+          ? { sellerId: req.userId! }
+          : { OR: [{ buyerId: req.userId! }, { sellerId: req.userId! }] }
+
     const disputes = await prisma.dispute.findMany({
-      where: {
-        OR: [{ buyerId: req.userId! }, { sellerId: req.userId! }],
-      },
+      where,
       select: {
         id: true,
         orderId: true,
@@ -158,7 +181,11 @@ router.get('/', async (req: AuthRequest, res) => {
       orderBy: { createdAt: 'desc' },
     })
 
-    res.json(disputes)
+    const updatedDisputes = await Promise.all(
+      disputes.map((dispute) => maybeEscalateForTimeout(dispute))
+    )
+
+    res.json(updatedDisputes)
   } catch (error) {
     console.error('Get disputes error:', error)
     res.status(500).json({ error: 'Failed to fetch disputes' })
@@ -323,6 +350,10 @@ router.post(
         return res.status(404).json({ error: 'Dispute not found' })
       }
 
+      if (!['open', 'seller_responded'].includes(dispute.status)) {
+        return res.status(400).json({ error: 'Dispute is not open for replies' })
+      }
+
       // Verify authorization (Buyer, Seller, or Admin)
       const user = await prisma.user.findUnique({ where: { id: userId } })
       const isParticipant = dispute.buyerId === userId || dispute.sellerId === userId
@@ -363,6 +394,113 @@ router.post(
     } catch (error) {
       console.error('Add message error:', error)
       res.status(500).json({ error: 'Failed to add message' })
+    }
+  }
+)
+
+// Escalate dispute (Buyer only)
+router.post('/:id/escalate', async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+    const userId = req.userId!
+
+    const dispute = await prisma.dispute.findUnique({ where: { id } })
+
+    if (!dispute) {
+      return res.status(404).json({ error: 'Dispute not found' })
+    }
+
+    if (dispute.buyerId !== userId) {
+      return res.status(403).json({ error: 'Not authorized' })
+    }
+
+    if (!['open', 'seller_responded'].includes(dispute.status)) {
+      return res.status(400).json({ error: 'Dispute cannot be escalated' })
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedDispute = await tx.dispute.update({
+        where: { id },
+        data: { status: 'escalated' },
+      })
+
+      await tx.disputeMessage.create({
+        data: {
+          disputeId: id,
+          userId,
+          content: 'Buyer escalated to admin',
+          isInternal: false,
+        },
+      })
+
+      return updatedDispute
+    })
+
+    res.json(updated)
+  } catch (error) {
+    console.error('Escalate dispute error:', error)
+    res.status(500).json({ error: 'Failed to escalate dispute' })
+  }
+})
+
+// Resolve dispute (Seller only)
+router.post(
+  '/:id/resolve-by-seller',
+  [
+    body('resolution').trim().notEmpty().isLength({ max: 2000 }).escape(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { id } = req.params
+      const { resolution } = req.body
+      const userId = req.userId!
+
+      const dispute = await prisma.dispute.findUnique({ where: { id } })
+
+      if (!dispute) {
+        return res.status(404).json({ error: 'Dispute not found' })
+      }
+
+      if (dispute.sellerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized' })
+      }
+
+      if (!['open', 'seller_responded'].includes(dispute.status)) {
+        return res.status(400).json({ error: 'Dispute cannot be resolved by seller' })
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const updatedDispute = await tx.dispute.update({
+          where: { id },
+          data: {
+            status: 'resolved_by_seller',
+            resolution,
+            resolvedBy: userId,
+            resolvedAt: new Date(),
+          },
+        })
+
+        await tx.disputeMessage.create({
+          data: {
+            disputeId: id,
+            userId,
+            content: `Dispute resolved by seller: ${resolution}`,
+            isInternal: false,
+          },
+        })
+
+        return updatedDispute
+      })
+
+      res.json(updated)
+    } catch (error) {
+      console.error('Resolve dispute by seller error:', error)
+      res.status(500).json({ error: 'Failed to resolve dispute' })
     }
   }
 )

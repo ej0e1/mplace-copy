@@ -38,9 +38,9 @@ enum TransactionType {
 enum DisputeStatus {
   open
   seller_responded
-  in_review
-  resolved
-  closed
+  escalated
+  resolved_by_seller
+  resolved_by_admin
 }
 
 enum WithdrawalStatus {

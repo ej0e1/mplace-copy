@@ -166,7 +166,9 @@ router.get('/orders', async (req: AuthRequest, res) => {
 // Get disputes
 router.get('/disputes', async (req: AuthRequest, res) => {
   try {
+    const showAll = req.query.all === 'true'
     const disputes = await prisma.dispute.findMany({
+      where: showAll ? undefined : { status: 'escalated' },
       include: {
         order: {
           include: {
@@ -218,12 +220,21 @@ router.post(
       }
 
       const { id } = req.params
-      const { resolution, status } = req.body
+      const { resolution } = req.body
+
+      const existing = await prisma.dispute.findUnique({ where: { id } })
+      if (!existing) {
+        return res.status(404).json({ error: 'Dispute not found' })
+      }
+
+      if (existing.status !== 'escalated') {
+        return res.status(400).json({ error: 'Dispute is not escalated' })
+      }
 
       const dispute = await prisma.dispute.update({
         where: { id },
         data: {
-          status: status || 'resolved',
+          status: 'resolved_by_admin',
           resolution,
           resolvedBy: req.userId!,
           resolvedAt: new Date(),

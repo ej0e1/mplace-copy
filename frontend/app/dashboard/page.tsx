@@ -398,7 +398,9 @@ export default function DashboardPage() {
         {activeTab === 'library' && <LibraryTab />}
         {activeTab === 'withdrawals' && <WithdrawalsTab />}
         {activeTab === 'referrals' && <ReferralsTab />}
-        {activeTab === 'disputes' && <DisputesTab />}
+        {activeTab === 'disputes' && (
+          <DisputesTab onSelectDispute={setSelectedDisputeId} />
+        )}
         {activeTab === 'settings' && <SettingsTab />}
       </div>
 
@@ -1161,7 +1163,8 @@ function ReferralsTab() {
 }
 
 // Disputes Tab Component
-function DisputesTab() {
+function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => void }) {
+  const user = useAuthStore((state) => state.user)
   const [disputes, setDisputes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -1171,8 +1174,9 @@ function DisputesTab() {
 
   const fetchDisputes = async () => {
     try {
-      const res = await api.get('/disputes')
-      setDisputes(res.data)
+      const res = await api.get('/disputes?view=buyer')
+      const buyerDisputes = res.data.filter((d: any) => d.buyerId === user?.id)
+      setDisputes(buyerDisputes)
     } catch (error) {
       console.error('Failed to fetch disputes:', error)
     } finally {
@@ -1182,14 +1186,48 @@ function DisputesTab() {
 
   if (loading) return <div className="text-center py-12">Loading disputes...</div>
 
+  const getStatusStyles = (status: string) => {
+    if (status === 'resolved_by_admin' || status === 'resolved_by_seller') {
+      return {
+        badgeClass: 'bg-green-500/20 text-green-400 border border-green-500/30',
+        label: '✓ Resolved'
+      }
+    }
+    if (status === 'open') {
+      return {
+        badgeClass: 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30',
+        label: '⏳ Open'
+      }
+    }
+    if (status === 'seller_responded') {
+      return {
+        badgeClass: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
+        label: '💬 Seller Responded'
+      }
+    }
+    if (status === 'escalated') {
+      return {
+        badgeClass: 'bg-red-500/20 text-red-400 border border-red-500/30',
+        label: '⚠ Escalated'
+      }
+    }
+    return {
+      badgeClass: 'bg-gray-500/20 text-gray-400 border border-gray-500/30',
+      label: status
+    }
+  }
+
   return (
     <div className="animate-slide-up">
       <h2 className="text-3xl font-bold mb-6">Disputes</h2>
       {disputes.length > 0 ? (
         <div className="space-y-4">
-          {disputes.map((dispute) => (
-            <div key={dispute.id} className={`glass rounded-2xl p-6 border ${dispute.status === 'resolved' ? 'border-green-500/30' : 'border-card-border'
-              }`}>
+          {disputes.map((dispute) => {
+            const statusStyles = getStatusStyles(dispute.status)
+            const isResolved = dispute.status === 'resolved_by_admin' || dispute.status === 'resolved_by_seller'
+            return (
+              <div key={dispute.id} className={`glass rounded-2xl p-6 border ${isResolved ? 'border-green-500/30' : 'border-card-border'
+                }`}>
               {/* Header */}
               <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
                 <div>
@@ -1200,11 +1238,8 @@ function DisputesTab() {
                     <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
                   )}
                 </div>
-                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${dispute.status === 'resolved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                  dispute.status === 'open' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                    'bg-gray-500/20 text-gray-400 border border-gray-500/30'
-                  }`}>
-                  {dispute.status === 'resolved' ? '✓ Resolved' : dispute.status === 'open' ? '⏳ Open' : dispute.status}
+                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${statusStyles.badgeClass}`}>
+                  {statusStyles.label}
                 </span>
               </div>
 
@@ -1215,13 +1250,13 @@ function DisputesTab() {
               </div>
 
               {/* Resolution - Prominent display when resolved */}
-              {dispute.status === 'resolved' && (
+              {isResolved && (
                 <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/30">
                   <div className="flex items-center gap-2 mb-2">
                     <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <p className="text-sm font-semibold text-green-400 uppercase tracking-wide">Admin Resolution</p>
+                    <p className="text-sm font-semibold text-green-400 uppercase tracking-wide">Resolution</p>
                   </div>
                   <p className="text-green-300 mb-2">
                     {dispute.resolution || 'This dispute has been reviewed and resolved.'}
@@ -1248,6 +1283,15 @@ function DisputesTab() {
                 </div>
               )}
 
+              <div className="mt-4 flex justify-end">
+                <button
+                  onClick={() => onSelectDispute(dispute.id)}
+                  className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+                >
+                  View Details / Reply
+                </button>
+              </div>
+
               {/* Footer */}
               <div className="flex justify-between items-center mt-4 pt-4 border-t border-card-border text-sm text-gray-500">
                 <span>Submitted: {new Date(dispute.createdAt).toLocaleDateString()}</span>
@@ -1256,7 +1300,8 @@ function DisputesTab() {
                 )}
               </div>
             </div>
-          ))}
+          )
+          })}
         </div>
       ) : (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
