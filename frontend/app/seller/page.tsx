@@ -249,6 +249,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
     deliveryText: '',
     regionText: '',
     deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
+    manualStock: 0,
     warrantyHours: 24,
   })
 
@@ -321,6 +322,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       if (formData.deliveryText) payload.deliveryText = formData.deliveryText
       if (formData.regionText) payload.regionText = formData.regionText
       payload.deliveryType = formData.deliveryType
+      payload.manualStock = formData.deliveryType === 'MANUAL' ? formData.manualStock : 0
       payload.warrantyHours = formData.warrantyHours
 
       if (editing) {
@@ -348,6 +350,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       deliveryText: '',
       regionText: '',
       deliveryType: 'AUTO',
+      manualStock: 0,
       warrantyHours: 24,
     })
   }
@@ -372,6 +375,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
       deliveryText: product.deliveryText || '',
       regionText: product.regionText || '',
       deliveryType: product.deliveryType || 'AUTO',
+      manualStock: product.manualStock || 0,
       warrantyHours: product.warrantyHours || 24,
     })
     setShowForm(true)
@@ -568,7 +572,9 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
             </div>
             <div className="glass rounded-xl p-4 border border-card-border bg-purple-900/10">
               <p className="text-sm text-gray-400">
-                <span className="text-purple-400 font-semibold">Note:</span> Stock is automatically calculated from the number of available digital keys you upload. Upload keys using the "Upload Keys" button after creating the product.
+                <span className="text-purple-400 font-semibold">Note:</span> {formData.deliveryType === 'AUTO'
+                  ? 'Stock is automatically calculated from the number of available digital keys you upload. Upload keys using the "Upload Keys" button after creating the product.'
+                  : 'For Manual delivery products, you set the stock count manually above.'}
               </p>
             </div>
             <div>
@@ -631,6 +637,20 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 <span className="text-purple-400 ml-2">Manual:</span> You deliver items manually to buyers.
               </p>
             </div>
+            {formData.deliveryType === 'MANUAL' && (
+              <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+                <label className="block text-sm font-medium mb-2 text-gray-300">Current Manual Stock</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={formData.manualStock}
+                  onChange={(e) => setFormData({ ...formData, manualStock: parseInt(e.target.value) || 0 })}
+                  required
+                  className="w-full px-4 py-3 bg-white/5 border border-purple-500/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                />
+                <p className="text-xs text-purple-400 mt-1">Set the initial stock count for your manual delivery product.</p>
+              </div>
+            )}
             <div className="flex gap-4">
               <button
                 type="submit"
@@ -813,15 +833,21 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
                 {formatCurrency(Number(listing.price), currency)}
               </p>
               <p className="text-sm text-gray-400 mb-4">
-                Stock: {listing.stock} {listing.stock === 0 && <span className="text-orange-400">(Upload keys to increase stock)</span>}
+                Stock: {listing.stock} {listing.stock === 0 && listing.deliveryType === 'AUTO' && (
+                  <span className="text-orange-400">(Upload keys to increase stock)</span>
+                )}
+                {listing.deliveryType === 'MANUAL' && (
+                  <span className="ml-2 text-[10px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded">MANUAL STOCK</span>
+                )}
               </p>
               <div className="flex flex-col gap-2">
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleUploadKeys(listing)}
-                    disabled={listing.isDeleted}
-                    className={`flex-1 px-2 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 text-sm ${listing.isDeleted
-                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
+                    disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
+                    title={listing.deliveryType === 'MANUAL' ? "Digital keys are not used for manual delivery products" : ""}
+                    className={`flex-1 px-2 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 text-sm ${listing.isDeleted || listing.deliveryType === 'MANUAL'
+                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed opacity-50'
                       : 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 border-cyan-600/30'
                       }`}
                   >

@@ -138,6 +138,7 @@ model Product {
   deliveryText String?  @map("delivery_text")
   regionText   String?  @map("region_text")
   deliveryType DeliveryType @default(AUTO) @map("delivery_type")
+  manualStock  Int       @default(0) @map("manual_stock")
   categoryId  String    @map("category_id")
   sellerId    String    @map("seller_id")
   isActive    Boolean   @default(true) @map("is_active")

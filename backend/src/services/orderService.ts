@@ -56,10 +56,17 @@ export const orderService = {
                 if (product.sellerId === buyerId) throw new Error('Cannot buy your own product')
 
                 // Check Stock / Key Availability
-                const keyCount = await prisma.productKey.count({
-                    where: { productId: product.id, status: 'available' },
-                })
-                const availableStock = keyCount > 0 ? keyCount : product.stock
+                let availableStock = product.stock
+                if (product.deliveryType === 'AUTO') {
+                    const keyCount = await prisma.productKey.count({
+                        where: { productId: product.id, status: 'available' },
+                    })
+                    // For AUTO, we prioritize key count, but fallback to stock if key system not used
+                    availableStock = keyCount > 0 ? keyCount : product.stock
+                } else {
+                    // For MANUAL, we only use manualStock
+                    availableStock = product.manualStock
+                }
 
                 if (availableStock < item.quantity) {
                     throw new Error(`Insufficient stock for ${product.title}`)
@@ -142,10 +149,13 @@ export const orderService = {
                     const product = orderItem.product
 
                     if (product.deliveryType === 'MANUAL') {
-                        // Just decrement stock
+                        // Just decrement stock and manualStock
                         await prisma.product.update({
                             where: { id: product.id },
-                            data: { stock: { decrement: orderItem.quantity } },
+                            data: {
+                                stock: { decrement: orderItem.quantity },
+                                manualStock: { decrement: orderItem.quantity }
+                            },
                         })
                         continue
                     }

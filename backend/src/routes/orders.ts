@@ -51,16 +51,21 @@ router.post(
             throw new Error(`Product ${item.productId} not found`)
           }
 
-          // Check key availability (if product uses keys)
-          const keyCount = await tx.productKey.count({
-            where: {
-              productId: product.id,
-              status: 'available',
-            },
-          })
-
-          // Use key count if available, otherwise fall back to stock
-          const availableStock = keyCount > 0 ? keyCount : product.stock
+          // Check Stock / Key Availability
+          let availableStock = product.stock
+          if (product.deliveryType === 'AUTO') {
+            const keyCount = await tx.productKey.count({
+              where: {
+                productId: product.id,
+                status: 'available',
+              },
+            })
+            // For AUTO, we prioritize key count, but fallback to stock
+            availableStock = keyCount > 0 ? keyCount : product.stock
+          } else {
+            // For MANUAL, we use manualStock
+            availableStock = product.manualStock
+          }
 
           if (availableStock < item.quantity) {
             throw new Error(`Insufficient stock for ${product.title}`)
@@ -371,7 +376,10 @@ router.post(
           if (item.product.deliveryType === 'MANUAL') {
             await tx.product.update({
               where: { id: item.productId },
-              data: { stock: { increment: item.quantity } }
+              data: {
+                stock: { increment: item.quantity },
+                manualStock: { increment: item.quantity }
+              }
             })
           }
         }

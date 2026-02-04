@@ -120,6 +120,7 @@ router.post(
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
+    body('manualStock').optional().isInt({ min: 0, max: 999999 }),
     body('warrantyHours').optional().isInt({ min: 0, max: 87600 }), // Max 10 years
   ],
   async (req: AuthRequest, res) => {
@@ -130,7 +131,7 @@ router.post(
         return res.status(400).json({ error: `Validation failed: ${errorMessages}`, errors: errors.array() })
       }
 
-      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText, deliveryType } = req.body
+      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText, deliveryType, manualStock } = req.body
 
       // Verify category exists
       const category = await prisma.category.findUnique({ where: { id: categoryId } })
@@ -151,6 +152,7 @@ router.post(
           regionText: regionText || null,
 
           deliveryType: deliveryType || 'AUTO',
+          manualStock: deliveryType === 'MANUAL' ? parseInt(manualStock || 0) : 0,
           warrantyHours: req.body.warrantyHours ? parseInt(req.body.warrantyHours) : 24,
           categoryId,
           sellerId: req.userId!,
@@ -194,6 +196,7 @@ router.put(
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
     body('warrantyHours').optional().isInt({ min: 0, max: 87600 }),
     body('isActive').optional().isBoolean(),
+    body('manualStock').optional().isInt({ min: 0, max: 999999 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -216,16 +219,26 @@ router.put(
         return res.status(403).json({ error: 'Not authorized' })
       }
 
-      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType } =
+      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType, manualStock } =
         req.body
 
-      // Calculate stock from available keys (stock cannot be manually edited)
-      const availableKeysCount = await prisma.productKey.count({
-        where: {
-          productId: id,
-          status: 'available',
-        },
-      })
+      // Determine the final delivery type (from body or existing)
+      const targetDeliveryType = deliveryType || existingProduct.deliveryType
+
+      // Calculate final stock based on delivery type
+      let finalStock = existingProduct.stock
+      if (targetDeliveryType === 'MANUAL') {
+        // Use manualStock if provided, otherwise keep existing
+        finalStock = manualStock !== undefined ? parseInt(manualStock) : existingProduct.manualStock
+      } else {
+        // Sync with available keys for AUTO
+        finalStock = await prisma.productKey.count({
+          where: {
+            productId: id,
+            status: 'available',
+          },
+        })
+      }
 
       const product = await prisma.product.update({
         where: { id },
@@ -233,12 +246,13 @@ router.put(
           ...(title && { title }),
           ...(description !== undefined && { description }),
           ...(price !== undefined && { price: parseFloat(price) }),
-          stock: availableKeysCount, // Always sync with available keys
+          stock: finalStock,
           ...(imageUrl !== undefined && { imageUrl }),
           ...(region !== undefined && { region }),
           ...(deliveryText !== undefined && { deliveryText }),
           ...(regionText !== undefined && { regionText }),
           ...(deliveryType !== undefined && { deliveryType }),
+          ...(manualStock !== undefined && { manualStock: parseInt(manualStock) }),
           ...(req.body.warrantyHours !== undefined && { warrantyHours: parseInt(req.body.warrantyHours) }),
           ...(categoryId && { categoryId }),
           ...(isActive !== undefined && { isActive }),

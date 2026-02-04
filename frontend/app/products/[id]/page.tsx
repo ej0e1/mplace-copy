@@ -31,6 +31,7 @@ interface Product {
   region?: string
   deliveryText?: string
   regionText?: string
+  deliveryType: 'AUTO' | 'MANUAL'
   category: {
     id: string
     name: string
@@ -176,6 +177,12 @@ export default function ProductDetailPage() {
             <div className="flex gap-2 flex-wrap">
               <span className="px-4 py-2 bg-card rounded-lg text-sm text-gray-300 border border-card-border">
                 {product.category.name}
+              </span>
+              <span className={`px-4 py-2 rounded-lg text-sm border ${product.deliveryType === 'AUTO'
+                  ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                  : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                }`}>
+                {product.deliveryType === 'AUTO' ? 'Instant Delivery' : 'Manual Delivery'}
               </span>
             </div>
           </div>
