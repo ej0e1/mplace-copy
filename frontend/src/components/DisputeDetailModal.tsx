@@ -20,6 +20,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const [sending, setSending] = useState(false)
     const [escalating, setEscalating] = useState(false)
     const [sellerResolving, setSellerResolving] = useState(false)
+    const [confirming, setConfirming] = useState(false)
 
     // Admin Resolution State
     const [resolutionText, setResolutionText] = useState('')
@@ -147,6 +148,28 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
         }
     }
 
+    const handleConfirmResolved = async () => {
+        const result = await confirmAction({
+            title: 'Confirm Resolution',
+            description: 'Confirm that this dispute has been resolved to your satisfaction.',
+            confirmText: 'Confirm Resolved',
+            variant: 'success'
+        })
+
+        if (!result.confirmed) return
+
+        setConfirming(true)
+        try {
+            await api.post(`/disputes/${disputeId}/confirm-resolved`)
+            snackbar.success('Dispute resolved')
+            fetchDispute()
+        } catch (error: any) {
+            snackbar.error(error.response?.data?.error || 'Failed to confirm resolution')
+        } finally {
+            setConfirming(false)
+        }
+    }
+
     if (loading) {
         return (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
@@ -159,8 +182,10 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
     const isResolved = ['resolved_by_seller', 'resolved_by_admin', 'resolved', 'closed'].includes(dispute.status)
     const canReply = ['open', 'seller_responded'].includes(dispute.status)
-    const canEscalate = dispute.buyerId === user?.id && canReply
-    const canSellerResolve = dispute.sellerId === user?.id && canReply
+    const canEscalate = dispute.buyerId === user?.id && ['open', 'seller_responded', 'awaiting_buyer_confirmation'].includes(dispute.status)
+    const canSellerResolve = dispute.sellerId === user?.id && dispute.status === 'seller_responded'
+    const canBuyerConfirm = dispute.buyerId === user?.id && dispute.status === 'awaiting_buyer_confirmation'
+    const isAwaitingBuyer = dispute.status === 'awaiting_buyer_confirmation'
     const showAdminControls = user?.isAdmin && dispute.status === 'escalated'
 
     return (
@@ -227,7 +252,15 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                 </div>
                             )}
 
-                            {(canEscalate || canSellerResolve) && (
+                            {isAwaitingBuyer && (
+                                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+                                    <p className="text-xs text-yellow-300">
+                                        This dispute will be automatically resolved in 24 hours if no action is taken.
+                                    </p>
+                                </div>
+                            )}
+
+                            {(canEscalate || canSellerResolve || canBuyerConfirm) && (
                                 <div className="mt-8 pt-6 border-t border-card-border">
                                     <h3 className="text-sm font-bold text-white mb-3">Actions</h3>
                                     <div className="space-y-3">
@@ -238,6 +271,15 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                                 className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 {escalating ? 'Escalating...' : 'Escalate to Admin'}
+                                            </button>
+                                        )}
+                                        {canBuyerConfirm && (
+                                            <button
+                                                onClick={handleConfirmResolved}
+                                                disabled={confirming}
+                                                className="w-full py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                            >
+                                                {confirming ? 'Confirming...' : 'Confirm Resolved'}
                                             </button>
                                         )}
                                         {canSellerResolve && (
@@ -253,6 +295,12 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                 </div>
                             )}
 
+                            {dispute.sellerId === user?.id && isAwaitingBuyer && (
+                                <div className="mt-6 text-xs text-gray-400">
+                                    Waiting for buyer confirmation
+                                </div>
+                            )}
+
                             {/* Admin Controls */}
                             {showAdminControls && (
                                 <div className="mt-8 pt-6 border-t border-card-border">
@@ -264,7 +312,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                             placeholder="Resolution details / decision..."
                                             className="w-full bg-black/20 border border-gray-700 rounded-lg p-2 text-sm focus:border-purple-500 outline-none resize-none h-24"
                                         />
-                                        <div className="grid grid-cols-2 gap-2">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <button
                                                 onClick={() => setResolutionAction('refund')}
                                                 className={`px-3 py-2 rounded text-xs font-medium border transition-colors ${resolutionAction === 'refund' ? 'bg-green-600 border-green-500 text-white' : 'bg-green-500/10 border-green-500/30 text-green-400 hover:bg-green-500/20'}`}
@@ -292,8 +340,8 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                     </div>
 
                     {/* Chat Area */}
-                    <div className="flex-1 flex flex-col h-[500px] sm:h-auto">
-                        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                    <div className="flex-1 flex flex-col h-[60vh] sm:h-auto min-h-0">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
                             {dispute.messages.map((msg: any) => {
                                 const isMe = msg.user.id === user?.id
                                 const isAdminMsg = msg.user.isAdmin
@@ -317,7 +365,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                 </span>
                                             </div>
-                                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                                         </div>
                                     </div>
                                 )
@@ -327,7 +375,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
                         {/* Message Input */}
                         {canReply && (
-                            <div className="p-4 bg-black/20 border-t border-card-border">
+                            <div className="p-3 sm:p-4 bg-black/20 border-t border-card-border sticky bottom-0">
                                 <form onSubmit={handleSendMessage} className="flex gap-2">
                                     <input
                                         type="text"

@@ -92,7 +92,7 @@ router.get('/', async (req: AuthRequest, res) => {
         // Determine if there is a dispute for THIS item (or legacy order-level dispute)
         const relevantDisputes = [...item.disputes, ...order.disputes]
         const hasOpenDispute = relevantDisputes.some(d =>
-          ['open', 'seller_responded', 'escalated'].includes(d.status)
+          ['open', 'seller_responded', 'awaiting_buyer_confirmation', 'escalated'].includes(d.status)
         )
         const resolvedDispute = relevantDisputes.find(d =>
           ['resolved_by_seller', 'resolved_by_admin'].includes(d.status)

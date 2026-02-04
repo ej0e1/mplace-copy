@@ -817,6 +817,21 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 
                         // Check resolution first
                         if (isResolved) {
+                          if (!isWarrantyExpired) {
+                            return (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                                  ✓ Resolved
+                                </span>
+                                <button
+                                  onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
+                                  className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                                >
+                                  Report Issue
+                                </button>
+                              </div>
+                            )
+                          }
                           return (
                             <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
                               ✓ Resolved
@@ -1211,6 +1226,12 @@ function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => voi
       return {
         badgeClass: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
         label: '💬 Seller Responded'
+      }
+    }
+    if (status === 'awaiting_buyer_confirmation') {
+      return {
+        badgeClass: 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30',
+        label: '⏳ Awaiting Your Confirmation'
       }
     }
     if (status === 'escalated') {

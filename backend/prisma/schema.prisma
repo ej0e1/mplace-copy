@@ -38,6 +38,7 @@ enum TransactionType {
 enum DisputeStatus {
   open
   seller_responded
+  awaiting_buyer_confirmation
   escalated
   resolved_by_seller
   resolved_by_admin
@@ -292,6 +293,7 @@ model Dispute {
   reason      String
   status      DisputeStatus @default(open)
   resolution  String?
+  sellerResolvedAt DateTime? @map("seller_resolved_at")
   resolvedBy  String?      @map("resolved_by")
   resolvedAt  DateTime?    @map("resolved_at")
   createdAt   DateTime     @default(now()) @map("created_at")

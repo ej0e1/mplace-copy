@@ -46,7 +46,7 @@ export const deleteValidationService = {
                     },
                 },
                 status: {
-                    in: ['open', 'seller_responded', 'escalated'],
+                    in: ['open', 'seller_responded', 'awaiting_buyer_confirmation', 'escalated'],
                 },
             },
         })
