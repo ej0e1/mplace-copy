@@ -13,7 +13,8 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/:path*',
+        // Avoid overriding Next.js default static asset handling.
+        source: '/((?!_next/).*)',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
         ],
