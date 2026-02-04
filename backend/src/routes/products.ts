@@ -193,7 +193,6 @@ router.put(
     body('deliveryText').optional({ values: 'falsy' }).trim().isLength({ max: 500 }).escape(),
     body('regionText').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).escape(),
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
-    body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
     body('warrantyHours').optional().isInt({ min: 0, max: 87600 }),
     body('isActive').optional().isBoolean(),
     body('manualStock').optional().isInt({ min: 0, max: 999999 }),

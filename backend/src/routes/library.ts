@@ -60,11 +60,32 @@ router.get('/', async (req: AuthRequest, res) => {
         // Check if this is a manual delivery product
         const isManuallyDelivered = item.product.deliveryType === 'MANUAL'
 
+        // Determine item-level delivery status
+        let isDelivered = false
+        let itemDeliveredAt: Date | null = null
+
+        if (isManuallyDelivered) {
+          // For MANUAL: Default to order status logic
+          isDelivered = order.status === 'completed'
+          itemDeliveredAt = order.deliveredAt
+        } else {
+          // For AUTO: Delivered if keys are assigned
+          // Note: In some mixed orders, AUTO keys are delivered immediately even if order is 'pending_delivery'
+          isDelivered = keys.length >= item.quantity
+          itemDeliveredAt = keys.length > 0 ? (keys[0].soldAt || order.deliveredAt) : null
+
+          // Fallback: If order is completed, mark as delivered anyway (failsafe)
+          if (order.status === 'completed') {
+            isDelivered = true
+            if (!itemDeliveredAt) itemDeliveredAt = order.deliveredAt
+          }
+        }
+
         // Calculate Warranty Ends At (Backend Source of Truth)
         let warrantyEndsAt: Date | null = null
-        if (order.deliveredAt) {
+        if (itemDeliveredAt) {
           const warrantyHours = item.product.warrantyHours || 24
-          warrantyEndsAt = new Date(order.deliveredAt.getTime() + (warrantyHours * 60 * 60 * 1000))
+          warrantyEndsAt = new Date(itemDeliveredAt.getTime() + (warrantyHours * 60 * 60 * 1000))
         }
 
         // Determine if there is an OPEN dispute
@@ -88,7 +109,8 @@ router.get('/', async (req: AuthRequest, res) => {
           price: Number(item.price),
           quantity: item.quantity,
           purchaseDate: order.createdAt,
-          deliveredAt: order.deliveredAt,
+          deliveredAt: itemDeliveredAt,
+          isDelivered,
           deliveryContent: order.deliveryContent,
           deliveryType: item.product.deliveryType,
           isManuallyDelivered,

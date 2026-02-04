@@ -691,7 +691,7 @@ function LibraryTab() {
                     </div>
 
                     {/* Check Delivery Status */}
-                    {(item.orderStatus === 'completed' || item.status === 'completed' || item.deliveryStatus === 'DELIVERED' || item.deliveredAt) ? (
+                    {item.isDelivered ? (
                       <div>
                         <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg text-sm font-medium flex items-center gap-2 w-fit">
                           <CheckCircleIcon className="w-4 h-4" />
