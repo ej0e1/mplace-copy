@@ -26,6 +26,7 @@ import {
   XCircleIcon,
   ClockIcon,
   TruckIcon,
+  ShieldCheckIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -814,41 +815,56 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                         // Warranty Logic (Now using Backend Source of Truth)
                         const warrantyExpiresAt = item.warrantyEndsAt ? new Date(item.warrantyEndsAt) : null
                         const isWarrantyExpired = warrantyExpiresAt ? Date.now() > warrantyExpiresAt.getTime() : false
+                        const isWarrantyActive = !!warrantyExpiresAt && !isWarrantyExpired
+                        const daysLeft = warrantyExpiresAt
+                          ? Math.max(0, Math.ceil((warrantyExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                          : 0
+                        const isWarrantyNearExpiry = isWarrantyActive && daysLeft <= 3
+                        const warrantyLabel = warrantyExpiresAt
+                          ? `Warranty Active until ${warrantyExpiresAt.toLocaleDateString()} (${daysLeft} days left)`
+                          : null
+                        const warrantyBlock = isWarrantyActive && warrantyLabel ? (
+                          <div className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold leading-tight ${isWarrantyNearExpiry ? 'bg-amber-500/15 border-amber-400/40 text-amber-200 animate-pulse' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'}`}>
+                            <ShieldCheckIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                            <span className="break-words">{warrantyLabel}</span>
+                          </div>
+                        ) : null
 
                         // Check resolution first
                         if (isResolved) {
-                          if (!isWarrantyExpired) {
-                            return (
-                              <div className="flex items-center gap-2">
+                          return (
+                            <div className="flex flex-col items-end gap-2">
+                              <div className="flex items-center gap-2 flex-wrap justify-end">
                                 <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
                                   ✓ Resolved
                                 </span>
-                                <button
-                                  onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
-                                  className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
-                                >
-                                  Report Issue
-                                </button>
+                                {isWarrantyActive && (
+                                  <button
+                                    onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
+                                    className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                                  >
+                                    Report Issue
+                                  </button>
+                                )}
                               </div>
-                            )
-                          }
-                          return (
-                            <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
-                              ✓ Resolved
-                            </span>
+                              {warrantyBlock}
+                            </div>
                           )
                         }
 
                         // Check pending dispute (Using Backend Boolean)
                         if (item.hasOpenDispute) {
                           return (
-                            <button
-                              type="button"
-                              onClick={onOpenDisputes}
-                              className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30"
-                            >
-                              ⏳ Dispute Open
-                            </button>
+                            <div className="flex flex-col items-end gap-2">
+                              <button
+                                type="button"
+                                onClick={onOpenDisputes}
+                                className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30"
+                              >
+                                ⏳ Dispute Open
+                              </button>
+                              {warrantyBlock}
+                            </div>
                           )
                         }
 
@@ -868,16 +884,14 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                         }
 
                         return (
-                          <div className="text-right">
+                          <div className="flex flex-col items-end gap-2">
                             <button
                               onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
                               className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
                             >
                               Report Issue
                             </button>
-                            <p className="text-[10px] text-gray-500 mt-1">
-                              Warranty active until {warrantyExpiresAt?.toLocaleDateString()} {warrantyExpiresAt?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </p>
+                            {warrantyBlock}
                           </div>
                         )
                       })()}
