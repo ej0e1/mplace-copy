@@ -1,5 +1,6 @@
 'use client'
 
+// Marketplace homepage - root path renders marketplace directly
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
