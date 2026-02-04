@@ -85,7 +85,7 @@ router.get('/', async (req: AuthRequest, res) => {
         // Calculate Warranty Ends At (Backend Source of Truth)
         let warrantyEndsAt: Date | null = null
         if (itemDeliveredAt) {
-          const warrantyHours = item.product.warrantyHours || 24
+          const warrantyHours = item.warrantyHours ?? item.product.warrantyHours ?? 24
           warrantyEndsAt = new Date(itemDeliveredAt.getTime() + (warrantyHours * 60 * 60 * 1000))
         }
 

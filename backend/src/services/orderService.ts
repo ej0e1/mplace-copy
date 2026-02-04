@@ -82,6 +82,7 @@ export const orderService = {
                     price: product.price,
                     sellerId: product.sellerId,
                     deliveryType: product.deliveryType, // Important for logic
+                    warrantyHours: product.warrantyHours,
                     productTitle: product.title, // For error msgs or logging
                 })
             }
@@ -136,6 +137,7 @@ export const orderService = {
                                 productId: item.productId,
                                 quantity: item.quantity,
                                 price: item.price,
+                                warrantyHours: item.warrantyHours,
                             })),
                         },
                     },

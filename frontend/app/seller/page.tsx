@@ -1184,8 +1184,8 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
     }
   }
 
-  const openDeliverModal = (item: any, order: any) => {
-    setSelectedItem({ ...item, orderId: order.id })
+  const openDeliverModal = (item: any) => {
+    setSelectedItem(item)
     setDeliveryContent('')
     setShowDeliverModal(true)
   }
@@ -1246,62 +1246,54 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
         <div className="text-center py-12">Loading...</div>
       ) : orders.length > 0 ? (
         <div className="space-y-4">
-          {orders.map((order) => (
-            <div key={order.id} className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/50 transition-all">
+          {orders.map((item) => (
+            <div key={item.id} className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/50 transition-all">
               <div className="flex flex-col lg:flex-row justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-3">
                     <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 rounded-lg text-sm font-medium">
                       Pending Delivery
                     </span>
-                    <span className="text-sm text-gray-500">Order #{order.id.slice(0, 8)}</span>
+                    <span className="text-sm text-gray-500">Item #{item.id.slice(-6)}</span>
                   </div>
                   <div className="space-y-2">
+                    <p className="text-xl font-bold text-purple-300">
+                      {item.product?.title}
+                    </p>
                     <p className="text-gray-300">
                       <span className="text-gray-500">Buyer:</span>{' '}
-                      {order.buyer?.firstName} {order.buyer?.lastName} ({order.buyer?.email})
+                      {item.order?.buyer?.firstName} {item.order?.buyer?.lastName} ({item.order?.buyer?.email})
                     </p>
                     <p className="text-gray-300">
-                      <span className="text-gray-500">Items:</span>{' '}
-                      {order.items?.map((item: any) => item.product?.title).join(', ')}
+                      <span className="text-gray-500">Quantity:</span> {item.quantity}
                     </p>
                     <p className="text-gray-300">
-                      <span className="text-gray-500">Amount:</span>{' '}
-                      {formatCurrency(Number(order.totalAmount), currency)}
+                      <span className="text-gray-500">Price:</span>{' '}
+                      {formatCurrency(Number(item.price), currency)}
                     </p>
                     <p className="text-gray-500 text-sm">
-                      Ordered: {new Date(order.createdAt).toLocaleDateString()}
+                      Ordered: {new Date(item.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
-                <div className="mt-4 flex flex-col gap-3">
-                  {order.items?.filter((item: any) => item.product?.deliveryType === 'MANUAL' && !item.deliveryContent).map((item: any) => (
-                    <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-white/5 rounded-xl border border-card-border gap-4">
-                      <div>
-                        <p className="font-semibold text-purple-300">{item.product?.title}</p>
-                        <p className="text-xs text-gray-500">Quantity: {item.quantity}</p>
-                      </div>
-                      <button
-                        onClick={() => openDeliverModal(item, order)}
-                        disabled={deliveringId === item.id || cancellingId === order.id}
-                        className="w-full sm:w-auto px-6 py-2 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm"
-                      >
-                        <TruckIcon className="w-4 h-4" />
-                        Deliver Item
-                      </button>
-                    </div>
-                  ))}
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <button
+                    onClick={() => openCancelModal(item.order)}
+                    disabled={deliveringId === item.id || cancellingId === item.orderId}
+                    className="w-full sm:w-auto px-4 py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <XMarkIcon className="w-5 h-5" />
+                    Cancel Order
+                  </button>
+                  <button
+                    onClick={() => openDeliverModal(item)}
+                    disabled={deliveringId === item.id || cancellingId === item.orderId}
+                    className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <TruckIcon className="w-5 h-5" />
+                    Deliver Item
+                  </button>
 
-                  <div className="flex justify-end mt-2">
-                    <button
-                      onClick={() => openCancelModal(order)}
-                      disabled={!!deliveringId || cancellingId === order.id}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors flex items-center gap-1"
-                    >
-                      <XMarkIcon className="w-4 h-4" />
-                      Cancel & Refund Entire Order
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1315,7 +1307,7 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
       )}
 
       {/* Delivery Content Modal */}
-      {showDeliverModal && selectedOrder && (
+      {showDeliverModal && selectedItem && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass rounded-2xl p-6 border border-card-border max-w-lg w-full">
             <h3 className="text-xl font-bold mb-4">Deliver: {selectedItem.product?.title}</h3>

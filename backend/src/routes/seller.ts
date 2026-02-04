@@ -243,43 +243,50 @@ router.get('/orders', async (req: AuthRequest, res) => {
   }
 })
 
-// Get seller's pending manual delivery orders
+// Get seller's pending manual delivery items (flattened)
 router.get('/manual-orders', async (req: AuthRequest, res) => {
   try {
-    const orders = await prisma.order.findMany({
+    const items = await prisma.orderItem.findMany({
       where: {
-        sellerId: req.userId!,
-        status: 'pending_delivery',
+        deliveryContent: null,
+        product: {
+          sellerId: req.userId!,
+          deliveryType: 'MANUAL',
+        },
+        order: {
+          status: { in: ['pending_delivery', 'completed'] } // Items can be pending even if order is partially completed
+        }
       },
       include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                title: true,
-                imageUrl: true,
-                deliveryType: true,
-              },
-            },
-          },
-        },
-        buyer: {
+        product: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
+            title: true,
+            imageUrl: true,
+            deliveryType: true,
+            price: true,
           },
         },
+        order: {
+          include: {
+            buyer: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          }
+        }
       },
       orderBy: { createdAt: 'desc' },
     })
 
-    res.json(orders)
+    res.json(items)
   } catch (error) {
     console.error('Get manual orders error:', error)
-    res.status(500).json({ error: 'Failed to fetch manual orders' })
+    res.status(500).json({ error: 'Failed to fetch manual items' })
   }
 })
 

@@ -213,6 +213,7 @@ model OrderItem {
   productId String   @map("product_id")
   quantity  Int
   price     Decimal  @db.Decimal(10, 2)
+  warrantyHours Int     @default(24) @map("warranty_hours")
   deliveryContent String? @map("delivery_content")
   createdAt DateTime @default(now()) @map("created_at")
 
