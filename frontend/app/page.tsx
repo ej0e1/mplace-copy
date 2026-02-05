@@ -171,17 +171,18 @@ export default function MarketplacePage() {
     <div className="min-h-screen bg-background text-white relative z-10">
       <Navigation />
 
+      {showAnnouncement && (
+        <div className="w-full bg-card/80 border-b border-card-border/60 px-4 sm:px-6 py-3 text-sm text-gray-300 backdrop-blur">
+          <div className="flex items-center justify-center gap-3">
+            <GiftIcon className="w-4 h-4 text-gray-400" />
+            <span className="font-medium">{announcementMessage}</span>
+          </div>
+        </div>
+      )}
+
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
-        {/* Announcement + Category Navigation */}
+        {/* Category Navigation */}
         <div className="mb-6 flex flex-col gap-4">
-          {showAnnouncement && (
-            <div className="w-full -mx-4 sm:-mx-6">
-              <div className="w-full flex items-center justify-center gap-3 bg-card/80 border-y border-card-border/60 px-4 sm:px-6 py-3 text-sm text-gray-300 backdrop-blur">
-                <GiftIcon className="w-4 h-4 text-gray-400" />
-                <span className="font-medium">{announcementMessage}</span>
-              </div>
-            </div>
-          )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="inline-flex items-center gap-1 overflow-x-auto scrollbar-hide rounded-xl border border-card-border/60 bg-card/80 px-2 py-1.5 shadow-sm backdrop-blur">
               {displayCategories.map((c: any) => (
