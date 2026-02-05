@@ -30,12 +30,6 @@ export default function Navigation() {
   const { openLogin, openRegister } = useUIStore()
   const { search, setSearch } = useSearchStore()
 
-  // Helper to check if we are in a dashboard/management area
-  const isDashboardArea = pathname?.startsWith('/dashboard') ||
-    pathname?.startsWith('/seller') ||
-    pathname?.startsWith('/admin')
-
-  const isInDashboard = pathname?.startsWith('/dashboard')
   const isHomePage = pathname === '/'
 
   // Mark as mounted after component loads
@@ -130,35 +124,20 @@ export default function Navigation() {
 
             {/* Desktop-only Auth/User Info */}
             <div className="hidden md:flex items-center gap-4 pl-2 border-l border-card-white/5">
-              {user ? (
-                <>
-                  {isDashboardArea && (
-                    <div className="flex items-center gap-4 pl-2">
-                      <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
-                      <button
-                        onClick={clearAuth}
-                        className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-card-border rounded-lg hover:border-gray-500 transition-all"
-                      >
-                        Logout
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={openLogin}
-                    className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
-                  >
-                    Login
-                  </button>
-                  <button
-                    onClick={openRegister}
-                    className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
-                  >
-                    Register
-                  </button>
-                </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={openLogin}
+                  className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
+                >
+                  Login
+                </button>
+                <button
+                  onClick={openRegister}
+                  className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
+                >
+                  Register
+                </button>
+              </div>
               )}
             </div>
 
@@ -198,7 +177,8 @@ export default function Navigation() {
                     Dashboard
                   </Link>
 
-                  {isDashboardArea && (
+                  {/* Dashboard links only for authenticated users */}
+                  {pathname?.startsWith('/dashboard') || pathname?.startsWith('/seller') || pathname?.startsWith('/admin') ? (
                     <>
                       {user.isSeller && (
                         <Link
@@ -235,22 +215,8 @@ export default function Navigation() {
                           Admin Panel
                         </Link>
                       )}
-                      {!isInDashboard && (
-                        <div className="mt-4 pt-4 border-t border-card-border">
-                          <p className="text-sm text-gray-500 px-4 mb-3 truncate">{user?.email}</p>
-                          <button
-                            onClick={() => {
-                              clearAuth()
-                              setMobileMenuOpen(false)
-                            }}
-                            className="w-full text-left px-4 py-3 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-red-900/10 rounded-lg transition-colors"
-                          >
-                            Sign out
-                          </button>
-                        </div>
-                      )}
                     </>
-                  )}
+                  ) : null}
                 </>
               ) : (
                 <>
