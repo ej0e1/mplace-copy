@@ -24,7 +24,7 @@ export default function Navigation() {
   const pathname = usePathname()
   const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { user, clearAuth } = useAuthStore()
+  const { user } = useAuthStore()
   const { getItemCount } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { openLogin, openRegister } = useUIStore()
@@ -124,20 +124,21 @@ export default function Navigation() {
 
             {/* Desktop-only Auth/User Info */}
             <div className="hidden md:flex items-center gap-4 pl-2 border-l border-card-white/5">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={openLogin}
-                  className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
-                >
-                  Login
-                </button>
-                <button
-                  onClick={openRegister}
-                  className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
-                >
-                  Register
-                </button>
-              </div>
+              {!user && (
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={openLogin}
+                    className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
+                  >
+                    Login
+                  </button>
+                  <button
+                    onClick={openRegister}
+                    className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
+                  >
+                    Register
+                  </button>
+                </div>
               )}
             </div>
 
