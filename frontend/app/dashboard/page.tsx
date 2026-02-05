@@ -210,7 +210,7 @@ export default function DashboardPage() {
             <p className="text-gray-500 text-sm sm:text-lg">{user?.email}</p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-end gap-3 w-full sm:w-auto">
             {user?.isSeller && (
               <Link
                 href="/seller"
