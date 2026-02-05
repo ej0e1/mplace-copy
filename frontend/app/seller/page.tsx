@@ -36,7 +36,8 @@ import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
-  const { user } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
+  const clearAuth = useAuthStore((state) => state.clearAuth)
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
