@@ -223,12 +223,12 @@ export default function DashboardPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm ${activeTab === tab.id
                     ? 'bg-accent-cyan text-black'
                     : 'text-gray-400 hover:text-white hover:bg-card'
                     }`}
                 >
-                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
                 </button>
@@ -1271,79 +1271,79 @@ function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => voi
             return (
               <div key={dispute.id} className={`glass rounded-2xl p-6 border ${isResolved ? 'border-green-500/30' : 'border-card-border'
                 }`}>
-              {/* Header */}
-              <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
-                <div>
-                  <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
-                  {dispute.orderItem?.product ? (
-                    <p className="text-sm text-gray-400">{dispute.orderItem.product.title}</p>
-                  ) : dispute.order?.items?.[0]?.product && (
-                    <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
-                  )}
-                </div>
-                <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${statusStyles.badgeClass}`}>
-                  {statusStyles.label}
-                </span>
-              </div>
-
-              {/* Your Issue */}
-              <div className="mb-4 p-4 bg-white/5 rounded-lg border border-card-border">
-                <p className="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wide">Your Issue</p>
-                <p className="text-gray-300">{dispute.reason}</p>
-              </div>
-
-              {/* Resolution - Prominent display when resolved */}
-              {isResolved && (
-                <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/30">
-                  <div className="flex items-center gap-2 mb-2">
-                    <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <p className="text-sm font-semibold text-green-400 uppercase tracking-wide">Resolution</p>
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
+                  <div>
+                    <p className="font-semibold text-lg">Order #{dispute.orderId.slice(0, 8)}</p>
+                    {dispute.orderItem?.product ? (
+                      <p className="text-sm text-gray-400">{dispute.orderItem.product.title}</p>
+                    ) : dispute.order?.items?.[0]?.product && (
+                      <p className="text-sm text-gray-400">{dispute.order.items[0].product.title}</p>
+                    )}
                   </div>
-                  <p className="text-green-300 mb-2">
-                    {dispute.resolution || 'This dispute has been reviewed and resolved.'}
-                  </p>
-                  {dispute.resolvedAt && (
-                    <p className="text-xs text-green-400/70">
-                      Resolved on {new Date(dispute.resolvedAt).toLocaleDateString()} at {new Date(dispute.resolvedAt).toLocaleTimeString()}
-                    </p>
-                  )}
+                  <span className={`px-4 py-2 rounded-lg text-sm font-medium h-fit ${statusStyles.badgeClass}`}>
+                    {statusStyles.label}
+                  </span>
                 </div>
-              )}
 
-              {/* Pending message for open disputes */}
-              {dispute.status === 'open' && (
-                <div className="p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
-                  <div className="flex items-center gap-2">
-                    <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <p className="text-sm text-yellow-300">
-                      Your dispute is being reviewed. We'll respond within 24-48 hours.
+                {/* Your Issue */}
+                <div className="mb-4 p-4 bg-white/5 rounded-lg border border-card-border">
+                  <p className="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wide">Your Issue</p>
+                  <p className="text-gray-300">{dispute.reason}</p>
+                </div>
+
+                {/* Resolution - Prominent display when resolved */}
+                {isResolved && (
+                  <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <p className="text-sm font-semibold text-green-400 uppercase tracking-wide">Resolution</p>
+                    </div>
+                    <p className="text-green-300 mb-2">
+                      {dispute.resolution || 'This dispute has been reviewed and resolved.'}
                     </p>
+                    {dispute.resolvedAt && (
+                      <p className="text-xs text-green-400/70">
+                        Resolved on {new Date(dispute.resolvedAt).toLocaleDateString()} at {new Date(dispute.resolvedAt).toLocaleTimeString()}
+                      </p>
+                    )}
                   </div>
-                </div>
-              )}
-
-              <div className="mt-4 flex justify-end">
-                <button
-                  onClick={() => onSelectDispute(dispute.id)}
-                  className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
-                >
-                  View Details / Reply
-                </button>
-              </div>
-
-              {/* Footer */}
-              <div className="flex justify-between items-center mt-4 pt-4 border-t border-card-border text-sm text-gray-500">
-                <span>Submitted: {new Date(dispute.createdAt).toLocaleDateString()}</span>
-                {dispute.seller && (
-                  <span>Seller: {dispute.seller.firstName} {dispute.seller.lastName}</span>
                 )}
+
+                {/* Pending message for open disputes */}
+                {dispute.status === 'open' && (
+                  <div className="p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <p className="text-sm text-yellow-300">
+                        Your dispute is being reviewed. We'll respond within 24-48 hours.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-4 flex justify-end">
+                  <button
+                    onClick={() => onSelectDispute(dispute.id)}
+                    className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
+                  >
+                    View Details / Reply
+                  </button>
+                </div>
+
+                {/* Footer */}
+                <div className="flex justify-between items-center mt-4 pt-4 border-t border-card-border text-sm text-gray-500">
+                  <span>Submitted: {new Date(dispute.createdAt).toLocaleDateString()}</span>
+                  {dispute.seller && (
+                    <span>Seller: {dispute.seller.firstName} {dispute.seller.lastName}</span>
+                  )}
+                </div>
               </div>
-            </div>
-          )
+            )
           })}
         </div>
       ) : (
