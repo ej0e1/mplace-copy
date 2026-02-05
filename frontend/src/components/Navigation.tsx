@@ -132,7 +132,7 @@ export default function Navigation() {
             <div className="hidden md:flex items-center gap-4 pl-2 border-l border-card-white/5">
               {user ? (
                 <>
-                  {isDashboardArea && !isInDashboard && (
+                  {isDashboardArea && (
                     <div className="flex items-center gap-4 pl-2">
                       <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
                       <button
