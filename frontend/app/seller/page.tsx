@@ -36,8 +36,8 @@ import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
-  const user = useAuthStore((state) => state.user)
-  const clearAuth = useAuthStore((state) => state.clearAuth)
+  const authStore = useAuthStore()
+  const user = authStore.user
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
@@ -102,7 +102,7 @@ export default function SellerDashboardPage() {
             </Link>
             <button
               onClick={() => {
-                clearAuth()
+                authStore.clearAuth()
                 router.push('/')
               }}
               className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-red-500/50 rounded-lg text-sm font-medium text-gray-300 hover:text-red-400 transition-all shadow-sm"
