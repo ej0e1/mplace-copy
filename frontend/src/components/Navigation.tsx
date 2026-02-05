@@ -36,6 +36,7 @@ export default function Navigation() {
     pathname?.startsWith('/admin')
 
   const isInDashboard = pathname?.startsWith('/dashboard')
+  const isHomePage = pathname === '/'
 
   // Mark as mounted after component loads
   useEffect(() => {
@@ -91,7 +92,7 @@ export default function Navigation() {
           </div>
 
           {/* Center Section: Search Bar */}
-          {!isInDashboard && (
+          {isHomePage && (
             <div className="hidden lg:flex flex-1 justify-center max-w-sm">
               <div className="relative w-full">
                 <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
