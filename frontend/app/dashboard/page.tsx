@@ -200,11 +200,35 @@ export default function DashboardPage() {
         )}
 
         {/* Welcome Section */}
-        <div className="mb-6 sm:mb-8 animate-fade-in">
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">
-            My Account
-          </h1>
-          <p className="text-gray-500 text-sm sm:text-lg">{user?.email}</p>
+        <div className="mb-6 sm:mb-8 animate-fade-in flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">
+              My Account
+            </h1>
+            <p className="text-gray-500 text-sm sm:text-lg">{user?.email}</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {user?.isSeller && (
+              <Link
+                href="/seller"
+                className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-gray-500 rounded-lg text-sm font-medium text-gray-300 hover:text-white transition-all shadow-sm"
+              >
+                <BuildingStorefrontIcon className="w-4 h-4 text-accent-cyan" />
+                <span>Switch to seller</span>
+              </Link>
+            )}
+            <button
+              onClick={() => {
+                clearAuth()
+                router.push('/')
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-red-500/50 rounded-lg text-sm font-medium text-gray-300 hover:text-red-400 transition-all shadow-sm"
+            >
+              <ArrowRightOnRectangleIcon className="w-4 h-4 text-red-400" />
+              <span>Sign out</span>
+            </button>
+          </div>
         </div>
 
         {/* Modern Tabs - Scrollable on Mobile */}
