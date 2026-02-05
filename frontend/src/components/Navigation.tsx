@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useSearchStore } from '@/src/store/search'
 import {
   Squares2X2Icon,
   ShoppingCartIcon,
@@ -11,6 +12,7 @@ import {
   BuildingStorefrontIcon,
   ShieldCheckIcon,
   SparklesIcon,
+  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline'
 import { useAuthStore } from '@/src/store/auth'
 import { useUIStore } from '@/src/store/ui'
@@ -26,6 +28,7 @@ export default function Navigation() {
   const { getItemCount } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { openLogin, openRegister } = useUIStore()
+  const { search, setSearch } = useSearchStore()
 
   // Helper to check if we are in a dashboard/management area
   const isDashboardArea = pathname?.startsWith('/dashboard') ||
@@ -63,15 +66,16 @@ export default function Navigation() {
     <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
       <div className="container mx-auto px-4 sm:px-6 py-4">
         <div className="flex items-center justify-between gap-4">
-          {/* Logo & Primary Links */}
-          <div className="flex items-center gap-8 lg:gap-12">
+
+          {/* Left Section: Logo & Primary Links */}
+          <div className="flex items-center gap-6 lg:gap-10 min-w-fit">
             <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2 shrink-0">
               <SparklesIcon className="w-5 h-5 text-accent-cyan" />
               Marketplace
             </Link>
 
-            {/* Primary Navigation - Desktop (Stay near logo) */}
-            <nav className="hidden md:flex items-center gap-6">
+            {/* Primary Navigation - Desktop Links */}
+            <nav className="hidden md:flex items-center gap-5">
               <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
                 Browse
               </Link>
@@ -84,94 +88,92 @@ export default function Navigation() {
             </nav>
           </div>
 
-          {/* Secondary Navigation - Desktop */}
-          <nav className="hidden md:flex items-center gap-6">
-            {user ? (
-              <>
-                {isDashboardArea && (
-                  <>
-                    {user.isSeller && (
-                      <Link href="/seller" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
-                        <BuildingStorefrontIcon className="w-4 h-4" />
-                        <span>Seller</span>
-                      </Link>
+          {/* Center Section: Search Bar */}
+          <div className="hidden lg:flex flex-1 justify-center max-w-xl">
+            <div className="relative w-full">
+              <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
+              <input
+                type="text"
+                placeholder="Search products..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
+              />
+            </div>
+          </div>
+
+          {/* Right Section: Secondary Navigation & Cart */}
+          <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
+            <div className="hidden md:flex items-center gap-4">
+              <CurrencyDropdown />
+
+              {user ? (
+                <>
+                  <button
+                    onClick={openDrawer}
+                    className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
+                  >
+                    <ShoppingCartIcon className="w-5 h-5" />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
+                        {cartCount}
+                      </span>
                     )}
-                    <button
-                      onClick={openDrawer}
-                      className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2 relative"
-                    >
-                      <ShoppingCartIcon className="w-4 h-4" />
-                      <span>Cart</span>
-                      {cartCount > 0 && (
-                        <span className="absolute -top-2 -right-3 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                          {cartCount}
-                        </span>
-                      )}
-                    </button>
-                    {user.isAdmin && (
-                      <Link href="/admin" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
-                        <ShieldCheckIcon className="w-4 h-4" />
-                        <span>Admin</span>
-                      </Link>
-                    )}
-                  </>
-                )}
+                  </button>
 
-                <CurrencyDropdown />
+                  {isDashboardArea && (
+                    <div className="flex items-center gap-4 pl-4 border-l border-card-border">
+                      <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
+                      <button
+                        onClick={clearAuth}
+                        className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-card-border rounded-lg hover:border-gray-500 transition-all"
+                      >
+                        Logout
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={openLogin}
+                    className="px-4 py-1.5 text-sm font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
+                  >
+                    Login
+                  </button>
+                  <button
+                    onClick={openRegister}
+                    className="px-4 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-sm font-semibold transition-all"
+                  >
+                    Register
+                  </button>
+                </div>
+              )}
+            </div>
 
-                {isDashboardArea && (
-                  <div className="flex items-center gap-4 pl-4 border-l border-card-border">
-                    <span className="text-sm text-gray-500 hidden lg:block max-w-[150px] truncate">{user?.email}</span>
-                    <button
-                      onClick={clearAuth}
-                      className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white border border-card-border rounded-lg hover:border-gray-500 transition-all"
-                    >
-                      Logout
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <CurrencyDropdown />
+            {/* Mobile Actions Container */}
+            <div className="flex items-center gap-2 md:hidden">
+              {user && isDashboardArea && (
                 <button
-                  onClick={openLogin}
-                  className="px-4 py-2 text-sm font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all flex items-center gap-2"
+                  onClick={openDrawer}
+                  className="relative p-2 text-gray-400 hover:text-white transition-colors"
                 >
-                  Login
+                  <ShoppingCartIcon className="w-6 h-6" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                      {cartCount}
+                    </span>
+                  )}
                 </button>
-                <button
-                  onClick={openRegister}
-                  className="px-4 py-2 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-sm font-semibold transition-all flex items-center gap-2"
-                >
-                  Create Account
-                </button>
-              </>
-            )}
-          </nav>
-
-          {/* Mobile Menu Button Area */}
-          <div className="flex items-center gap-3 md:hidden">
-            {user && isDashboardArea && (
+              )}
               <button
-                onClick={openDrawer}
-                className="relative p-2 text-gray-400 hover:text-white transition-colors"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="p-2 text-gray-400 hover:text-white transition-colors"
+                aria-label="Toggle menu"
               >
-                <ShoppingCartIcon className="w-6 h-6" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                    {cartCount}
-                  </span>
-                )}
+                {mobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
               </button>
-            )}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-gray-400 hover:text-white transition-colors"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
-            </button>
+            </div>
           </div>
         </div>
 

@@ -15,6 +15,8 @@ import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
 import { useCategoryStore } from '@/src/store/category'
 
+import { useSearchStore } from '@/src/store/search'
+
 interface Product {
   id: string
   title: string
@@ -51,7 +53,7 @@ export default function MarketplacePage() {
   const [products, setProducts] = useState<Product[]>([])
   const { categories, fetchCategories } = useCategoryStore()
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
-  const [search, setSearch] = useState('')
+  const { search } = useSearchStore()
   const [sort, setSort] = useState('popular')
   const [loading, setLoading] = useState(true)
   const [convertedPrices, setConvertedPrices] = useState<{ [key: string]: number }>({})
@@ -227,19 +229,6 @@ export default function MarketplacePage() {
           </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="mb-8">
-          <div className="relative max-w-md">
-            <MagnifyingGlassIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-500" />
-            <input
-              type="text"
-              placeholder="Search products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500"
-            />
-          </div>
-        </div>
 
         {/* Products Grid */}
         {loading ? (
