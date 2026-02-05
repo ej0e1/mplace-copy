@@ -87,12 +87,12 @@ export default function SellerDashboardPage() {
       <Navigation />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
-        <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mb-6 sm:mb-8 flex flex-col items-start gap-4">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
             Seller Dashboard
           </h1>
 
-          <div className="flex items-center justify-end gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
               className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-gray-500 rounded-lg text-sm font-medium text-gray-300 hover:text-white transition-all shadow-sm"
