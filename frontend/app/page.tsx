@@ -175,19 +175,21 @@ export default function MarketplacePage() {
         {/* Announcement + Category Navigation */}
         <div className="mb-6 flex flex-col gap-4">
           {showAnnouncement && (
-            <div className="w-full flex items-center justify-center gap-3 rounded-xl bg-card/80 px-4 py-3 text-sm text-gray-300">
-              <GiftIcon className="w-4 h-4 text-gray-400" />
-              <span className="font-medium">{announcementMessage}</span>
+            <div className="w-full -mx-4 sm:-mx-6">
+              <div className="w-full flex items-center justify-center gap-3 bg-card/80 border-y border-card-border/60 px-4 sm:px-6 py-3 text-sm text-gray-300 backdrop-blur">
+                <GiftIcon className="w-4 h-4 text-gray-400" />
+                <span className="font-medium">{announcementMessage}</span>
+              </div>
             </div>
           )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide rounded-3xl border border-card-border bg-card/90 px-4 py-2">
+            <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide rounded-2xl border border-card-border/60 bg-card/80 px-3 py-2 shadow-sm backdrop-blur">
               {displayCategories.map((c: any) => (
                 <button
                   key={c.slug}
                   onClick={() => setSelectedCategory(c.slug)}
                   className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
-                    ? 'bg-card-border text-white'
+                    ? 'bg-card-border text-white shadow-sm ring-1 ring-accent-cyan/20'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
                     }`}
                 >
