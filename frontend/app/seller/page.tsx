@@ -92,7 +92,7 @@ export default function SellerDashboardPage() {
             Seller Dashboard
           </h1>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-end gap-3 w-full sm:w-auto">
             <Link
               href="/dashboard"
               className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-gray-500 rounded-lg text-sm font-medium text-gray-300 hover:text-white transition-all shadow-sm"
