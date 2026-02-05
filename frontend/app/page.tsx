@@ -183,14 +183,14 @@ export default function MarketplacePage() {
             </div>
           )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide rounded-2xl border border-card-border/60 bg-card/80 px-3 py-2 shadow-sm backdrop-blur">
+            <div className="inline-flex items-center gap-1 overflow-x-auto scrollbar-hide rounded-xl border border-card-border/60 bg-card/80 px-2 py-1.5 shadow-sm backdrop-blur">
               {displayCategories.map((c: any) => (
                 <button
                   key={c.slug}
                   onClick={() => setSelectedCategory(c.slug)}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
-                    ? 'bg-card-border text-white shadow-sm ring-1 ring-accent-cyan/20'
-                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                  className={`rounded-md px-2.5 py-1 text-xs font-normal transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
+                    ? 'bg-card-border/60 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
                     }`}
                 >
                   {c.name}
