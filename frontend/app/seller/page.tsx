@@ -105,12 +105,12 @@ export default function SellerDashboardPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base ${activeTab === tab.id
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm ${activeTab === tab.id
                     ? 'bg-accent-cyan text-black'
                     : 'text-gray-400 hover:text-white hover:bg-card'
                     }`}
                 >
-                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
                   {'badge' in tab && (tab.badge as number) > 0 && (
