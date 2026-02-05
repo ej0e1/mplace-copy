@@ -51,7 +51,7 @@ export default function Navigation() {
   if (!mounted) {
     return (
       <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+        <div className="container mx-auto px-4 sm:px-6 max-w-7xl py-2.5 flex items-center justify-between gap-4">
           <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-accent-cyan" />
             Marketplace
@@ -66,23 +66,23 @@ export default function Navigation() {
 
   return (
     <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container mx-auto px-4 sm:px-6 py-4">
+      <div className="container mx-auto px-4 sm:px-6 max-w-7xl py-2.5">
         <div className="flex items-center justify-between gap-4">
 
           {/* Left Section: Logo & Primary Links */}
           <div className="flex items-center gap-6 lg:gap-10 min-w-fit">
-            <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2 shrink-0">
-              <SparklesIcon className="w-5 h-5 text-accent-cyan" />
+            <Link href="/" className="text-base sm:text-lg font-bold text-gradient-cyan flex items-center gap-2 shrink-0">
+              <SparklesIcon className="w-4 h-4 sm:w-5 sm:h-5 text-accent-cyan" />
               Marketplace
             </Link>
 
             {/* Primary Navigation - Desktop Links */}
             <nav className="hidden md:flex items-center gap-5">
-              <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
+              <Link href="/" className="text-[13px] text-gray-400 hover:text-white transition-colors font-medium">
                 Browse
               </Link>
               {user && (
-                <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
+                <Link href="/dashboard" className="text-[13px] text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
                   <Squares2X2Icon className="w-4 h-4" />
                   <span>Dashboard</span>
                 </Link>
@@ -92,15 +92,15 @@ export default function Navigation() {
 
           {/* Center Section: Search Bar */}
           {!isInDashboard && (
-            <div className="hidden lg:flex flex-1 justify-center max-w-xl">
+            <div className="hidden lg:flex flex-1 justify-center max-w-sm">
               <div className="relative w-full">
-                <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
                 <input
                   type="text"
                   placeholder="Search products..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
+                  className="w-full pl-9 pr-4 py-1.5 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-[13px] text-white placeholder-gray-500 transition-all font-normal"
                 />
               </div>
             </div>
@@ -141,13 +141,13 @@ export default function Navigation() {
                 <div className="flex items-center gap-3">
                   <button
                     onClick={openLogin}
-                    className="px-4 py-1.5 text-sm font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
+                    className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
                   >
                     Login
                   </button>
                   <button
                     onClick={openRegister}
-                    className="px-4 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-sm font-semibold transition-all"
+                    className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
                   >
                     Register
                   </button>
