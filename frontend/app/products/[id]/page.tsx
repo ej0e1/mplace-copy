@@ -79,7 +79,7 @@ export default function ProductDetailPage() {
       setProduct(res.data)
     } catch (error) {
       console.error('Failed to fetch product:', error)
-      router.push('/marketplace')
+      router.push('/')
     } finally {
       setLoading(false)
     }
@@ -152,7 +152,7 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back Button */}
         <Link
-          href="/marketplace"
+          href="/"
           className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
         >
           <span className="text-lg">←</span>

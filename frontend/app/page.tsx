@@ -1,11 +1,10 @@
 'use client'
 
-// Marketplace homepage - root path renders marketplace directly
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon } from '@heroicons/react/24/outline'
+import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
@@ -165,39 +164,49 @@ export default function MarketplacePage() {
 
   const displayCategories = [ALL_CATEGORY, ...categories]
   const isLowStock = (stock: number) => stock > 0 && stock < 10
+  const [showAnnouncement] = useState(true)
+  const announcementMessage = 'Referral system is live! Earn 50% lifetime share!'
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
       <Navigation />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
-        {/* Category Navigation */}
-        <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto scrollbar-hide pb-2 sm:pb-0">
-            {displayCategories.map((c: any) => (
-              <button
-                key={c.slug}
-                onClick={() => setSelectedCategory(c.slug)}
-                className={`px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap border ${selectedCategory === c.slug
-                  ? 'bg-accent-cyan text-black border-accent-cyan'
-                  : 'text-gray-400 hover:text-white border-card-border hover:border-gray-500 bg-card'
-                  }`}
+        {/* Announcement + Category Navigation */}
+        <div className="mb-6 flex flex-col gap-4">
+          {showAnnouncement && (
+            <div className="w-full flex items-center justify-center gap-3 rounded-xl bg-card/80 px-4 py-3 text-sm text-gray-300">
+              <GiftIcon className="w-4 h-4 text-gray-400" />
+              <span className="font-medium">{announcementMessage}</span>
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide rounded-3xl border border-card-border bg-card/90 px-4 py-2">
+              {displayCategories.map((c: any) => (
+                <button
+                  key={c.slug}
+                  onClick={() => setSelectedCategory(c.slug)}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
+                    ? 'bg-card-border text-white'
+                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                    }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-gray-500">{products.length} products</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="px-3 py-2 text-sm bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan text-white"
               >
-                {c.name}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-500">{products.length} products</span>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              className="px-3 py-2 text-sm bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan text-white"
-            >
-              <option value="popular">Popular</option>
-              <option value="price_low">Price: Low to High</option>
-              <option value="price_high">Price: High to Low</option>
-            </select>
+                <option value="popular">Popular</option>
+                <option value="price_low">Price: Low to High</option>
+                <option value="price_high">Price: High to Low</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -221,39 +230,36 @@ export default function MarketplacePage() {
         ) : products.length === 0 ? (
           <div className="text-center py-12 text-gray-400">No products found</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-4">
             {products.map((product) => (
               <div
                 key={product.id}
                 onClick={() => router.push(`/products/${product.id}`)}
-                className="glass-hover rounded-xl overflow-hidden group cursor-pointer"
+                className="glass-hover rounded-xl overflow-hidden group cursor-pointer relative flex h-[160px] flex-col"
               >
-                {/* Product Image */}
-                <div className="aspect-square bg-gradient-to-br from-gray-900 to-gray-800 flex items-center justify-center p-6">
-                  {product.imageUrl ? (
-                    <img
-                      src={product.imageUrl}
-                      alt={product.title}
-                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <ShoppingBagIcon className="w-20 h-20 text-gray-600" />
-                  )}
-                </div>
-
-                {/* Product Info */}
-                <div className="p-5 space-y-3">
-                  {/* Title */}
-                  <h3 className="font-semibold text-base line-clamp-2 text-white leading-tight group-hover:text-accent-cyan transition-colors">
-                    {product.title}
-                  </h3>
-
-                  {/* Price and Category */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex flex-col">
+                <div className="flex h-full flex-col p-3">
+                  {/* Top Row: Image + Title + Price */}
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-gray-900 to-gray-800">
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.title}
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <ShoppingBagIcon className="w-5 h-5 text-gray-600" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-sm line-clamp-2 text-white leading-tight group-hover:text-accent-cyan transition-colors">
+                        {product.title}
+                      </h3>
+                    </div>
+                    <div className="shrink-0 flex flex-col items-end">
                       {convertedPrices[product.id] !== undefined ? (
                         <>
-                          <span className="text-xl font-bold text-accent-cyan">
+                          <span className="text-base font-bold text-accent-cyan">
                             {formatCurrency(convertedPrices[product.id], buyerCurrency)}
                           </span>
                           {product.seller?.preferredCurrency &&
@@ -264,61 +270,63 @@ export default function MarketplacePage() {
                             )}
                         </>
                       ) : (
-                        <span className="text-xl font-bold text-accent-cyan">
+                        <span className="text-base font-bold text-accent-cyan">
                           {formatCurrency(Number(product.price), product.seller?.preferredCurrency || 'USD')}
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="text-xs text-gray-400 font-medium px-2 py-1 bg-card-border/50 rounded">
-                        {getCategoryDisplayName(product.category.slug)}
-                      </span>
-                    </div>
                   </div>
 
-                  {/* Seller */}
-                  <div className="text-xs text-gray-500">
-                    by{' '}
-                    <Link
-                      href={`/sellers/${product.seller.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className={`transition-colors ${product.seller.isAdmin
-                        ? 'text-amber-400 font-semibold drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                        : 'hover:text-accent-cyan'
-                        }`}
-                    >
-                      {product.seller.firstName} {product.seller.lastName}
-                    </Link>
+                  {/* Category */}
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span className="text-xs text-gray-400 font-medium px-2 py-1 bg-card-border/50 rounded">
+                      {getCategoryDisplayName(product.category.slug)}
+                    </span>
                   </div>
 
-                  {/* Stock */}
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-card-border">
+                  {/* Seller and Rating */}
+                  <div className="mt-1 flex items-center gap-3 text-xs text-gray-500">
+                    <span>
+                      by{' '}
+                      <Link
+                        href={`/sellers/${product.seller.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`transition-colors ${product.seller.isAdmin
+                          ? 'text-amber-400 font-semibold drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
+                          : 'hover:text-accent-cyan'
+                          }`}
+                      >
+                        {product.seller.firstName} {product.seller.lastName}
+                      </Link>
+                    </span>
                     <div className="flex items-center gap-1.5 text-gray-400">
                       <StarIcon className="w-4 h-4 text-accent-yellow fill-accent-yellow" />
                       <span>0.0</span>
                     </div>
+                  </div>
+
+                  {/* Bottom Row: Stock + Add Button */}
+                  <div className="mt-auto flex items-center justify-between text-xs pt-2 border-t border-card-border">
                     <div className={`flex items-center gap-1.5 font-medium ${isLowStock(product.stock) ? 'text-accent-yellow' : 'text-gray-400'}`}>
                       <EyeIcon className="w-4 h-4" />
                       <span>{product.stock} in stock</span>
                     </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleAddToCart(product)
+                      }}
+                      disabled={product.stock === 0 || !user}
+                      className="bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-black font-semibold py-2 px-3 rounded-lg transition-all text-xs flex items-center justify-center gap-2"
+                    >
+                      <ShoppingBagIcon className="w-4 h-4" />
+                      {product.stock === 0
+                        ? 'Out of Stock'
+                        : !user
+                          ? 'Login to Buy'
+                          : 'Add to Cart'}
+                    </button>
                   </div>
-
-                  {/* Add Button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleAddToCart(product)
-                    }}
-                    disabled={product.stock === 0 || !user}
-                    className="w-full bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-black font-semibold py-3 rounded-lg transition-all text-sm flex items-center justify-center gap-2 mt-2"
-                  >
-                    <ShoppingBagIcon className="w-4 h-4" />
-                    {product.stock === 0
-                      ? 'Out of Stock'
-                      : !user
-                        ? 'Login to Buy'
-                        : 'Add to Cart'}
-                  </button>
                 </div>
               </div>
             ))}

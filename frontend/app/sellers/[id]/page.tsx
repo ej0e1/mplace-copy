@@ -167,7 +167,7 @@ export default function SellerProfilePage() {
         <div className="max-w-7xl mx-auto px-4 py-16 text-center">
           <h1 className="text-2xl font-bold text-white mb-4">Seller Not Found</h1>
           <p className="text-gray-400 mb-8">The seller you're looking for doesn't exist or is no longer active.</p>
-          <Link href="/marketplace" className="text-accent hover:underline">
+          <Link href="/" className="text-accent hover:underline">
             Back to Marketplace
           </Link>
         </div>
@@ -182,7 +182,7 @@ export default function SellerProfilePage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back Button */}
         <Link
-          href="/marketplace"
+          href="/"
           className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
         >
           <span className="text-lg">←</span>

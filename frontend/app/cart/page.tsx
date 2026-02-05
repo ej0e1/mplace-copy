@@ -423,7 +423,7 @@ export default function CartPage() {
                   {hasManualDelivery ? 'View Order Status' : 'View in Library'}
                 </Link>
                 <Link
-                  href="/marketplace"
+                  href="/"
                   className="flex-1 py-3 border border-card-border rounded-lg text-center hover:bg-card transition-all"
                 >
                   Continue Shopping
@@ -464,7 +464,7 @@ export default function CartPage() {
           <div className="text-center py-12 glass rounded-2xl border border-card-border">
             <p className="text-gray-400 mb-4 text-lg">Your cart is empty</p>
             <Link
-              href="/marketplace"
+              href="/"
               className="inline-block px-6 py-3 bg-accent-cyan hover:bg-accent-cyan/90 text-black font-semibold rounded-lg transition-all"
             >
               Browse Products

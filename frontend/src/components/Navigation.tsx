@@ -40,7 +40,7 @@ export default function Navigation() {
     return (
       <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
-          <Link href="/marketplace" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
+          <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-accent-cyan" />
             Marketplace
           </Link>
@@ -57,7 +57,7 @@ export default function Navigation() {
       <div className="container mx-auto px-4 sm:px-6 py-4">
         <div className="flex items-center justify-between gap-4">
           {/* Logo */}
-          <Link href="/marketplace" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
+          <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-accent-cyan" />
             Marketplace
           </Link>
@@ -66,7 +66,7 @@ export default function Navigation() {
           <nav className="hidden md:flex items-center gap-6">
             {user ? (
               <>
-                <Link href="/marketplace" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
+                <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
                   Browse
                 </Link>
                 <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
@@ -110,7 +110,7 @@ export default function Navigation() {
               </>
             ) : (
               <>
-                <Link href="/marketplace" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
+                <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
                   Browse
                 </Link>
                 <CurrencyDropdown />
@@ -162,7 +162,7 @@ export default function Navigation() {
               {user ? (
                 <>
                   <Link
-                    href="/marketplace"
+                    href="/"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 text-gray-300 hover:text-white hover:bg-card rounded-lg transition-colors"
                   >
@@ -228,7 +228,7 @@ export default function Navigation() {
               ) : (
                 <>
                   <Link
-                    href="/marketplace"
+                    href="/"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 text-gray-300 hover:text-white hover:bg-card rounded-lg transition-colors"
                   >
