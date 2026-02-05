@@ -57,7 +57,9 @@ interface SellerApplication {
 export default function DashboardPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user, updateUser, clearAuth } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
+  const updateUser = useAuthStore((state) => state.updateUser)
+  const clearAuth = useAuthStore((state) => state.clearAuth)
   const { clearCart } = useCartStore()
   const { getAdminSymbol } = useCurrencyStore()
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
