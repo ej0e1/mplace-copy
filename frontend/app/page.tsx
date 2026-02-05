@@ -172,10 +172,18 @@ export default function MarketplacePage() {
       <Navigation />
 
       {showAnnouncement && (
-        <div className="w-full bg-card/80 border-b border-card-border/60 px-4 sm:px-6 py-3 text-sm text-gray-300 backdrop-blur">
-          <div className="flex items-center justify-center gap-3">
+        <div className="w-full bg-card/40 backdrop-blur-md relative">
+          {/* Top Separator: Full viewport width soft gradient */}
+          <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-card-border to-transparent" />
+
+          <div className="flex items-center justify-center gap-3 py-3.5 text-sm text-gray-300">
             <GiftIcon className="w-4 h-4 text-gray-400" />
-            <span className="font-medium">{announcementMessage}</span>
+            <span className="font-medium tracking-wide">{announcementMessage}</span>
+          </div>
+
+          {/* Bottom Separator: Content width soft gradient */}
+          <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div className="h-[1px] bg-gradient-to-r from-transparent via-card-border to-transparent" />
           </div>
         </div>
       )}
