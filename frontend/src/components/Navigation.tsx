@@ -35,6 +35,8 @@ export default function Navigation() {
     pathname?.startsWith('/seller') ||
     pathname?.startsWith('/admin')
 
+  const isInDashboard = pathname?.startsWith('/dashboard')
+
   // Mark as mounted after component loads
   useEffect(() => {
     setMounted(true)
@@ -89,18 +91,20 @@ export default function Navigation() {
           </div>
 
           {/* Center Section: Search Bar */}
-          <div className="hidden lg:flex flex-1 justify-center max-w-xl">
-            <div className="relative w-full">
-              <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
-              />
+          {!isInDashboard && (
+            <div className="hidden lg:flex flex-1 justify-center max-w-xl">
+              <div className="relative w-full">
+                <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
+                <input
+                  type="text"
+                  placeholder="Search products..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Right Section: Secondary Navigation & Cart */}
           <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
@@ -121,7 +125,7 @@ export default function Navigation() {
                     )}
                   </button>
 
-                  {isDashboardArea && (
+                  {isDashboardArea && !isInDashboard && (
                     <div className="flex items-center gap-4 pl-4 border-l border-card-border">
                       <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
                       <button
@@ -237,18 +241,20 @@ export default function Navigation() {
                           Admin Panel
                         </Link>
                       )}
-                      <div className="mt-4 pt-4 border-t border-card-border">
-                        <p className="text-sm text-gray-500 px-4 mb-3 truncate">{user?.email}</p>
-                        <button
-                          onClick={() => {
-                            clearAuth()
-                            setMobileMenuOpen(false)
-                          }}
-                          className="w-full text-left px-4 py-3 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-red-900/10 rounded-lg transition-colors"
-                        >
-                          Sign out
-                        </button>
-                      </div>
+                      {!isInDashboard && (
+                        <div className="mt-4 pt-4 border-t border-card-border">
+                          <p className="text-sm text-gray-500 px-4 mb-3 truncate">{user?.email}</p>
+                          <button
+                            onClick={() => {
+                              clearAuth()
+                              setMobileMenuOpen(false)
+                            }}
+                            className="w-full text-left px-4 py-3 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-red-900/10 rounded-lg transition-colors"
+                          >
+                            Sign out
+                          </button>
+                        </div>
+                      )}
                     </>
                   )}
                 </>
