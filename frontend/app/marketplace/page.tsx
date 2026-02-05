@@ -172,14 +172,14 @@ export default function MarketplacePage() {
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Category Navigation */}
         <div className="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          <div className="inline-flex items-center gap-1 overflow-x-auto scrollbar-hide p-2 rounded-xl pb-2 sm:pb-0">
+          <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide p-2 rounded-xl pb-2 sm:pb-0">
             {displayCategories.map((c: any) => (
               <button
                 key={c.slug}
                 onClick={() => setSelectedCategory(c.slug)}
-                className={`relative px-5 py-2.5 text-sm font-medium rounded-full transition-all duration-150 whitespace-nowrap border hover:underline underline-offset-4 ${selectedCategory === c.slug
-                  ? 'bg-accent-cyan text-black border-accent-cyan underline'
-                  : 'text-gray-400 hover:text-white border-card-border hover:border-gray-500 bg-card'
+                className={`relative px-6 py-3 text-base font-medium rounded-full transition-all duration-200 whitespace-nowrap border border-card-border/60 border-b-2 ${selectedCategory === c.slug
+                  ? 'bg-card/80 text-white border-card-border border-b-teal-300/80'
+                  : 'bg-card/60 text-gray-400 border-b-transparent hover:text-gray-100 hover:bg-card/80 hover:border-card-border hover:border-b-teal-300/40'
                   }`}
               >
                 {c.name}
