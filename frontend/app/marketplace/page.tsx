@@ -164,7 +164,7 @@ export default function MarketplacePage() {
 
   const displayCategories = [ALL_CATEGORY, ...categories]
   const isLowStock = (stock: number) => stock > 0 && stock < 10
-  const [showAnnouncement, setShowAnnouncement] = useState(true)
+  const [showAnnouncement] = useState(true)
   const announcementMessage = 'Referral system is live! Earn 50% lifetime share!'
 
   return (
@@ -173,36 +173,29 @@ export default function MarketplacePage() {
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Announcement + Category Navigation */}
-        <div className="mb-6 flex flex-col gap-3">
+        <div className="mb-6 flex flex-col gap-4">
           {showAnnouncement && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-card-border bg-card/80 px-3 py-2 text-sm text-gray-300">
+            <div className="flex items-center gap-3 rounded-xl bg-card/80 px-4 py-3 text-sm text-gray-300">
               <div className="flex items-center gap-2">
                 <GiftIcon className="w-4 h-4 text-gray-400" />
                 <span className="font-medium">{announcementMessage}</span>
               </div>
-              <button
-                onClick={() => setShowAnnouncement(false)}
-                className="text-xs text-gray-400 hover:text-gray-200 transition-colors"
-                aria-label="Dismiss announcement"
-              >
-                Dismiss
-              </button>
             </div>
           )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-0.5 overflow-x-auto scrollbar-hide rounded-full border border-card-border bg-card px-2 py-1.5">
-            {displayCategories.map((c: any) => (
-              <button
-                key={c.slug}
-                onClick={() => setSelectedCategory(c.slug)}
-                className={`relative rounded-full px-3 py-1.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
-                  ? 'text-white after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-[2px] after:w-6 after:rounded-full after:bg-teal-300/80 after:opacity-100'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5 after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-[1px] after:w-4 after:rounded-full after:bg-teal-300/50 after:opacity-0 hover:after:opacity-60 after:transition-opacity after:duration-150'
-                  }`}
-              >
-                {c.name}
-              </button>
-            ))}
+            <div className="inline-flex items-center gap-2 overflow-x-auto scrollbar-hide rounded-3xl border border-card-border bg-card/90 px-4 py-2">
+              {displayCategories.map((c: any) => (
+                <button
+                  key={c.slug}
+                  onClick={() => setSelectedCategory(c.slug)}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
+                    ? 'bg-card-border text-white'
+                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                    }`}
+                >
+                  {c.name}
+                </button>
+              ))}
             </div>
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-500">{products.length} products</span>
