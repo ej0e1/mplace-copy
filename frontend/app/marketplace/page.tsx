@@ -175,11 +175,9 @@ export default function MarketplacePage() {
         {/* Announcement + Category Navigation */}
         <div className="mb-6 flex flex-col gap-4">
           {showAnnouncement && (
-            <div className="flex items-center gap-3 rounded-xl bg-card/80 px-4 py-3 text-sm text-gray-300">
-              <div className="flex items-center gap-2">
-                <GiftIcon className="w-4 h-4 text-gray-400" />
-                <span className="font-medium">{announcementMessage}</span>
-              </div>
+            <div className="w-full flex items-center justify-center gap-3 rounded-xl bg-card/80 px-4 py-3 text-sm text-gray-300">
+              <GiftIcon className="w-4 h-4 text-gray-400" />
+              <span className="font-medium">{announcementMessage}</span>
             </div>
           )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -232,7 +230,7 @@ export default function MarketplacePage() {
         ) : products.length === 0 ? (
           <div className="text-center py-12 text-gray-400">No products found</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-4">
             {products.map((product) => (
               <div
                 key={product.id}
