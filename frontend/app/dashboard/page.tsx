@@ -202,7 +202,7 @@ export default function DashboardPage() {
         )}
 
         {/* Welcome Section */}
-        <div className="mb-6 sm:mb-8 animate-fade-in flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="mb-6 sm:mb-8 animate-fade-in space-y-4">
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2 text-white">
               My Account
@@ -210,7 +210,7 @@ export default function DashboardPage() {
             <p className="text-gray-500 text-sm sm:text-lg">{user?.email}</p>
           </div>
 
-          <div className="flex items-center justify-end gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-3">
             {user?.isSeller && (
               <Link
                 href="/seller"
