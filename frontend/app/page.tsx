@@ -179,7 +179,7 @@ export default function MarketplacePage() {
             <div className="h-[1px] w-full bg-black/60" />
           </div>
 
-          <div className="flex items-center justify-center gap-3 py-3.5 text-sm text-gray-300">
+          <div className="flex items-center justify-center gap-3 py-5 text-sm text-gray-300">
             <GiftIcon className="w-4 h-4 text-gray-400" />
             <span className="font-medium tracking-wide">{announcementMessage}</span>
           </div>
