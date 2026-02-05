@@ -107,27 +107,33 @@ export default function Navigation() {
             </div>
           )}
 
-          {/* Right Section: Secondary Navigation & Cart */}
-          <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
-            <div className="hidden md:flex items-center gap-4">
+          {/* Right Section: Actions & Menu */}
+          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 min-w-fit justify-end">
+
+            {/* Action Icons: Always visible */}
+            <div className="flex items-center gap-2 sm:gap-4">
               <CurrencyDropdown />
 
+              <button
+                onClick={openDrawer}
+                className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
+                aria-label="Open cart"
+              >
+                <ShoppingCartIcon className="w-5 h-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Desktop-only Auth/User Info */}
+            <div className="hidden md:flex items-center gap-4 pl-2 border-l border-card-white/5">
               {user ? (
                 <>
-                  <button
-                    onClick={openDrawer}
-                    className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
-                  >
-                    <ShoppingCartIcon className="w-5 h-5" />
-                    {cartCount > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
-                        {cartCount}
-                      </span>
-                    )}
-                  </button>
-
                   {isDashboardArea && !isInDashboard && (
-                    <div className="flex items-center gap-4 pl-4 border-l border-card-border">
+                    <div className="flex items-center gap-4 pl-2">
                       <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
                       <button
                         onClick={clearAuth}
@@ -156,21 +162,8 @@ export default function Navigation() {
               )}
             </div>
 
-            {/* Mobile Actions Container */}
-            <div className="flex items-center gap-2 md:hidden">
-              {user && isDashboardArea && (
-                <button
-                  onClick={openDrawer}
-                  className="relative p-2 text-gray-400 hover:text-white transition-colors"
-                >
-                  <ShoppingCartIcon className="w-6 h-6" />
-                  {cartCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
-                      {cartCount}
-                    </span>
-                  )}
-                </button>
-              )}
+            {/* Mobile Menu Toggle */}
+            <div className="flex items-center md:hidden">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-2 text-gray-400 hover:text-white transition-colors"
