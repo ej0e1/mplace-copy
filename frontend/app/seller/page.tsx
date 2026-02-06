@@ -50,10 +50,15 @@ export default function SellerDashboardPage() {
 
   useEffect(() => {
     if (!user) {
-      router.push('/login')
+      // User is null, will redirect to login, stop loading
+      if (user === null) {
+        setLoading(false)
+      }
       return
     }
     if (!user.isSeller) {
+      // User exists but not seller, will redirect, stop loading
+      setLoading(false)
       router.push('/dashboard')
       return
     }

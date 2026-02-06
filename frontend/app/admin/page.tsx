@@ -68,7 +68,11 @@ export default function AdminPage() {
   useEffect(() => {
     if (user?.isAdmin && mounted) {
       fetchStats()
+    } else if (mounted && user !== undefined) {
+      // User state is resolved but not admin, stop loading
+      setLoading(false)
     }
+    // If user is undefined or not mounted, keep loading (hydration in progress)
   }, [user, mounted])
 
   // Handle badge marking

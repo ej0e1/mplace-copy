@@ -132,7 +132,11 @@ export default function DashboardPage() {
   useEffect(() => {
     if (user) {
       fetchDashboardData()
+    } else if (user === null) {
+      // User is definitely not logged in, stop loading
+      setLoading(false)
     }
+    // If user is undefined, keep loading (hydration in progress)
   }, [user])
 
   const handleToggleSeller = async () => {
