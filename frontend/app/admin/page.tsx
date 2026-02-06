@@ -93,8 +93,12 @@ export default function AdminPage() {
     }
   }
 
-  // Skeleton UI for Admin Panel
-  if (!mounted || loading || !user?.isAdmin) {
+  // Show skeleton if:
+  // 1. Not mounted yet
+  // 2. Still loading initial state
+  // 3. No user or not admin (will redirect)
+  // 4. User is admin but stats haven't loaded yet
+  if (!mounted || loading || !user?.isAdmin || (user?.isAdmin && !stats)) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />

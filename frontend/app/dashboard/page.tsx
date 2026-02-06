@@ -176,7 +176,11 @@ export default function DashboardPage() {
     return app
   }
 
-  if (loading || !user) {
+  // Show skeleton if:
+  // 1. Still loading initial state
+  // 2. No user (will redirect)
+  // 3. User exists but dashboardData hasn't loaded yet
+  if (loading || !user || (user && !dashboardData)) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
