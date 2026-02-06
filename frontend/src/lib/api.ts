@@ -11,6 +11,7 @@ const getApiUrl = () => {
 }
 
 const API_URL = getApiUrl()
+let unauthorizedDispatchInFlight = false
 
 export const api = axios.create({
   baseURL: `${API_URL}/api`,
@@ -33,10 +34,14 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && !unauthorizedDispatchInFlight) {
+        unauthorizedDispatchInFlight = true
         localStorage.removeItem('token')
         localStorage.removeItem('auth-storage') // Clear Zustand store
-        window.location.href = '/login'
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+        setTimeout(() => {
+          unauthorizedDispatchInFlight = false
+        }, 1000)
       }
     }
     // Don't expose sensitive error information

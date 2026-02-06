@@ -31,9 +31,9 @@ export function middleware(request: NextRequest) {
     // Create response with cache-control headers
     const response = NextResponse.next()
 
-    // Add no-cache headers for all dynamic pages
-    // This prevents browser/CDN from caching pages with user-specific content
-    if (isProtectedRoute || pathname === '/' || pathname.startsWith('/products/')) {
+    // Add no-cache headers only for protected routes
+    // Public routes can be cached briefly for faster navigation
+    if (isProtectedRoute) {
         response.headers.set('Cache-Control', 'no-store, must-revalidate, max-age=0')
         response.headers.set('Pragma', 'no-cache')
         response.headers.set('Expires', '0')

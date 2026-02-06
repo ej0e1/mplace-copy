@@ -100,11 +100,7 @@ export default function AdminPage() {
     fetchStats()
   }, [user, isHydrated, mounted, router])
 
-  if (!mounted) {
-    return null
-  }
-
-  if (loading || !isHydrated) {
+  if (loading || !mounted) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -135,7 +131,7 @@ export default function AdminPage() {
     )
   }
 
-  if (!user?.isAdmin) {
+  if ((!user || !user.isAdmin) && isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />

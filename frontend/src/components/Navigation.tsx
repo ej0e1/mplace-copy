@@ -22,7 +22,6 @@ import { useCartDrawer } from '@/src/store/cartDrawer'
 
 export default function Navigation() {
   const pathname = usePathname()
-  const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { user, clearAuth } = useAuthStore()
   const { getItemCount } = useCartStore()
@@ -37,30 +36,10 @@ export default function Navigation() {
 
   const isInDashboard = pathname?.startsWith('/dashboard')
 
-  // Mark as mounted after component loads
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
   // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false)
   }, [pathname])
-
-  // Show loading state during hydration
-  if (!mounted) {
-    return (
-      <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
-          <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
-            <SparklesIcon className="w-5 h-5 text-accent-cyan" />
-            Marketplace
-          </Link>
-          <div className="flex-1"></div>
-        </div>
-      </header>
-    )
-  }
 
   const cartCount = getItemCount()
 

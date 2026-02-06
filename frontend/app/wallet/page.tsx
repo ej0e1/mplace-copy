@@ -19,7 +19,10 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY 
 export default function WalletPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
-  const { user } = useAuthStore()
+  const { user, isHydrated } = useAuthStore((state) => ({
+    user: state.user,
+    isHydrated: state.isHydrated,
+  }))
   const { adminDefault, getAdminSymbol } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [wallet, setWallet] = useState<any>(null)
@@ -27,12 +30,13 @@ export default function WalletPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    if (!isHydrated) return
     if (!user) {
       router.push('/login')
       return
     }
     fetchWallet()
-  }, [user])
+  }, [user, isHydrated, router])
 
   const fetchWallet = async () => {
     try {

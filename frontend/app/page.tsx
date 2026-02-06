@@ -1,8 +1,5 @@
 'use client'
 
-// Force dynamic rendering to prevent caching of user-specific content
-export const dynamic = 'force-dynamic'
-
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -63,11 +60,6 @@ export default function MarketplacePage() {
   useEffect(() => {
     fetchCategories()
   }, [fetchCategories])
-
-  // Fetch products on mount
-  useEffect(() => {
-    fetchProducts()
-  }, []) // Empty deps - run only on mount
 
   // Also watch for filter/search/sort changes
   useEffect(() => {

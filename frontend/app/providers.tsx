@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { useRouter, usePathname } from 'next/navigation'
 import { SnackbarProvider } from '@/src/components/Snackbar'
 import { ConfirmProvider } from '@/src/hooks/useConfirm'
 import CartDrawer from '@/src/components/CartDrawer'
@@ -19,11 +20,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }))
   const fetchPlatformDefault = useCurrencyStore((state) => state.fetchPlatformDefault)
   const hydrateAuth = useAuthStore((state) => state.hydrate)
+  const clearAuth = useAuthStore((state) => state.clearAuth)
+  const router = useRouter()
+  const pathname = usePathname()
 
   useEffect(() => {
     hydrateAuth()
     fetchPlatformDefault()
   }, [fetchPlatformDefault, hydrateAuth])
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAuth()
+      if (pathname !== '/login') {
+        router.push('/login')
+      }
+    }
+    window.addEventListener('auth:unauthorized', handleUnauthorized)
+    return () => {
+      window.removeEventListener('auth:unauthorized', handleUnauthorized)
+    }
+  }, [clearAuth, router, pathname])
 
   return (
     <QueryClientProvider client={queryClient}>

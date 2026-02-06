@@ -86,7 +86,7 @@ export default function SellerDashboardPage() {
     fetchDashboardData()
   }, [user, isHydrated, router])
 
-  if (loading || !isHydrated) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -120,7 +120,7 @@ export default function SellerDashboardPage() {
     )
   }
 
-  if (!user?.isSeller) {
+  if ((!user || !user.isSeller) && isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />

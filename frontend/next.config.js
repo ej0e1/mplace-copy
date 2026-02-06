@@ -14,9 +14,16 @@ const nextConfig = {
     return [
       {
         // Avoid overriding Next.js default static asset handling.
-        source: '/((?!_next/).*)',
+        source: '/(dashboard|seller|admin|wallet|cart)(.*)',
         headers: [
-          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Cache-Control', value: 'no-store, must-revalidate, max-age=0' },
+        ],
+      },
+      {
+        // Public routes can be cached briefly for faster navigation.
+        source: '/((?!_next/|dashboard|seller|admin|wallet|cart).*)',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=60, stale-while-revalidate=300' },
         ],
       },
     ];

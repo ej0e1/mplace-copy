@@ -42,7 +42,10 @@ export default function CartPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user } = useAuthStore()
+  const { user, isHydrated } = useAuthStore((state) => ({
+    user: state.user,
+    isHydrated: state.isHydrated,
+  }))
   const { items, removeItem, updateQuantity, clearCart, getTotal } = useCartStore()
   const { convertPrice } = useCurrencyStore()
   const [wallet, setWallet] = useState<any>(null)
@@ -63,10 +66,11 @@ export default function CartPage() {
   }, [searchParams])
 
   useEffect(() => {
+    if (!isHydrated) return
     if (!user) {
       router.push('/login')
     }
-  }, [user])
+  }, [user, isHydrated, router])
 
   useEffect(() => {
     if (user) {

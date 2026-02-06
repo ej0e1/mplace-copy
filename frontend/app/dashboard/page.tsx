@@ -182,7 +182,7 @@ export default function DashboardPage() {
   }
 
   // Show skeleton while loading
-  if (loading || !isHydrated) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -216,7 +216,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (!user) {
+  if (!user && isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
