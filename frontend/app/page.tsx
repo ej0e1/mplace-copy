@@ -10,6 +10,7 @@ import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } fro
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
+import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useCategoryStore } from '@/src/store/category'
@@ -56,6 +57,7 @@ export default function MarketplacePage() {
   const [loading, setLoading] = useState(true)
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
+  const { user } = useAuthStore()
   const { convertPrice } = useCurrencyStore()
 
   useEffect(() => {
