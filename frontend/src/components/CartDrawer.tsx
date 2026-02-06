@@ -13,8 +13,6 @@ import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
 import { useAuthStore } from '@/src/store/auth'
-import { formatCurrency } from '@/src/lib/currency'
-import { convertCurrency } from '@/src/lib/exchangeRates'
 
 export default function CartDrawer() {
   const router = useRouter()

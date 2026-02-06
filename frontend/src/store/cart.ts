@@ -11,7 +11,6 @@ interface CartItem {
     price: number
     imageUrl?: string
     stock: number
-    sellerCurrency?: string
   }
 }
 

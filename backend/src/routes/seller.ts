@@ -24,7 +24,6 @@ router.get('/profile/:id', async (req, res) => {
         firstName: true,
         lastName: true,
         createdAt: true,
-        preferredCurrency: true,
         isAdmin: true,
       },
     })
@@ -47,7 +46,6 @@ router.get('/profile/:id', async (req, res) => {
             id: true,
             firstName: true,
             lastName: true,
-            preferredCurrency: true,
           },
         },
       },
@@ -526,7 +524,6 @@ router.get('/settings', async (req: AuthRequest, res) => {
         businessName: true,
         businessDescription: true,
         contactEmail: true,
-        preferredCurrency: true,
       },
     })
 
@@ -534,7 +531,6 @@ router.get('/settings', async (req: AuthRequest, res) => {
       businessName: user?.businessName || '',
       businessDescription: user?.businessDescription || '',
       contactEmail: user?.contactEmail || '',
-      preferredCurrency: user?.preferredCurrency || 'USD',
     })
   } catch (error) {
     console.error('Get seller settings error:', error)
@@ -578,7 +574,6 @@ router.put('/settings', sanitizeInput, [
         businessName: true,
         businessDescription: true,
         contactEmail: true,
-        preferredCurrency: true,
       },
     })
 

@@ -20,9 +20,7 @@ import {
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
 import { useAuthStore } from '@/src/store/auth'
-import { formatCurrency } from '@/src/lib/currency'
 import { useCurrencyStore } from '@/src/store/currency'
-import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
@@ -46,7 +44,7 @@ export default function CartPage() {
   const searchParams = useSearchParams()
   const { user } = useAuthStore()
   const { items, removeItem, updateQuantity, clearCart, getTotal } = useCartStore()
-  const { currency: displayCurrency } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
   const [wallet, setWallet] = useState<any>(null)
   const [validatedItems, setValidatedItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -54,7 +52,6 @@ export default function CartPage() {
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [convertedPrices, setConvertedPrices] = useState<{ [key: string]: number }>({})
 
   // Handle canceled Stripe payment
   useEffect(() => {
@@ -78,33 +75,7 @@ export default function CartPage() {
     }
   }, [items, user])
 
-  useEffect(() => {
-    if (items.length > 0 && displayCurrency) {
-      convertCartPrices()
-    }
-  }, [items, displayCurrency])
-
-  const convertCartPrices = async () => {
-    const prices: { [key: string]: number } = {}
-
-    for (const item of items) {
-      const basePrice = Number(item.product?.price || 0)
-      const sellerCurrency = item.product?.sellerCurrency || 'MYR'
-
-      if (sellerCurrency === displayCurrency) {
-        prices[item.productId] = basePrice
-      } else {
-        try {
-          const converted = await convertCurrency(basePrice, sellerCurrency, displayCurrency)
-          prices[item.productId] = converted
-        } catch {
-          prices[item.productId] = basePrice
-        }
-      }
-    }
-
-    setConvertedPrices(prices)
-  }
+  // Prices are stored and displayed in the platform currency.
 
   const fetchWallet = async () => {
     try {
@@ -256,14 +227,7 @@ export default function CartPage() {
     setTimeout(() => setCopiedKey(null), 2000)
   }
 
-  const getConvertedTotal = () => {
-    return items.reduce((sum, item) => {
-      const price = convertedPrices[item.productId] ?? Number(item.product?.price || 0)
-      return sum + price * item.quantity
-    }, 0)
-  }
-
-  const total = Object.keys(convertedPrices).length > 0 ? getConvertedTotal() : getTotal()
+  const total = getTotal()
   const canUseWallet = wallet && Number(wallet.balance) >= total
 
   // Success Modal
@@ -331,7 +295,7 @@ export default function CartPage() {
               <div className="flex justify-between items-center py-4 border-b border-card-border">
                 <span className="text-gray-400">Total Paid</span>
                 <span className="text-2xl font-bold text-accent-cyan">
-                  {formatCurrency(orderSuccess.totalAmount, displayCurrency)}
+                  {convertPrice(orderSuccess.totalAmount)}
                 </span>
               </div>
 
@@ -367,7 +331,7 @@ export default function CartPage() {
                           )}
                         </div>
                         <span className="text-accent-cyan font-medium">
-                          {formatCurrency(item.price * item.quantity, displayCurrency)}
+                          {convertPrice(item.price * item.quantity)}
                         </span>
                       </div>
 
@@ -494,7 +458,7 @@ export default function CartPage() {
                         {item.product?.title || 'Loading...'}
                       </h3>
                       <p className="text-gray-400 mb-2">
-                        {formatCurrency(convertedPrices[item.productId] ?? Number(item.product?.price || 0), displayCurrency)} each
+                        {convertPrice(Number(item.product?.price || 0))} each
                       </p>
                       {validated && !validated.valid && (
                         <p className="text-red-400 text-sm mb-2">
@@ -528,7 +492,7 @@ export default function CartPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-xl font-bold">
-                        {formatCurrency((convertedPrices[item.productId] ?? Number(item.product?.price || 0)) * item.quantity, displayCurrency)}
+                        {convertPrice(Number(item.product?.price || 0) * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -544,7 +508,7 @@ export default function CartPage() {
                   <div className="mb-6 p-4 glass rounded-xl border border-card-border">
                     <p className="text-sm text-gray-400 mb-1">Wallet Balance</p>
                     <p className="text-2xl font-bold text-accent-cyan">
-                      {formatCurrency(Number(wallet.balance), displayCurrency)}
+                      {convertPrice(Number(wallet.balance))}
                     </p>
                   </div>
                 )}
@@ -552,11 +516,11 @@ export default function CartPage() {
                 <div className="mb-6">
                   <div className="flex justify-between mb-2 text-gray-400">
                     <span>Subtotal</span>
-                    <span>{formatCurrency(total, displayCurrency)}</span>
+                    <span>{convertPrice(total)}</span>
                   </div>
                   <div className="flex justify-between font-bold text-xl pt-4 border-t border-card-border">
                     <span>Total</span>
-                    <span className="text-accent-cyan">{formatCurrency(total, displayCurrency)}</span>
+                    <span className="text-accent-cyan">{convertPrice(total)}</span>
                   </div>
                 </div>
 

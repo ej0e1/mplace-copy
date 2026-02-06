@@ -382,7 +382,6 @@ router.put(
     body('email').optional().isEmail().normalizeEmail().isLength({ max: 255 }),
     body('firstName').optional().trim().isLength({ max: 100 }).escape(),
     body('lastName').optional().trim().isLength({ max: 100 }).escape(),
-    body('preferredCurrency').optional().isString().isLength({ min: 3, max: 3 }).isUppercase(),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -391,7 +390,7 @@ router.put(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { email, firstName, lastName, preferredCurrency } = req.body
+      const { email, firstName, lastName } = req.body
       const updateData: any = {}
 
       if (email) {
@@ -416,7 +415,6 @@ router.put(
           lastName: true,
           isSeller: true,
           isAdmin: true,
-          preferredCurrency: true,
         },
       })
 

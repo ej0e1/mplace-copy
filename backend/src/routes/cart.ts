@@ -26,7 +26,6 @@ router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
                 price: true,
                 imageUrl: true,
                 stock: true,
-                seller: { select: { preferredCurrency: true } },
               },
             },
           },
@@ -44,7 +43,6 @@ router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
             price: Number(item.product.price),
             imageUrl: item.product.imageUrl || undefined,
             stock: item.product.stock,
-            sellerCurrency: item.product.seller?.preferredCurrency || 'USD',
           }
         : undefined,
     }))
@@ -128,7 +126,6 @@ router.put(
                   price: true,
                   imageUrl: true,
                   stock: true,
-                  seller: { select: { preferredCurrency: true } },
                 },
               },
             },
@@ -146,7 +143,6 @@ router.put(
               price: Number(item.product.price),
               imageUrl: item.product.imageUrl || undefined,
               stock: item.product.stock,
-              sellerCurrency: item.product.seller?.preferredCurrency || 'USD',
             }
           : undefined,
       }))
@@ -174,13 +170,6 @@ router.post('/validate', authenticate, sanitizeInput, async (req: AuthRequest, r
         id: { in: productIds },
         isActive: true,
       },
-      include: {
-        seller: {
-          select: {
-            preferredCurrency: true,
-          },
-        },
-      },
     })
 
     const validatedItems = items.map((item: any) => {
@@ -204,7 +193,6 @@ router.post('/validate', authenticate, sanitizeInput, async (req: AuthRequest, r
           price: Number(product.price),
           stock: product.stock,
         },
-        sellerCurrency: product.seller.preferredCurrency || 'USD',
         valid: true,
       }
     })

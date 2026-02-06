@@ -1704,7 +1704,7 @@ function ConfigTab() {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-1">Global Currency. This is the single source of truth for all pricing. Changing this will convert all displayed prices.</p>
+              <p className="text-xs text-gray-500 mt-1">This currency is used across the entire platform.</p>
             </div>
 
             <div className="pt-6 border-t border-card-border">

@@ -34,7 +34,7 @@ import {
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
-import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
+import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'

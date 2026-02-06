@@ -10,10 +10,7 @@ import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } fro
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
-import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
-import { formatCurrency, getCurrencySymbol } from '@/src/lib/currency'
-import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
 import { useCategoryStore } from '@/src/store/category'
 
@@ -36,7 +33,6 @@ interface Product {
     id: string
     firstName: string
     lastName: string
-    preferredCurrency?: string
     isAdmin?: boolean
   }
 }
@@ -60,7 +56,6 @@ export default function MarketplacePage() {
   const [loading, setLoading] = useState(true)
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
-  const { user } = useAuthStore()
   const { convertPrice } = useCurrencyStore()
 
   useEffect(() => {
@@ -108,7 +103,6 @@ export default function MarketplacePage() {
         price: product.price,
         imageUrl: product.imageUrl,
         stock: product.stock,
-        sellerCurrency: product.seller?.preferredCurrency || 'MYR',
       },
     })
     openDrawer()

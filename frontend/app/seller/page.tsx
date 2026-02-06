@@ -27,8 +27,7 @@ import {
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
-import { getCurrencySymbol, useCurrencyStore } from '@/src/store/currency'
-import { CURRENCIES, formatCurrency } from '@/src/lib/currency' // Temporary keep formatCurrency for unmigrated parts, but we validly need CURRENCIES
+import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
@@ -45,7 +44,6 @@ export default function SellerDashboardPage() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
   const { convertPrice } = useCurrencyStore()
-  const [currency, setCurrency] = useState('USD')
 
   // Notifications
   const { counts } = useSellerNotifications()
@@ -64,15 +62,10 @@ export default function SellerDashboardPage() {
 
   const fetchDashboardData = async () => {
     try {
-      const [dashboardRes, settingsRes] = await Promise.all([
+      const [dashboardRes] = await Promise.all([
         api.get('/seller/dashboard'),
-        api.get('/seller/settings').catch(() => ({ data: { preferredCurrency: 'USD' } }))
       ])
       setDashboardData(dashboardRes.data)
-      setCurrency(settingsRes.data.preferredCurrency || 'USD') // We'll keep this strictly for now to avoid breaking the build, but it will be ignored by store overrides later or we can switch to useCurrencyStore's currency directly.
-      // Actually, let's switch to using the global store currency which we already have in the store.
-      // But wait, the component strictly uses `currency` state.
-      // Let's rely on useCurrencyStore.
     } catch (error) {
       console.error('Failed to fetch seller dashboard:', error)
       // Don't show alert here - just log the error
@@ -215,11 +208,11 @@ export default function SellerDashboardPage() {
           </div>
         )}
 
-        {activeTab === 'listings' && <ListingsTab currency={currency} />}
-        {activeTab === 'orders' && <OrdersTab currency={currency} />}
-        {activeTab === 'manualOrders' && <ManualOrdersTab currency={currency} />}
+        {activeTab === 'listings' && <ListingsTab />}
+        {activeTab === 'orders' && <OrdersTab />}
+        {activeTab === 'manualOrders' && <ManualOrdersTab />}
         {activeTab === 'disputes' && <DisputesTab />}
-        {activeTab === 'withdrawals' && <WithdrawalsTab currency={currency} />}
+        {activeTab === 'withdrawals' && <WithdrawalsTab />}
         {activeTab === 'settings' && <SettingsTab onSettingsUpdate={fetchDashboardData} />}
       </div>
     </div>
@@ -246,11 +239,11 @@ function StatCard({ title, value, icon: Icon, gradient }: {
   )
 }
 
-function ListingsTab({ currency = 'USD' }: { currency?: string }) {
+function ListingsTab() {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
   const { user } = useAuthStore()
-  const { convertPrice } = useCurrencyStore()
+  const { convertPrice, getAdminSymbol } = useCurrencyStore()
   const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -579,7 +572,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
             </div>
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">
-                Price ({getCurrencySymbol(currency)})
+                Price ({getAdminSymbol()})
               </label>
               <input
                 type="number"
@@ -1122,7 +1115,7 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
   )
 }
 
-function OrdersTab({ currency = 'USD' }: { currency?: string }) {
+function OrdersTab() {
   const [orders, setOrders] = useState<any[]>([])
   const { convertPrice } = useCurrencyStore()
   const [loading, setLoading] = useState(true)
@@ -1189,7 +1182,7 @@ function OrdersTab({ currency = 'USD' }: { currency?: string }) {
   )
 }
 
-function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
+function ManualOrdersTab() {
   const snackbar = useSnackbar()
   const [orders, setOrders] = useState<any[]>([])
   const { convertPrice } = useCurrencyStore()
@@ -1498,7 +1491,7 @@ function DisputesTab() {
   )
 }
 
-function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
+function WithdrawalsTab() {
   const snackbar = useSnackbar()
   const { convertPrice } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
@@ -1611,7 +1604,7 @@ function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
         {withdrawals.map((w) => (
           <div key={w.id} className="glass rounded-xl p-4 flex justify-between items-center border border-card-border">
             <div>
-              <p className="font-semibold text-lg">{formatCurrency(Number(w.amount), currency)}</p>
+              <p className="font-semibold text-lg">{convertPrice(Number(w.amount))}</p>
               <p className="text-sm text-gray-400">
                 {new Date(w.createdAt).toLocaleDateString()}
               </p>

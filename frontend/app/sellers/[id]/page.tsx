@@ -20,8 +20,6 @@ import { useAuthStore } from '@/src/store/auth'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
-import { formatCurrency } from '@/src/lib/currency'
-import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
@@ -42,7 +40,6 @@ interface Product {
     id: string
     firstName: string
     lastName: string
-    preferredCurrency?: string
     isAdmin?: boolean
   }
 }
@@ -55,7 +52,6 @@ interface SellerProfile {
   totalSales: number
   averageRating: number
   reviewCount: number
-  preferredCurrency?: string
   isAdmin?: boolean
 }
 
@@ -66,12 +62,11 @@ export default function SellerProfilePage() {
   const { user } = useAuthStore()
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
-  const { currency: displayCurrency } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
   const [seller, setSeller] = useState<SellerProfile | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [sortBy, setSortBy] = useState('newest')
-  const [convertedPrices, setConvertedPrices] = useState<Record<string, number>>({})
   const isLowStock = (stock: number) => stock > 0 && stock < 10
 
   useEffect(() => {
@@ -79,12 +74,6 @@ export default function SellerProfilePage() {
       fetchSellerProfile()
     }
   }, [params.id])
-
-  useEffect(() => {
-    if (products.length > 0 && displayCurrency) {
-      convertPrices()
-    }
-  }, [products, displayCurrency])
 
   const fetchSellerProfile = async () => {
     try {
@@ -96,20 +85,6 @@ export default function SellerProfilePage() {
     } finally {
       setLoading(false)
     }
-  }
-
-  const convertPrices = async () => {
-    const prices: Record<string, number> = {}
-    for (const product of products) {
-      const sellerCurrency = product.seller?.preferredCurrency || 'USD'
-      if (sellerCurrency !== displayCurrency) {
-        const converted = await convertCurrency(Number(product.price), sellerCurrency, displayCurrency)
-        if (converted !== null) {
-          prices[product.id] = converted
-        }
-      }
-    }
-    setConvertedPrices(prices)
   }
 
   const handleAddToCart = async (product: Product) => {
@@ -287,68 +262,62 @@ export default function SellerProfilePage() {
               {/* Products Grid */}
               {sortedProducts.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {sortedProducts.map((product) => {
-                    const sellerCurrency = product.seller?.preferredCurrency || 'USD'
-                    const displayPrice = convertedPrices[product.id] ?? Number(product.price)
-                    const priceDisplayCurrency = convertedPrices[product.id] ? displayCurrency : sellerCurrency
-
-                    return (
-                      <div
-                        key={product.id}
-                        className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group"
-                      >
-                        <div className="flex gap-4">
-                          <div className="w-24 h-24 shrink-0 bg-gray-800/50 rounded-lg flex items-center justify-center">
-                            {product.imageUrl ? (
-                              <img
-                                src={product.imageUrl}
-                                alt={product.title}
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <ShoppingBagIcon className="w-12 h-12 text-gray-600" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-lg line-clamp-1 text-white mb-1">
-                              {product.title}
-                            </h3>
-                            <div className="flex items-center gap-2 mb-2">
-                              <span className="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded">
-                                {product.category.name}
-                              </span>
-                              <span className="text-xs text-gray-400">
-                                {product.region || 'Global'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <div className="flex flex-col">
-                                <span className="text-xl font-bold text-accent-cyan">
-                                  {formatCurrency(displayPrice, priceDisplayCurrency)}
-                                </span>
-                              </div>
-                              <button
-                                onClick={() => handleAddToCart(product)}
-                                disabled={product.stock === 0}
-                                className="px-4 py-2 bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 text-black text-sm font-semibold rounded-lg transition-all"
-                              >
-                                Add to Cart
-                              </button>
-                            </div>
-                          </div>
+                  {sortedProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group"
+                    >
+                      <div className="flex gap-4">
+                        <div className="w-24 h-24 shrink-0 bg-gray-800/50 rounded-lg flex items-center justify-center">
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.title}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <ShoppingBagIcon className="w-12 h-12 text-gray-600" />
+                          )}
                         </div>
-                        <div className="flex items-center justify-between mt-4 pt-4 border-t border-card-border/50">
-                          <div className="flex items-center gap-1.5 text-sm text-gray-400">
-                            <StarIcon className="w-4 h-4 text-accent-yellow fill-accent-yellow" />
-                            <span>0.0</span>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-lg line-clamp-1 text-white mb-1">
+                            {product.title}
+                          </h3>
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-xs text-accent-cyan bg-accent-cyan/10 px-2 py-0.5 rounded">
+                              {product.category.name}
+                            </span>
+                            <span className="text-xs text-gray-400">
+                              {product.region || 'Global'}
+                            </span>
                           </div>
-                          <div className={`text-sm ${isLowStock(product.stock) ? 'text-accent-yellow' : 'text-gray-400'}`}>
-                            {product.stock} in stock
+                          <div className="flex items-center justify-between">
+                            <div className="flex flex-col">
+                              <span className="text-xl font-bold text-accent-cyan">
+                                {convertPrice(Number(product.price))}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => handleAddToCart(product)}
+                              disabled={product.stock === 0}
+                              className="px-4 py-2 bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 text-black text-sm font-semibold rounded-lg transition-all"
+                            >
+                              Add to Cart
+                            </button>
                           </div>
                         </div>
                       </div>
-                    )
-                  })}
+                      <div className="flex items-center justify-between mt-4 pt-4 border-t border-card-border/50">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-400">
+                          <StarIcon className="w-4 h-4 text-accent-yellow fill-accent-yellow" />
+                          <span>0.0</span>
+                        </div>
+                        <div className={`text-sm ${isLowStock(product.stock) ? 'text-accent-yellow' : 'text-gray-400'}`}>
+                          {product.stock} in stock
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="bg-card rounded-xl border border-card-border p-8 text-center">

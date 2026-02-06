@@ -19,8 +19,6 @@ import { useAuthStore } from '@/src/store/auth'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
-import { formatCurrency, getCurrencySymbol } from '@/src/lib/currency'
-import { convertCurrency } from '@/src/lib/exchangeRates'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
@@ -45,7 +43,6 @@ interface Product {
     firstName: string
     lastName: string
     email: string
-    preferredCurrency?: string
     isAdmin?: boolean
   }
 }
@@ -57,11 +54,10 @@ export default function ProductDetailPage() {
   const { user } = useAuthStore()
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
-  const { currency: buyerCurrency } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
   const [product, setProduct] = useState<Product | null>(null)
   const [loading, setLoading] = useState(true)
   const [quantity, setQuantity] = useState(1)
-  const [convertedPrice, setConvertedPrice] = useState<number | null>(null)
   const [addingToCart, setAddingToCart] = useState(false)
 
   useEffect(() => {
@@ -69,12 +65,6 @@ export default function ProductDetailPage() {
       fetchProduct()
     }
   }, [params.id])
-
-  useEffect(() => {
-    if (product && buyerCurrency) {
-      convertPrice()
-    }
-  }, [product, buyerCurrency])
 
   const fetchProduct = async () => {
     try {
@@ -85,25 +75,6 @@ export default function ProductDetailPage() {
       router.push('/')
     } finally {
       setLoading(false)
-    }
-  }
-
-  const convertPrice = async () => {
-    if (!product) return
-    const sellerCurrency = product.seller?.preferredCurrency || 'USD'
-    if (sellerCurrency === buyerCurrency) {
-      setConvertedPrice(Number(product.price))
-      return
-    }
-    try {
-      const converted = await convertCurrency(
-        Number(product.price),
-        sellerCurrency,
-        buyerCurrency
-      )
-      setConvertedPrice(converted)
-    } catch (error) {
-      setConvertedPrice(Number(product.price))
     }
   }
 
@@ -119,7 +90,6 @@ export default function ProductDetailPage() {
         price: product.price,
         imageUrl: product.imageUrl,
         stock: product.stock,
-        sellerCurrency: product.seller?.preferredCurrency || 'MYR',
       },
     })
     setTimeout(() => {
@@ -143,10 +113,6 @@ export default function ProductDetailPage() {
       </div>
     )
   }
-
-  const sellerCurrency = product.seller?.preferredCurrency || 'USD'
-  const displayPrice = convertedPrice !== null ? convertedPrice : Number(product.price)
-  const displayCurrency = convertedPrice !== null ? buyerCurrency : sellerCurrency
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
@@ -236,13 +202,8 @@ export default function ProductDetailPage() {
             <div className="glass rounded-2xl p-6 border border-card-border">
               <div className="mb-4">
                 <span className="text-4xl font-bold text-accent-cyan">
-                  {formatCurrency(displayPrice, displayCurrency)}
+                  {convertPrice(Number(product.price))}
                 </span>
-                {sellerCurrency !== buyerCurrency && (
-                  <p className="text-sm text-gray-500 mt-1">
-                    {formatCurrency(Number(product.price), sellerCurrency)}
-                  </p>
-                )}
               </div>
             </div>
 
@@ -282,7 +243,7 @@ export default function ProductDetailPage() {
               <ShoppingCartIcon className="w-6 h-6" />
               {addingToCart
                 ? 'Adding...'
-                : `Add to cart • ${formatCurrency(displayPrice * quantity, displayCurrency)}`}
+                : `Add to cart • ${convertPrice(Number(product.price) * quantity)}`}
             </button>
 
             {/* Delivery & Protection Info */}
