@@ -150,7 +150,10 @@ export default function MarketplacePage() {
               {displayCategories.map((c: any) => (
                 <button
                   key={c.slug}
-                  onClick={() => setSelectedCategory(c.slug)}
+                  onClick={() => {
+                    setSelectedCategory(c.slug)
+                    setLoading(true) // Immediate visual feedback
+                  }}
                   className={`rounded-md px-2.5 py-1 text-xs font-normal transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
                     ? 'bg-card-border/60 text-white shadow-sm'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
@@ -164,7 +167,10 @@ export default function MarketplacePage() {
               <span className="text-sm text-gray-500">{products.length} products</span>
               <select
                 value={sort}
-                onChange={(e) => setSort(e.target.value)}
+                onChange={(e) => {
+                  setSort(e.target.value)
+                  setLoading(true) // Immediate visual feedback
+                }}
                 className="px-3 py-2 text-sm bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan text-white"
               >
                 <option value="popular">Popular</option>
