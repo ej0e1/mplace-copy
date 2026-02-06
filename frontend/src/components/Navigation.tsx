@@ -66,7 +66,7 @@ export default function Navigation() {
 
   return (
     <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container mx-auto px-4 sm:px-6 py-4">
+      <div className="container mx-auto px-4 sm:px-6 py-2 max-w-7xl">
         <div className="flex items-center justify-between gap-4">
 
           {/* Left Section: Logo & Primary Links */}
@@ -92,7 +92,7 @@ export default function Navigation() {
 
           {/* Center Section: Search Bar */}
           {!isInDashboard && (
-            <div className="hidden lg:flex flex-1 justify-center max-w-xl">
+            <div className="hidden lg:flex flex-1 justify-center max-w-md">
               <div className="relative w-full">
                 <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
                 <input
