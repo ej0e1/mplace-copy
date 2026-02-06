@@ -62,9 +62,14 @@ export default function MarketplacePage() {
 
   useEffect(() => {
     fetchCategories()
-    // NOTE: fetchProducts() is handled by the useEffect watching [selectedCategory, search, sort]
   }, [fetchCategories])
 
+  // Fetch products on mount
+  useEffect(() => {
+    fetchProducts()
+  }, []) // Empty deps - run only on mount
+
+  // Also watch for filter/search/sort changes
   useEffect(() => {
     fetchProducts()
   }, [selectedCategory, search, sort])
