@@ -9,7 +9,7 @@ const router = express.Router()
 // Get cart for authenticated user
 router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
   try {
-    const userId = req.user?.id
+    const userId = req.userId
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' })
     }
@@ -64,7 +64,7 @@ router.put(
   body('items').isArray(),
   async (req: AuthRequest, res) => {
     try {
-      const userId = req.user?.id
+      const userId = req.userId
       if (!userId) {
         return res.status(401).json({ error: 'Unauthorized' })
       }
