@@ -621,6 +621,15 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
             const isResolved = item.isResolved
             const isCancelled = item.orderStatus === 'cancelled_refunded' || item.status === 'cancelled_refunded'
 
+            // Warranty Logic
+            const warrantyExpiresAt = item.warrantyEndsAt ? new Date(item.warrantyEndsAt) : null
+            const isWarrantyExpired = warrantyExpiresAt ? Date.now() > warrantyExpiresAt.getTime() : false
+            const isWarrantyActive = !!warrantyExpiresAt && !isWarrantyExpired
+            const daysLeft = warrantyExpiresAt
+              ? Math.max(0, Math.ceil((warrantyExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+              : 0
+            const isWarrantyNearExpiry = isWarrantyActive && daysLeft <= 3
+
 
             return (
               <div key={item.id} className={`glass rounded-2xl p-6 border transition-all ${isResolved ? 'border-green-500/30' : hasDispute ? 'border-yellow-500/30' : 'border-card-border hover:border-purple-800/70'
@@ -839,23 +848,6 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                       </p>
 
                       {(() => {
-                        // Warranty Logic (Now using Backend Source of Truth)
-                        const warrantyExpiresAt = item.warrantyEndsAt ? new Date(item.warrantyEndsAt) : null
-                        const isWarrantyExpired = warrantyExpiresAt ? Date.now() > warrantyExpiresAt.getTime() : false
-                        const isWarrantyActive = !!warrantyExpiresAt && !isWarrantyExpired
-                        const daysLeft = warrantyExpiresAt
-                          ? Math.max(0, Math.ceil((warrantyExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-                          : 0
-                        const isWarrantyNearExpiry = isWarrantyActive && daysLeft <= 3
-                        const warrantyLabel = warrantyExpiresAt
-                          ? `Warranty Active until ${warrantyExpiresAt.toLocaleDateString()} (${daysLeft} days left)`
-                          : null
-                        const warrantyBlock = isWarrantyActive && warrantyLabel ? (
-                          <div className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold leading-tight ${isWarrantyNearExpiry ? 'bg-amber-500/15 border-amber-400/40 text-amber-200 animate-pulse' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'}`}>
-                            <ShieldCheckIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                            <span className="break-words">{warrantyLabel}</span>
-                          </div>
-                        ) : null
 
                         // Check resolution first
                         if (isResolved) {
@@ -874,7 +866,6 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                                   </button>
                                 )}
                               </div>
-                              {warrantyBlock}
                             </div>
                           )
                         }
@@ -890,7 +881,6 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                               >
                                 ⏳ Dispute Open
                               </button>
-                              {warrantyBlock}
                             </div>
                           )
                         }
@@ -918,17 +908,49 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                             >
                               Report Issue
                             </button>
-                            {warrantyBlock}
                           </div>
                         )
                       })()}
                     </div>
                   )
                 }
+
+                {/* Warranty Info Footer */}
+                {
+                  !isCancelled && item.deliveredAt && warrantyExpiresAt && (
+                    <div className="mt-4 pt-4 border-t border-card-border/50 flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-xs sm:text-sm">
+                        <span className="text-gray-500 font-medium flex items-center gap-1.5">
+                          <ShieldCheckIcon className="w-4 h-4" />
+                          Warranty
+                        </span>
+                        {isWarrantyActive ? (
+                          <span className={`font-medium ${isWarrantyNearExpiry ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {isWarrantyNearExpiry ? 'Expiring Soon' : 'Active'}
+                          </span>
+                        ) : (
+                          <span className="text-gray-500 font-medium">Expired</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-gray-600">Valid until</span>
+                        <span className={isWarrantyActive ? 'text-gray-300' : 'text-gray-500'}>
+                          {warrantyExpiresAt.toLocaleString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                }
               </div>
             )
           })}
-        </div>
+        </div >
       ) : (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <BookOpenIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
