@@ -119,7 +119,7 @@ export default function Navigation() {
                   >
                     <ShoppingCartIcon className="w-5 h-5" />
                     {cartCount > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
+                      <span className="absolute -top-1.5 -right-1.5 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm ring-2 ring-background">
                         {cartCount}
                       </span>
                     )}
@@ -164,7 +164,7 @@ export default function Navigation() {
                 >
                   <ShoppingCartIcon className="w-6 h-6" />
                   {cartCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm ring-2 ring-background">
                       {cartCount}
                     </span>
                   )}
