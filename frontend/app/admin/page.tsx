@@ -43,6 +43,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState('stats')
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
 
   // Notifications
@@ -51,42 +52,6 @@ export default function AdminPage() {
   useEffect(() => {
     setMounted(true)
   }, [])
-
-  useEffect(() => {
-    if (!mounted) return
-
-    // Robust Auth Check
-    if (!loading) {
-      if (!user) {
-        router.push('/login')
-      } else if (!user.isAdmin) {
-        router.push('/dashboard')
-      }
-    }
-  }, [user, loading, router, mounted])
-
-  // Fetch stats on mount
-  useEffect(() => {
-    if (user?.isAdmin && mounted) {
-      fetchStats()
-    } else if (mounted && user !== undefined) {
-      // User state is resolved but not admin, stop loading
-      setLoading(false)
-    }
-    // If user is undefined or not mounted, keep loading (hydration in progress)
-  }, [mounted]) // Run when mounted changes
-
-  // Also watch for user changes
-  useEffect(() => {
-    if (user?.isAdmin && mounted) {
-      // User changed, refetch stats
-      setLoading(true)
-      fetchStats()
-    } else if (mounted && user !== undefined) {
-      // User state is resolved but not admin, stop loading
-      setLoading(false)
-    }
-  }, [user, mounted])
 
   // Handle badge marking
   useEffect(() => {
@@ -102,20 +67,41 @@ export default function AdminPage() {
     try {
       const res = await api.get('/admin/stats')
       setStats(res.data)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch stats:', error)
+      setError('Failed to load admin stats. Please try again.')
     } finally {
       // Ensure loading is set to false after fetch attempts
       setLoading(false)
     }
   }
 
-  // Show skeleton if:
-  // 1. Not mounted yet
-  // 2. Still loading initial state
-  // 3. No user or not admin (will redirect)
-  // 4. User is admin but stats haven't loaded yet
-  if (!mounted || loading || !user?.isAdmin || (user?.isAdmin && !stats)) {
+  useEffect(() => {
+    if (!mounted) return
+    if (user === undefined) return
+
+    if (!user) {
+      setLoading(false)
+      router.push('/login')
+      return
+    }
+
+    if (!user.isAdmin) {
+      setLoading(false)
+      router.push('/dashboard')
+      return
+    }
+
+    setLoading(true)
+    fetchStats()
+  }, [user, mounted, router])
+
+  if (!mounted) {
+    return null
+  }
+
+  if (loading) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -141,6 +127,50 @@ export default function AdminPage() {
             <div className="w-64 h-[600px] bg-white/5 rounded-2xl hidden lg:block"></div>
             <div className="flex-1 h-[600px] bg-white/5 rounded-2xl"></div>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user?.isAdmin) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          Redirecting...
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl">
+          <div className="glass rounded-2xl border border-card-border p-6 text-center">
+            <p className="text-gray-300 mb-4">{error}</p>
+            <button
+              onClick={() => {
+                setLoading(true)
+                fetchStats()
+              }}
+              className="px-5 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!stats) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          No admin stats available yet.
         </div>
       </div>
     )

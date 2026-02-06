@@ -43,45 +43,11 @@ export default function SellerDashboardPage() {
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const { convertPrice } = useCurrencyStore()
 
   // Notifications
   const { counts } = useSellerNotifications()
-
-  // Fetch dashboard data on mount
-  useEffect(() => {
-    if (!user) {
-      // User is null, will redirect to login, stop loading
-      if (user === null) {
-        setLoading(false)
-      }
-      return
-    }
-    if (!user.isSeller) {
-      // User exists but not seller, will redirect, stop loading
-      setLoading(false)
-      router.push('/dashboard')
-      return
-    }
-    fetchDashboardData()
-  }, []) // Empty deps - run only on mount
-
-  // Also watch for user changes
-  useEffect(() => {
-    if (!user) {
-      if (user === null) {
-        setLoading(false)
-      }
-      return
-    }
-    if (!user.isSeller) {
-      setLoading(false)
-      return
-    }
-    // User changed, refetch data
-    setLoading(true)
-    fetchDashboardData()
-  }, [user])
 
   const fetchDashboardData = async () => {
     try {
@@ -89,19 +55,35 @@ export default function SellerDashboardPage() {
         api.get('/seller/dashboard'),
       ])
       setDashboardData(dashboardRes.data)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch seller dashboard:', error)
-      // Don't show alert here - just log the error
+      setError('Failed to load seller dashboard. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  // Show skeleton if:
-  // 1. Still loading initial state
-  // 2. No user or not seller (will redirect)
-  // 3. User is seller but dashboardData hasn't loaded yet
-  if (loading || !user?.isSeller || (user?.isSeller && !dashboardData)) {
+  useEffect(() => {
+    if (user === undefined) return
+
+    if (!user) {
+      setLoading(false)
+      router.push('/login')
+      return
+    }
+
+    if (!user.isSeller) {
+      setLoading(false)
+      router.push('/dashboard')
+      return
+    }
+
+    setLoading(true)
+    fetchDashboardData()
+  }, [user, router])
+
+  if (loading) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -130,6 +112,50 @@ export default function SellerDashboardPage() {
           </div>
 
           <div className="h-64 bg-white/5 rounded-2xl border border-white/5"></div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user?.isSeller) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          Redirecting...
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl">
+          <div className="glass rounded-2xl border border-card-border p-6 text-center">
+            <p className="text-gray-300 mb-4">{error}</p>
+            <button
+              onClick={() => {
+                setLoading(true)
+                fetchDashboardData()
+              }}
+              className="px-5 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!dashboardData) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          No seller dashboard data available yet.
         </div>
       </div>
     )

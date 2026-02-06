@@ -67,6 +67,7 @@ export default function DashboardPage() {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null)
   const [showSellerApplicationModal, setShowSellerApplicationModal] = useState(false)
   const [sellerApplicationData, setSellerApplicationData] = useState({ businessName: '', businessDescription: '' })
@@ -109,48 +110,32 @@ export default function DashboardPage() {
     }
   }, [searchParams])
 
-  // Robust Auth Check & Loading State
-  useEffect(() => {
-    // Only redirect if mounted and definitely not authenticated (user is null)
-    // We give a small grace period for hydration
-    if (!loading && !user) {
-      router.push('/login')
-    }
-  }, [user, loading, router])
-
   const fetchDashboardData = async () => {
     try {
       const res = await api.get('/dashboard/buyer')
       setDashboardData(res.data)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch dashboard:', error)
+      setError('Failed to load dashboard data. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  // Fetch dashboard data on mount
+  // Fetch dashboard data when auth state resolves
   useEffect(() => {
-    if (user) {
-      fetchDashboardData()
-    } else if (user === null) {
-      // User is definitely not logged in, stop loading
-      setLoading(false)
-    }
-    // If user is undefined, keep loading (hydration in progress)
-  }, []) // Empty deps - run only on mount
+    if (user === undefined) return
 
-  // Also watch for user changes (e.g., login/logout)
-  useEffect(() => {
-    if (user) {
-      // User changed, refetch data
-      setLoading(true)
-      fetchDashboardData()
-    } else if (user === null) {
-      // User logged out
+    if (!user) {
       setLoading(false)
+      router.push('/login')
+      return
     }
-  }, [user])
+
+    setLoading(true)
+    fetchDashboardData()
+  }, [user, router])
 
   const handleToggleSeller = async () => {
     try {
@@ -193,11 +178,8 @@ export default function DashboardPage() {
     return app
   }
 
-  // Show skeleton if:
-  // 1. Still loading initial state
-  // 2. No user (will redirect)
-  // 3. User exists but dashboardData hasn't loaded yet
-  if (loading || !user || (user && !dashboardData)) {
+  // Show skeleton while loading
+  if (loading) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -226,6 +208,50 @@ export default function DashboardPage() {
           </div>
 
           <div className="h-64 bg-white/5 rounded-2xl border border-white/5"></div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          Redirecting to login...
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl">
+          <div className="glass rounded-2xl border border-card-border p-6 text-center">
+            <p className="text-gray-300 mb-4">{error}</p>
+            <button
+              onClick={() => {
+                setLoading(true)
+                fetchDashboardData()
+              }}
+              className="px-5 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!dashboardData) {
+    return (
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl text-center text-gray-400">
+          No dashboard data available yet.
         </div>
       </div>
     )
