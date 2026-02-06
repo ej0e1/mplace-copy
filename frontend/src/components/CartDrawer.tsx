@@ -21,41 +21,12 @@ export default function CartDrawer() {
   const [mounted, setMounted] = useState(false)
   const { isOpen, closeDrawer } = useCartDrawer()
   const { items, removeItem, updateQuantity, getItemCount } = useCartStore()
-  const { currency: displayCurrency } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
   const { user } = useAuthStore()
-  const [convertedPrices, setConvertedPrices] = useState<{ [key: string]: number }>({})
 
   useEffect(() => {
     setMounted(true)
   }, [])
-
-  useEffect(() => {
-    if (items.length > 0 && displayCurrency) {
-      convertCartPrices()
-    }
-  }, [items, displayCurrency])
-
-  const convertCartPrices = async () => {
-    const prices: { [key: string]: number } = {}
-    
-    for (const item of items) {
-      const basePrice = Number(item.product?.price || 0)
-      const sellerCurrency = item.product?.sellerCurrency || 'MYR'
-      
-      if (sellerCurrency === displayCurrency) {
-        prices[item.productId] = basePrice
-      } else {
-        try {
-          const converted = await convertCurrency(basePrice, sellerCurrency, displayCurrency)
-          prices[item.productId] = converted
-        } catch {
-          prices[item.productId] = basePrice
-        }
-      }
-    }
-    
-    setConvertedPrices(prices)
-  }
 
   const handleEscKey = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -82,15 +53,11 @@ export default function CartDrawer() {
   }
 
   const itemCount = getItemCount()
-  
-  const getConvertedTotal = () => {
-    return items.reduce((sum, item) => {
-      const price = convertedPrices[item.productId] ?? Number(item.product?.price || 0)
-      return sum + price * item.quantity
-    }, 0)
-  }
-  
-  const total = Object.keys(convertedPrices).length > 0 ? getConvertedTotal() : 0
+
+  /* total replaced */
+  const total = items.reduce((sum, item) => {
+    return sum + (Number(item.product?.price || 0) * item.quantity)
+  }, 0)
 
   if (!mounted) {
     return null
@@ -100,17 +67,15 @@ export default function CartDrawer() {
     <Fragment>
       {/* Overlay */}
       <div
-        className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] transition-opacity duration-300 ${
-          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
         onClick={closeDrawer}
       />
 
       {/* Drawer Panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-full sm:w-[400px] bg-[#0d1117] border-l border-card-border z-[101] transform transition-transform duration-300 ease-out flex flex-col ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
+        className={`fixed top-0 right-0 h-full w-full sm:w-[400px] bg-[#0d1117] border-l border-card-border z-[101] transform transition-transform duration-300 ease-out flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-card-border">
@@ -162,7 +127,7 @@ export default function CartDrawer() {
                     {item.product?.title || 'Unknown Product'}
                   </h3>
                   <p className="text-accent-cyan font-semibold">
-                    {formatCurrency(convertedPrices[item.productId] ?? Number(item.product?.price || 0), displayCurrency)}
+                    {convertPrice(Number(item.product?.price || 0))}
                     <span className="text-gray-500 text-xs ml-1">/each</span>
                   </p>
                 </div>
@@ -212,13 +177,13 @@ export default function CartDrawer() {
             <div className="flex items-center justify-between">
               <span className="text-gray-400">Subtotal</span>
               <span className="text-white font-medium">
-                {formatCurrency(total, displayCurrency)}
+                {convertPrice(total)}
               </span>
             </div>
             <div className="flex items-center justify-between text-lg font-bold">
               <span className="text-white">Total</span>
               <span className="text-accent-cyan">
-                {formatCurrency(total, displayCurrency)}
+                {convertPrice(total)}
               </span>
             </div>
             <button

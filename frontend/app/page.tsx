@@ -56,11 +56,10 @@ export default function MarketplacePage() {
   const { search } = useSearchStore()
   const [sort, setSort] = useState('popular')
   const [loading, setLoading] = useState(true)
-  const [convertedPrices, setConvertedPrices] = useState<{ [key: string]: number }>({})
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { user } = useAuthStore()
-  const { currency: buyerCurrency } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
 
   useEffect(() => {
     fetchCategories()
@@ -68,53 +67,8 @@ export default function MarketplacePage() {
   }, [fetchCategories])
 
   useEffect(() => {
-    if (products.length > 0 && buyerCurrency) {
-      convertProductPrices()
-    }
-  }, [products, buyerCurrency])
-
-  const convertProductPrices = async () => {
-    const conversions: { [key: string]: number } = {}
-
-    const conversionsToMake = products
-      .filter(p => {
-        const sellerCurrency = p.seller?.preferredCurrency || 'USD'
-        return sellerCurrency !== buyerCurrency
-      })
-      .map(p => ({
-        productId: p.id,
-        amount: Number(p.price),
-        from: p.seller?.preferredCurrency || 'USD',
-        to: buyerCurrency,
-      }))
-
-    products.forEach(product => {
-      const sellerCurrency = product.seller?.preferredCurrency || 'USD'
-      if (sellerCurrency === buyerCurrency) {
-        conversions[product.id] = Number(product.price)
-      }
-    })
-
-    if (conversionsToMake.length > 0) {
-      try {
-        const { convertCurrencies } = await import('@/src/lib/exchangeRates')
-        const convertedAmounts = await convertCurrencies(
-          conversionsToMake.map(c => ({ amount: c.amount, from: c.from, to: c.to }))
-        )
-
-        conversionsToMake.forEach((conv, index) => {
-          conversions[conv.productId] = convertedAmounts[index]
-        })
-      } catch (error) {
-        console.error('Failed to convert prices:', error)
-        conversionsToMake.forEach(conv => {
-          conversions[conv.productId] = conv.amount
-        })
-      }
-    }
-
-    setConvertedPrices(conversions)
-  }
+    fetchProducts()
+  }, [selectedCategory, search, sort])
 
   useEffect(() => {
     fetchProducts()
@@ -257,23 +211,11 @@ export default function MarketplacePage() {
                       </h3>
                     </div>
                     <div className="shrink-0 flex flex-col items-end">
-                      {convertedPrices[product.id] !== undefined ? (
-                        <>
-                          <span className="text-base font-bold text-accent-cyan">
-                            {formatCurrency(convertedPrices[product.id], buyerCurrency)}
-                          </span>
-                          {product.seller?.preferredCurrency &&
-                            product.seller.preferredCurrency !== buyerCurrency && (
-                              <span className="text-xs text-gray-500">
-                                {formatCurrency(Number(product.price), product.seller.preferredCurrency)}
-                              </span>
-                            )}
-                        </>
-                      ) : (
+                      <div className="shrink-0 flex flex-col items-end">
                         <span className="text-base font-bold text-accent-cyan">
-                          {formatCurrency(Number(product.price), product.seller?.preferredCurrency || 'USD')}
+                          {convertPrice(Number(product.price))}
                         </span>
-                      )}
+                      </div>
                     </div>
                   </div>
 

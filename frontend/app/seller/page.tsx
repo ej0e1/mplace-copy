@@ -25,7 +25,8 @@ import {
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
-import { formatCurrency, getCurrencySymbol, CURRENCIES } from '@/src/lib/currency'
+import { getCurrencySymbol, useCurrencyStore } from '@/src/store/currency'
+import { CURRENCIES, formatCurrency } from '@/src/lib/currency' // Temporary keep formatCurrency for unmigrated parts, but we validly need CURRENCIES
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useSellerNotifications } from '@/src/hooks/useNotifications'
@@ -41,6 +42,7 @@ export default function SellerDashboardPage() {
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
+  const { convertPrice } = useCurrencyStore()
   const [currency, setCurrency] = useState('USD')
 
   // Notifications
@@ -160,7 +162,7 @@ export default function SellerDashboardPage() {
                 <div className="flex-1">
                   <p className="text-sm text-gray-400 mb-2">Available Balance</p>
                   <p className="text-3xl sm:text-4xl lg:text-5xl font-bold text-purple-400 mb-2">
-                    {formatCurrency(Number(dashboardData.availableBalance), currency)}
+                    {convertPrice(Number(dashboardData.availableBalance))}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-500">
                     This is your withdrawable balance. Funds from sales are automatically added here.
@@ -185,13 +187,13 @@ export default function SellerDashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <StatCard
                 title="Total Revenue"
-                value={formatCurrency(Number(dashboardData.totalRevenue), currency)}
+                value={convertPrice(Number(dashboardData.totalRevenue))}
                 icon={CurrencyDollarIcon}
                 gradient="from-green-500 to-emerald-600"
               />
               <StatCard
                 title="Money on Hold"
-                value={formatCurrency(Number(dashboardData.moneyOnHold), currency)}
+                value={convertPrice(Number(dashboardData.moneyOnHold))}
                 icon={ClockIcon}
                 gradient="from-yellow-500 to-orange-600"
               />
@@ -246,6 +248,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
   const { user } = useAuthStore()
+  const { convertPrice } = useCurrencyStore()
   const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -859,7 +862,7 @@ function ListingsTab({ currency = 'USD' }: { currency?: string }) {
               <h3 className="font-semibold text-lg mb-2">{listing.title}</h3>
               <p className="text-gray-400 text-sm mb-2">{listing.category.name}</p>
               <p className="text-purple-400 font-bold text-xl mb-2">
-                {formatCurrency(Number(listing.price), currency)}
+                {convertPrice(Number(listing.price))}
               </p>
               <p className="text-sm text-gray-400 mb-4">
                 Stock: {listing.stock} {listing.stock === 0 && listing.deliveryType === 'AUTO' && (
@@ -1119,6 +1122,7 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
 
 function OrdersTab({ currency = 'USD' }: { currency?: string }) {
   const [orders, setOrders] = useState<any[]>([])
+  const { convertPrice } = useCurrencyStore()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -1157,7 +1161,7 @@ function OrdersTab({ currency = 'USD' }: { currency?: string }) {
                 </div>
                 <div className="text-right">
                   <p className="text-xl font-bold text-green-400">
-                    {formatCurrency(Number(order.sellerAmount), currency)}
+                    {convertPrice(Number(order.sellerAmount))}
                   </p>
                   <p className="text-sm text-gray-400 capitalize">{order.status}</p>
                 </div>
@@ -1166,7 +1170,7 @@ function OrdersTab({ currency = 'USD' }: { currency?: string }) {
                 {order.items.map((item: any) => (
                   <div key={item.id} className="flex justify-between text-sm p-2 glass rounded-lg">
                     <span>{item.product.title} x {item.quantity}</span>
-                    <span className="font-semibold">{formatCurrency(Number(item.price), currency)}</span>
+                    <span className="font-semibold">{convertPrice(Number(item.price))}</span>
                   </div>
                 ))}
               </div>
@@ -1186,6 +1190,7 @@ function OrdersTab({ currency = 'USD' }: { currency?: string }) {
 function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
   const [orders, setOrders] = useState<any[]>([])
+  const { convertPrice } = useCurrencyStore()
   const [loading, setLoading] = useState(true)
   const [deliveringId, setDeliveringId] = useState<string | null>(null)
 
@@ -1298,7 +1303,7 @@ function ManualOrdersTab({ currency = 'USD' }: { currency?: string }) {
                     </p>
                     <p className="text-gray-300">
                       <span className="text-gray-500">Price:</span>{' '}
-                      {formatCurrency(Number(item.price), currency)}
+                      {convertPrice(Number(item.price))}
                     </p>
                     <p className="text-gray-500 text-sm">
                       Ordered: {new Date(item.createdAt).toLocaleDateString()}
@@ -1493,6 +1498,7 @@ function DisputesTab() {
 
 function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
   const snackbar = useSnackbar()
+  const { convertPrice } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [balance, setBalance] = useState<number>(0)
   const [amount, setAmount] = useState('')
@@ -1547,7 +1553,7 @@ function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
           <div>
             <p className="text-sm text-gray-400 mb-2">Available Balance</p>
             <p className="text-3xl sm:text-4xl font-bold text-purple-400 mb-2">
-              {formatCurrency(balance, currency)}
+              {convertPrice(balance)}
             </p>
             <p className="text-xs sm:text-sm text-gray-500">
               Funds from sales are automatically added to your wallet balance. You can withdraw any amount up to your available balance.
@@ -1573,7 +1579,7 @@ function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
                 max={balance}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder={`Max: ${formatCurrency(balance, currency)}`}
+                placeholder={`Max: ${convertPrice(balance)}`}
                 required
                 className="flex-1 px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
               />
@@ -1586,7 +1592,7 @@ function WithdrawalsTab({ currency = 'USD' }: { currency?: string }) {
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              You can withdraw up to {formatCurrency(balance, currency)}
+              You can withdraw up to {convertPrice(balance)}
             </p>
           </div>
           <button

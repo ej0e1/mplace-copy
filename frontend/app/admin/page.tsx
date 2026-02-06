@@ -26,7 +26,6 @@ import {
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
-import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
@@ -37,7 +36,7 @@ import { useConfirm } from '@/src/hooks/useConfirm'
 export default function AdminPage() {
   const router = useRouter()
   const { user } = useAuthStore()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [activeTab, setActiveTab] = useState('stats')
   const [stats, setStats] = useState<any>(null)
@@ -149,7 +148,7 @@ export default function AdminPage() {
             <StatCard title="Sellers" value={stats.sellers.toString()} icon={BuildingStorefrontIcon} gradient="from-purple-500 to-pink-600" />
             <StatCard title="Products" value={stats.products.toString()} icon={CubeIcon} gradient="from-purple-600 to-indigo-600" />
             <StatCard title="Orders" value={stats.orders.toString()} icon={ShoppingBagIcon} gradient="from-purple-500 to-violet-600" />
-            <StatCard title="Total Revenue" value={`${adminSymbol}${Number(stats.totalRevenue).toFixed(2)}`} icon={CurrencyDollarIcon} gradient="from-green-500 to-emerald-600" />
+            <StatCard title="Total Revenue" value={`${convertPrice(Number(stats.totalRevenue))}`} icon={CurrencyDollarIcon} gradient="from-green-500 to-emerald-600" />
           </div>
         )}
 
@@ -190,7 +189,7 @@ function UsersTab() {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
   const { user: currentUser } = useAuthStore()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [users, setUsers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -382,7 +381,7 @@ function UsersTab() {
                   </div>
                   <p className="text-sm text-gray-400">{user.email}</p>
                   <p className="text-sm text-gray-500 mt-1">
-                    Balance: {adminSymbol}{Number(user.wallet?.balance || 0).toFixed(2)}
+                    Balance: {convertPrice(Number(user.wallet?.balance || 0))}
                   </p>
                   {user.isBanned && user.banReason && (
                     <p className="text-sm text-red-400 mt-2">
@@ -626,7 +625,7 @@ function CategoriesTab() {
 
 function OrdersTab() {
   const snackbar = useSnackbar()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -691,11 +690,11 @@ function OrdersTab() {
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
             <span className="text-gray-400">Revenue:</span>{' '}
-            <span className="font-bold text-green-400">{adminSymbol}{totalRevenue.toFixed(2)}</span>
+            <span className="font-bold text-green-400">{convertPrice(totalRevenue)}</span>
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
             <span className="text-gray-400">Fees:</span>{' '}
-            <span className="font-bold text-accent-cyan">{adminSymbol}{totalFees.toFixed(2)}</span>
+            <span className="font-bold text-accent-cyan">{convertPrice(totalFees)}</span>
           </div>
         </div>
       </div>
@@ -774,9 +773,9 @@ function OrdersTab() {
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-xl font-bold text-white">{adminSymbol}{Number(order.totalAmount).toFixed(2)}</p>
+                    <p className="text-xl font-bold text-white">{convertPrice(Number(order.totalAmount))}</p>
                     <p className="text-sm text-gray-400">
-                      Fee: <span className="text-accent-cyan">{adminSymbol}{Number(order.platformFee || 0).toFixed(2)}</span>
+                      Fee: <span className="text-accent-cyan">{convertPrice(Number(order.platformFee || 0))}</span>
                     </p>
                     <span className={`inline-block mt-2 px-3 py-1 rounded-lg text-xs font-medium ${order.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
                       order.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
@@ -817,11 +816,11 @@ function OrdersTab() {
                           <div>
                             <p className="font-medium">{item.product?.title || 'Unknown Product'}</p>
                             <p className="text-sm text-gray-400">
-                              Qty: {item.quantity} × {adminSymbol}{Number(item.price).toFixed(2)}
+                              Qty: {item.quantity} × {convertPrice(Number(item.price))}
                             </p>
                           </div>
                         </div>
-                        <p className="font-bold">{adminSymbol}{(Number(item.price) * item.quantity).toFixed(2)}</p>
+                        <p className="font-bold">{convertPrice(Number(item.price) * item.quantity)}</p>
                       </div>
                     ))}
                   </div>
@@ -830,15 +829,15 @@ function OrdersTab() {
                   <div className="mt-4 pt-4 border-t border-card-border grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                     <div>
                       <p className="text-gray-500">Total Amount</p>
-                      <p className="font-bold text-lg">{adminSymbol}{Number(order.totalAmount).toFixed(2)}</p>
+                      <p className="font-bold text-lg">{convertPrice(Number(order.totalAmount))}</p>
                     </div>
                     <div>
                       <p className="text-gray-500">Platform Fee</p>
-                      <p className="font-bold text-lg text-accent-cyan">{adminSymbol}{Number(order.platformFee || 0).toFixed(2)}</p>
+                      <p className="font-bold text-lg text-accent-cyan">{convertPrice(Number(order.platformFee || 0))}</p>
                     </div>
                     <div>
                       <p className="text-gray-500">Seller Received</p>
-                      <p className="font-bold text-lg text-green-400">{adminSymbol}{Number(order.sellerAmount || 0).toFixed(2)}</p>
+                      <p className="font-bold text-lg text-green-400">{convertPrice(Number(order.sellerAmount || 0))}</p>
                     </div>
                     <div>
                       <p className="text-gray-500">Payment Method</p>
@@ -863,7 +862,7 @@ function OrdersTab() {
 }
 
 function TransactionsTab() {
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [transactions, setTransactions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -925,11 +924,11 @@ function TransactionsTab() {
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
             <span className="text-gray-400">In:</span>{' '}
-            <span className="font-bold text-green-400">+{adminSymbol}{totalPositive.toFixed(2)}</span>
+            <span className="font-bold text-green-400">+{convertPrice(totalPositive)}</span>
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
             <span className="text-gray-400">Out:</span>{' '}
-            <span className="font-bold text-red-400">{adminSymbol}{totalNegative.toFixed(2)}</span>
+            <span className="font-bold text-red-400">{convertPrice(totalNegative)}</span>
           </div>
         </div>
       </div>
@@ -1002,7 +1001,7 @@ function TransactionsTab() {
                 </div>
                 <p className={`font-bold text-xl flex-shrink-0 ${Number(tx.amount) >= 0 ? 'text-green-400' : 'text-red-400'
                   }`}>
-                  {Number(tx.amount) >= 0 ? '+' : ''}{adminSymbol}{Number(tx.amount).toFixed(2)}
+                  {Number(tx.amount) >= 0 ? '+' : ''}{convertPrice(Number(tx.amount))}
                 </p>
               </div>
             </div>
@@ -1016,7 +1015,7 @@ function TransactionsTab() {
 function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -1113,7 +1112,7 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
                         </p>
                         <p className="text-sm text-gray-400">{withdrawal.user.email}</p>
                         <p className="text-sm text-gray-500 mt-1">
-                          Current Balance: {adminSymbol}{Number(withdrawal.user.wallet?.balance || 0).toFixed(2)}
+                          Current Balance: {convertPrice(Number(withdrawal.user.wallet?.balance || 0))}
                         </p>
                       </div>
                       <div className="text-right">
@@ -1703,7 +1702,7 @@ function ConfigTab() {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-1">This sets the default currency for new visitors. Users can change it in the header.</p>
+              <p className="text-xs text-gray-500 mt-1">Global Currency. This is the single source of truth for all pricing. Changing this will convert all displayed prices.</p>
             </div>
 
             <div className="pt-6 border-t border-card-border">
@@ -1749,7 +1748,7 @@ function ConfigTab() {
 function ProductsTab() {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
-  const { currency } = useCurrencyStore()
+  const { currency, convertPrice } = useCurrencyStore()
   const [products, setProducts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -1908,7 +1907,7 @@ function ProductsTab() {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-bold text-lg truncate" title={product.title}>{product.title}</h3>
                   <p className="text-sm text-purple-400 font-medium">
-                    {formatCurrency(Number(product.price), currency)}
+                    {convertPrice(Number(product.price))}
                   </p>
                 </div>
               </div>

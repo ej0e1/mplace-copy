@@ -33,7 +33,6 @@ import {
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
-import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
@@ -62,7 +61,7 @@ export default function DashboardPage() {
   const updateUser = useAuthStore((state) => state.updateUser)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const { clearCart } = useCartStore()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
@@ -271,7 +270,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <StatCard
                 title="Account Balance"
-                value={`${getAdminSymbol()}${dashboardData.balance.toFixed(2)}`}
+                value={convertPrice(dashboardData.balance)}
                 subtitle="Available to spend"
                 icon={CreditCardIcon}
                 gradient="from-purple-600 to-purple-800"
@@ -285,14 +284,14 @@ export default function DashboardPage() {
               />
               <StatCard
                 title="Total Spent"
-                value={`${getAdminSymbol()}${dashboardData.totalSpent.toFixed(2)}`}
+                value={convertPrice(dashboardData.totalSpent)}
                 subtitle="Lifetime spending"
                 icon={CurrencyDollarIcon}
                 gradient="from-purple-600 to-indigo-600"
               />
               <StatCard
                 title="Monthly Spending"
-                value={`${getAdminSymbol()}${dashboardData.monthlySpent.toFixed(2)}`}
+                value={convertPrice(dashboardData.monthlySpent)}
                 subtitle="This month"
                 icon={ChartBarIcon}
                 gradient="from-purple-500 to-violet-600"
@@ -333,7 +332,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-lg sm:text-xl font-bold text-green-400">
-                          {getAdminSymbol()}{activity.amount.toFixed(2)}
+                          {convertPrice(activity.amount)}
                         </p>
                       </div>
                     </div>
@@ -544,7 +543,7 @@ function QuickActionCard({ href, title, description, icon: Icon, gradient }: {
 // Library Tab Component
 function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
   const snackbar = useSnackbar()
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const [library, setLibrary] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [disputeModal, setDisputeModal] = useState<{ orderId: string; itemId: string; productTitle: string } | null>(null)
@@ -1026,7 +1025,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 function WithdrawalsTab() {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
-  const { adminDefault, getAdminSymbol } = useCurrencyStore()
+  const { adminDefault, getAdminSymbol, convertPrice } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
@@ -1125,7 +1124,7 @@ function WithdrawalsTab() {
               }`}>
               <div className="flex flex-col sm:flex-row justify-between gap-4">
                 <div className="flex-1">
-                  <p className="font-semibold text-lg">{getAdminSymbol()}{Number(w.amount).toFixed(2)}</p>
+                  <p className="font-semibold text-lg">{convertPrice(Number(w.amount))}</p>
                   <p className="text-sm text-gray-400">
                     {new Date(w.createdAt).toLocaleDateString()}
                   </p>
@@ -1168,7 +1167,7 @@ function WithdrawalsTab() {
 function ReferralsTab() {
   const snackbar = useSnackbar()
   const user = useAuthStore((state) => state.user)
-  const { getAdminSymbol } = useCurrencyStore()
+  const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -1219,7 +1218,7 @@ function ReferralsTab() {
         <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
           <h3 className="text-gray-400 text-sm mb-2">Total Earnings</h3>
           <p className="text-3xl sm:text-4xl font-bold text-green-400">
-            {adminSymbol}{(stats?.totalEarnings || 0).toFixed(2)}
+            {convertPrice(stats?.totalEarnings || 0)}
           </p>
         </div>
       </div>
