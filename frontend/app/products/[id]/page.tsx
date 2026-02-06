@@ -54,6 +54,7 @@ export default function ProductDetailPage() {
   const { convertPrice } = useCurrencyStore()
   const [product, setProduct] = useState<Product | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [addingToCart, setAddingToCart] = useState(false)
 
@@ -64,12 +65,14 @@ export default function ProductDetailPage() {
   }, [params.id])
 
   const fetchProduct = async () => {
+    setLoading(true)
     try {
       const res = await api.get(`/products/${params.id}`)
       setProduct(res.data)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch product:', error)
-      router.push('/')
+      setError('Failed to load product. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -120,6 +123,22 @@ export default function ProductDetailPage() {
               <div className="h-12 bg-white/5 rounded-lg w-full"></div>
             </div>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-400 mb-4">{error}</p>
+          <button
+            onClick={() => fetchProduct()}
+            className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+          >
+            Retry
+          </button>
         </div>
       </div>
     )

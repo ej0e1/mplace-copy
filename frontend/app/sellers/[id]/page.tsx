@@ -66,6 +66,7 @@ export default function SellerProfilePage() {
   const [seller, setSeller] = useState<SellerProfile | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState('newest')
   const isLowStock = (stock: number) => stock > 0 && stock < 10
 
@@ -76,12 +77,15 @@ export default function SellerProfilePage() {
   }, [params.id])
 
   const fetchSellerProfile = async () => {
+    setLoading(true)
     try {
       const res = await api.get(`/seller/profile/${params.id}`)
       setSeller(res.data.seller)
       setProducts(res.data.products)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch seller profile:', error)
+      setError('Failed to load seller profile. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -131,6 +135,22 @@ export default function SellerProfilePage() {
     return (
       <div className="min-h-screen bg-background relative z-10 flex items-center justify-center">
         <div className="animate-pulse text-white text-xl">Loading seller profile...</div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background relative z-10 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-400 mb-4">{error}</p>
+          <button
+            onClick={() => fetchSellerProfile()}
+            className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     )
   }

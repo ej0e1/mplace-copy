@@ -52,6 +52,7 @@ export default function MarketplacePage() {
   const { search } = useSearchStore()
   const [sort, setSort] = useState('popular')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { user } = useAuthStore()
@@ -80,8 +81,10 @@ export default function MarketplacePage() {
 
       const res = await api.get('/products', { params })
       setProducts(res.data)
+      setError(null)
     } catch (error) {
       console.error('Failed to fetch products:', error)
+      setError('Failed to load products. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -193,6 +196,16 @@ export default function MarketplacePage() {
                 </div>
               </div>
             ))}
+          </div>
+        ) : error ? (
+          <div className="text-center py-12 text-gray-400">
+            <p className="mb-3">{error}</p>
+            <button
+              onClick={() => fetchProducts()}
+              className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
+            >
+              Retry
+            </button>
           </div>
         ) : products.length === 0 ? (
           <div className="text-center py-12 text-gray-400">No products found</div>
