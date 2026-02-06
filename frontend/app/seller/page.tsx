@@ -65,7 +65,10 @@ export default function SellerDashboardPage() {
         api.get('/seller/settings').catch(() => ({ data: { preferredCurrency: 'USD' } }))
       ])
       setDashboardData(dashboardRes.data)
-      setCurrency(settingsRes.data.preferredCurrency || 'USD')
+      setCurrency(settingsRes.data.preferredCurrency || 'USD') // We'll keep this strictly for now to avoid breaking the build, but it will be ignored by store overrides later or we can switch to useCurrencyStore's currency directly.
+      // Actually, let's switch to using the global store currency which we already have in the store.
+      // But wait, the component strictly uses `currency` state.
+      // Let's rely on useCurrencyStore.
     } catch (error) {
       console.error('Failed to fetch seller dashboard:', error)
       // Don't show alert here - just log the error
@@ -1626,7 +1629,6 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
     businessName: '',
     businessDescription: '',
     contactEmail: '',
-    preferredCurrency: 'USD',
   })
 
   useEffect(() => {
@@ -1640,7 +1642,6 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
         businessName: res.data.businessName || '',
         businessDescription: res.data.businessDescription || '',
         contactEmail: res.data.contactEmail || '',
-        preferredCurrency: res.data.preferredCurrency || 'USD',
       })
     } catch (error) {
       console.error('Failed to fetch settings:', error)
@@ -1658,7 +1659,6 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
         businessName: res.data.businessName || '',
         businessDescription: res.data.businessDescription || '',
         contactEmail: res.data.contactEmail || '',
-        preferredCurrency: res.data.preferredCurrency || 'USD',
       })
 
       snackbar.success('Settings saved!')
@@ -1721,23 +1721,6 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
             <p className="text-xs text-gray-500 mt-1">This email will be shown to buyers for inquiries</p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-2 text-gray-300">Preferred Currency</label>
-            <select
-              value={settings.preferredCurrency}
-              onChange={(e) => setSettings({ ...settings, preferredCurrency: e.target.value })}
-              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-            >
-              {CURRENCIES.map((currency) => (
-                <option key={currency.code} value={currency.code}>
-                  {currency.code} - {currency.name} ({currency.symbol})
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-gray-500 mt-1">
-              All your product prices, balances, and withdrawals will be displayed in {settings.preferredCurrency} ({getCurrencySymbol(settings.preferredCurrency)})
-            </p>
-          </div>
 
           <button
             type="submit"

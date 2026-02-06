@@ -18,7 +18,7 @@ import { useAuthStore } from '@/src/store/auth'
 import { useUIStore } from '@/src/store/ui'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
-import CurrencyDropdown from './CurrencyDropdown'
+
 
 export default function Navigation() {
   const pathname = usePathname()
@@ -108,7 +108,6 @@ export default function Navigation() {
 
           {/* Right Section: Secondary Navigation & Cart */}
           <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
-            <CurrencyDropdown />
 
             <div className="hidden md:flex items-center gap-4">
 

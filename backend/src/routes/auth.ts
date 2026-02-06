@@ -58,6 +58,13 @@ router.post(
 
       console.log('Email is available, creating user...')
 
+      // Fetch system default currency
+      const platformConfig = await prisma.platformConfig.findFirst({
+        select: { defaultCurrency: true }
+      })
+      const systemCurrency = platformConfig?.defaultCurrency || 'USD'
+
+
       const hashedPassword = await bcrypt.hash(password, 10)
       const userReferralCode = crypto.randomBytes(8).toString('hex').toUpperCase()
 
@@ -87,7 +94,9 @@ router.post(
           acceptedPrivacyVersion: req.body.acceptedPrivacyVersion,
           acceptedTermsAt: new Date(),
           acceptedPrivacyAt: new Date(),
+
           acceptedMarketingEmails: req.body.acceptedMarketingEmails || false,
+          preferredCurrency: systemCurrency,
           wallet: {
             create: {
               balance: 0,
@@ -394,13 +403,8 @@ router.put(
       }
       if (firstName) updateData.firstName = firstName
       if (lastName) updateData.lastName = lastName
-      if (preferredCurrency) {
-        const validCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'CNY', 'INR', 'BRL', 'MXN', 'KRW', 'SGD', 'HKD', 'NZD', 'ZAR', 'SEK', 'NOK', 'DKK', 'PLN', 'RUB', 'TRY', 'THB', 'IDR', 'MYR', 'PHP', 'VND']
-        if (!validCurrencies.includes(preferredCurrency)) {
-          return res.status(400).json({ error: 'Invalid currency code' })
-        }
-        updateData.preferredCurrency = preferredCurrency
-      }
+      // Preferred currency is managed by admin only now
+      // if (preferredCurrency) { ... }
 
       const user = await prisma.user.update({
         where: { id: req.userId! },

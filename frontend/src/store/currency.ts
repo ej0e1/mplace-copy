@@ -54,7 +54,7 @@ const getInitialCurrency = (): { currency: string; isUserOverride: boolean } => 
       if (saved) {
         return { currency: saved, isUserOverride: true }
       }
-    } catch {}
+    } catch { }
   }
   return { currency: 'MYR', isUserOverride: false }
 }
@@ -62,57 +62,42 @@ const getInitialCurrency = (): { currency: string; isUserOverride: boolean } => 
 const initialState = getInitialCurrency()
 
 export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
-  currency: initialState.currency,
+  currency: 'MYR', // Default safe fallback
   adminDefault: 'MYR',
-  isUserOverride: initialState.isUserOverride,
+  isUserOverride: false, // Deprecated, always false
   isInitialized: false,
-  
+
   setCurrency: (currency: string) => {
-    set({ currency, isUserOverride: true })
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(STORAGE_KEY, currency)
-      } catch {}
-    }
+    // No-op: User cannot set currency anymore
+    console.warn('User currency selection is disabled. Using platform default.')
   },
-  
+
   fetchPlatformDefault: async () => {
-    const { isUserOverride } = get()
-    
     try {
       const res = await fetch('/api/config/public')
       if (res.ok) {
         const data = await res.json()
         const adminCurrency = data.defaultCurrency || 'MYR'
-        
-        if (isUserOverride) {
-          set({ adminDefault: adminCurrency, isInitialized: true })
-        } else {
-          set({ currency: adminCurrency, adminDefault: adminCurrency, isInitialized: true })
-        }
+
+        // Always enforce admin currency
+        set({
+          currency: adminCurrency,
+          adminDefault: adminCurrency,
+          isInitialized: true
+        })
       }
     } catch (error) {
       console.error('Failed to fetch platform default currency:', error)
-      if (!isUserOverride) {
-        set({ currency: 'MYR', adminDefault: 'MYR', isInitialized: true })
-      } else {
-        set({ adminDefault: 'MYR', isInitialized: true })
-      }
+      set({ isInitialized: true })
     }
   },
-  
+
   resetToAdminDefault: () => {
-    const { adminDefault } = get()
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem(STORAGE_KEY)
-      } catch {}
-    }
-    set({ currency: adminDefault, isUserOverride: false })
+    // No-op: Always using admin default
   },
-  
+
   getAdminSymbol: () => {
-    const { adminDefault } = get()
-    return getCurrencySymbol(adminDefault)
+    const { currency } = get()
+    return getCurrencySymbol(currency)
   },
 }))

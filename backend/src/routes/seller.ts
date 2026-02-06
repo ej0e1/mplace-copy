@@ -547,7 +547,6 @@ router.put('/settings', sanitizeInput, [
   body('businessName').optional().trim().isLength({ max: 200 }),
   body('businessDescription').optional().trim().isLength({ max: 2000 }),
   body('contactEmail').optional({ checkFalsy: true }).isEmail().normalizeEmail().isLength({ max: 255 }),
-  body('preferredCurrency').optional().isString().isLength({ min: 3, max: 3 }).isUppercase(),
 ], async (req: AuthRequest, res) => {
   try {
     console.log('Seller settings update request:', JSON.stringify(req.body))
@@ -558,13 +557,7 @@ router.put('/settings', sanitizeInput, [
       return res.status(400).json({ errors: errors.array() })
     }
 
-    const { businessName, businessDescription, contactEmail, preferredCurrency } = req.body
-
-    const validCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'CNY', 'INR', 'BRL', 'MXN', 'KRW', 'SGD', 'HKD', 'NZD', 'ZAR', 'SEK', 'NOK', 'DKK', 'PLN', 'RUB', 'TRY', 'THB', 'IDR', 'MYR', 'PHP', 'VND']
-
-    if (preferredCurrency && !validCurrencies.includes(preferredCurrency)) {
-      return res.status(400).json({ error: 'Invalid currency code' })
-    }
+    const { businessName, businessDescription, contactEmail } = req.body
 
     // Handle empty strings as null for optional fields
     const updateData: any = {}
@@ -576,9 +569,6 @@ router.put('/settings', sanitizeInput, [
     }
     if (contactEmail !== undefined) {
       updateData.contactEmail = contactEmail === '' ? null : contactEmail
-    }
-    if (preferredCurrency !== undefined) {
-      updateData.preferredCurrency = preferredCurrency || 'USD'
     }
 
     const updated = await prisma.user.update({
