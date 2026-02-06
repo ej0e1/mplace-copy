@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { SnackbarProvider } from '@/src/components/Snackbar'
 import { ConfirmProvider } from '@/src/hooks/useConfirm'
 import CartDrawer from '@/src/components/CartDrawer'
+import CartSync from '@/src/components/CartSync'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -21,6 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <SnackbarProvider>
           {children}
           <CartDrawer />
+          <CartSync />
         </SnackbarProvider>
       </ConfirmProvider>
     </QueryClientProvider>

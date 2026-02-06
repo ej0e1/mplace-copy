@@ -6,6 +6,159 @@ import { sanitizeInput } from '../middleware/security'
 
 const router = express.Router()
 
+// Get cart for authenticated user
+router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
+  try {
+    const userId = req.user?.id
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' })
+    }
+
+    const cart = await prisma.cart.findUnique({
+      where: { userId },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                title: true,
+                price: true,
+                imageUrl: true,
+                stock: true,
+                seller: { select: { preferredCurrency: true } },
+              },
+            },
+          },
+        },
+      },
+    })
+
+    const items = (cart?.items || []).map((item) => ({
+      productId: item.productId,
+      quantity: item.quantity,
+      product: item.product
+        ? {
+            id: item.product.id,
+            title: item.product.title,
+            price: Number(item.product.price),
+            imageUrl: item.product.imageUrl || undefined,
+            stock: item.product.stock,
+            sellerCurrency: item.product.seller?.preferredCurrency || 'USD',
+          }
+        : undefined,
+    }))
+
+    res.json({ items })
+  } catch (error) {
+    console.error('Get cart error:', error)
+    res.status(500).json({ error: 'Failed to get cart' })
+  }
+})
+
+// Replace cart items for authenticated user
+router.put(
+  '/',
+  authenticate,
+  sanitizeInput,
+  body('items').isArray(),
+  async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.id
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' })
+      }
+
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const incomingItems = Array.isArray(req.body.items) ? req.body.items : []
+
+      const quantityByProduct = new Map<string, number>()
+      for (const item of incomingItems) {
+        if (!item?.productId || typeof item.quantity !== 'number') continue
+        if (item.quantity <= 0) continue
+        const current = quantityByProduct.get(item.productId) || 0
+        quantityByProduct.set(item.productId, current + item.quantity)
+      }
+
+      const productIds = Array.from(quantityByProduct.keys())
+      const existingProducts = productIds.length
+        ? await prisma.product.findMany({
+            where: { id: { in: productIds }, isActive: true },
+            select: { id: true },
+          })
+        : []
+      const validProductIds = new Set(existingProducts.map((p) => p.id))
+
+      const items = Array.from(quantityByProduct.entries())
+        .filter(([productId]) => validProductIds.has(productId))
+        .map(([productId, quantity]) => ({ productId, quantity }))
+
+      const cart = await prisma.cart.upsert({
+        where: { userId },
+        update: {},
+        create: { userId },
+      })
+
+      await prisma.$transaction(async (tx) => {
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } })
+        if (items.length > 0) {
+          await tx.cartItem.createMany({
+            data: items.map((item) => ({
+              cartId: cart.id,
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+          })
+        }
+      })
+
+      const updatedCart = await prisma.cart.findUnique({
+        where: { userId },
+        include: {
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  title: true,
+                  price: true,
+                  imageUrl: true,
+                  stock: true,
+                  seller: { select: { preferredCurrency: true } },
+                },
+              },
+            },
+          },
+        },
+      })
+
+      const responseItems = (updatedCart?.items || []).map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+        product: item.product
+          ? {
+              id: item.product.id,
+              title: item.product.title,
+              price: Number(item.product.price),
+              imageUrl: item.product.imageUrl || undefined,
+              stock: item.product.stock,
+              sellerCurrency: item.product.seller?.preferredCurrency || 'USD',
+            }
+          : undefined,
+      }))
+
+      res.json({ items: responseItems })
+    } catch (error) {
+      console.error('Update cart error:', error)
+      res.status(500).json({ error: 'Failed to update cart' })
+    }
+  }
+)
+
 // Validate cart items (check stock, prices)
 router.post('/validate', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
   try {

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import api from '@/src/lib/api'
+import { useAuthStore } from '@/src/store/auth'
 
 interface CartItem {
   productId: string
@@ -19,19 +21,84 @@ interface CartState {
   removeItem: (productId: string) => void
   updateQuantity: (productId: string, quantity: number) => void
   clearCart: () => void
+  setItems: (items: CartItem[]) => void
   getTotal: () => number
   getItemCount: () => number
+}
+
+const GUEST_CART_KEY = 'cart-guest'
+const LEGACY_CART_KEY = 'cart-storage'
+
+const loadGuestCart = () => {
+  if (typeof window === 'undefined') return []
+  try {
+    const stored = localStorage.getItem(GUEST_CART_KEY)
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      return parsed.state?.items || []
+    }
+    const legacy = localStorage.getItem(LEGACY_CART_KEY)
+    if (legacy) {
+      const parsedLegacy = JSON.parse(legacy)
+      const items = parsedLegacy.state?.items || []
+      localStorage.setItem(GUEST_CART_KEY, JSON.stringify({ state: { items } }))
+      localStorage.removeItem(LEGACY_CART_KEY)
+      return items
+    }
+  } catch {}
+  return []
+}
+
+const saveGuestCart = (items: CartItem[]) => {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify({ state: { items } }))
+  } catch {
+    // Ignore errors
+  }
+}
+
+const clearGuestCartStorage = () => {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.removeItem(GUEST_CART_KEY)
+  } catch {
+    // Ignore errors
+  }
+}
+
+const persistUserCart = async (items: CartItem[]) => {
+  try {
+    await api.put('/cart', {
+      items: items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
+    })
+  } catch {
+    // Ignore errors
+  }
+}
+
+const persistCart = (items: CartItem[]) => {
+  const user = useAuthStore.getState().user
+  if (user) {
+    void persistUserCart(items)
+  } else {
+    saveGuestCart(items)
+  }
 }
 
 export const useCartStore = create<CartState>((set, get) => ({
   items: typeof window !== 'undefined' ? (() => {
     try {
-      const stored = localStorage.getItem('cart-storage')
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        return parsed.state?.items || []
+      const authStored = localStorage.getItem('auth-storage')
+      const parsedAuth = authStored ? JSON.parse(authStored) : null
+      const hasUser = !!parsedAuth?.state?.user?.id
+      if (!hasUser) {
+        return loadGuestCart()
       }
-    } catch { }
+    } catch {}
     return []
   })() : [],
   addItem: (item) => {
@@ -47,24 +114,12 @@ export const useCartStore = create<CartState>((set, get) => ({
       newItems = [...get().items, item]
     }
     set({ items: newItems })
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('cart-storage', JSON.stringify({ state: { items: newItems } }))
-      } catch {
-        // Ignore errors
-      }
-    }
+    persistCart(newItems)
   },
   removeItem: (productId) => {
     const newItems = get().items.filter((i) => i.productId !== productId)
     set({ items: newItems })
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('cart-storage', JSON.stringify({ state: { items: newItems } }))
-      } catch {
-        // Ignore errors
-      }
-    }
+    persistCart(newItems)
   },
   updateQuantity: (productId, quantity) => {
     if (quantity <= 0) {
@@ -74,24 +129,15 @@ export const useCartStore = create<CartState>((set, get) => ({
         i.productId === productId ? { ...i, quantity } : i
       )
       set({ items: newItems })
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('cart-storage', JSON.stringify({ state: { items: newItems } }))
-        } catch {
-          // Ignore errors
-        }
-      }
+      persistCart(newItems)
     }
   },
   clearCart: () => {
     set({ items: [] })
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('cart-storage', JSON.stringify({ state: { items: [] } }))
-      } catch {
-        // Ignore errors
-      }
-    }
+    persistCart([])
+  },
+  setItems: (items) => {
+    set({ items })
   },
   getTotal: () => {
     return get().items.reduce((sum, item) => {
@@ -103,3 +149,5 @@ export const useCartStore = create<CartState>((set, get) => ({
     return get().items.reduce((sum, item) => sum + item.quantity, 0)
   },
 }))
+
+export { clearGuestCartStorage, loadGuestCart }
