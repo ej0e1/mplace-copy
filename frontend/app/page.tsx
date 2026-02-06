@@ -53,57 +53,72 @@ export default function MarketplacePage() {
   const [sort, setSort] = useState('popular')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [refetchKey, setRefetchKey] = useState(0) // Increment to trigger refetch
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { user } = useAuthStore()
   const { convertPrice } = useCurrencyStore()
 
+  // Track mount state for logging
+  const mountId = useRef(Date.now())
+  const fetchCount = useRef(0)
+
+  // Fetch categories on mount
   useEffect(() => {
     fetchCategories()
   }, [fetchCategories])
 
-  const activeRequestKey = useRef('')
-
-  // Reset loading/error immediately on filter/search/sort changes
+  // Single source of truth for product fetching
+  // This effect handles: mount, category change, search change, sort change
   useEffect(() => {
+    const currentMountId = mountId.current
+    const currentFetchId = ++fetchCount.current
+
+    console.log(`[Homepage] Fetch triggered: category=${selectedCategory}, search=${search}, sort=${sort}, fetchId=${currentFetchId}`)
+
+    // Immediately show loading and clear error
     setLoading(true)
     setError(null)
-  }, [selectedCategory, search, sort])
 
-  // Also watch for filter/search/sort changes
-  useEffect(() => {
-    fetchProducts(selectedCategory, search, sort)
-  }, [selectedCategory, search, sort])
+    const fetchProducts = async () => {
+      try {
+        const params: Record<string, string> = { sort }
+        if (selectedCategory && selectedCategory !== 'all') {
+          params.category = selectedCategory
+        }
+        if (search) {
+          params.search = search
+        }
 
+        console.log(`[Homepage] API call starting: fetchId=${currentFetchId}`)
+        const res = await api.get('/products', { params })
 
-  const fetchProducts = async (category: string, query: string, sortBy: string) => {
-    const requestKey = `${category}|${query}|${sortBy}`
-    activeRequestKey.current = requestKey
-    try {
-      const params: any = { sort: sortBy }
-      if (category && category !== 'all') {
-        params.category = category
-      }
-      if (query) {
-        params.search = query
-      }
-
-      const res = await api.get('/products', { params })
-      if (activeRequestKey.current === requestKey) {
-        setProducts(res.data)
-        setError(null)
-      }
-    } catch (error) {
-      console.error('Failed to fetch products:', error)
-      if (activeRequestKey.current === requestKey) {
-        setError('Failed to load products. Please try again.')
-      }
-    } finally {
-      if (activeRequestKey.current === requestKey) {
-        setLoading(false)
+        // Only update state if this is still the active request
+        if (mountId.current === currentMountId && fetchCount.current === currentFetchId) {
+          console.log(`[Homepage] API success: ${res.data.length} products, fetchId=${currentFetchId}`)
+          setProducts(res.data)
+          setError(null)
+          setLoading(false)
+        } else {
+          console.log(`[Homepage] Ignoring stale response: fetchId=${currentFetchId}`)
+        }
+      } catch (err: any) {
+        console.error(`[Homepage] API error: fetchId=${currentFetchId}`, err?.message || err)
+        // Only update state if this is still the active request
+        if (mountId.current === currentMountId && fetchCount.current === currentFetchId) {
+          setError('Failed to load products. Please try again.')
+          setLoading(false)
+        }
       }
     }
-  }
+
+    fetchProducts()
+
+    // Cleanup: invalidate this request on unmount or dependency change
+    return () => {
+      console.log(`[Homepage] Cleanup: fetchId=${currentFetchId}`)
+    }
+  }, [selectedCategory, search, sort, refetchKey])
 
   const handleAddToCart = (product: Product) => {
     addItem({
@@ -160,11 +175,11 @@ export default function MarketplacePage() {
               {displayCategories.map((c: any) => (
                 <button
                   key={c.slug}
-              onClick={() => {
-                setSelectedCategory(c.slug)
-                setLoading(true) // Immediate visual feedback
-                setError(null)
-              }}
+                  onClick={() => {
+                    setSelectedCategory(c.slug)
+                    setLoading(true) // Immediate visual feedback
+                    setError(null)
+                  }}
                   className={`rounded-md px-2.5 py-1 text-xs font-normal transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
                     ? 'bg-card-border/60 text-white shadow-sm'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
@@ -218,7 +233,7 @@ export default function MarketplacePage() {
           <div className="text-center py-12 text-gray-400">
             <p className="mb-3">{error}</p>
             <button
-              onClick={() => fetchProducts(selectedCategory, search, sort)}
+              onClick={() => setRefetchKey(k => k + 1)}
               className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
             >
               Retry
