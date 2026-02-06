@@ -1,4 +1,5 @@
-import { api } from '@/src/utils/api'
+import { create } from 'zustand'
+import api from '@/src/lib/api'
 import { useAuthStore } from './auth'
 
 interface CartItem {

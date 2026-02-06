@@ -31,7 +31,6 @@ import {
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
-import { useCartStore } from '@/src/store/cart'
 import { useCurrencyStore, getCurrencySymbol } from '@/src/store/currency'
 import { formatCurrency } from '@/src/lib/currency'
 import Navigation from '@/src/components/Navigation'
