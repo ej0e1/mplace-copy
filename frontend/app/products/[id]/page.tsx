@@ -100,8 +100,30 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-white text-xl">Loading...</div>
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse">
+          {/* Back Button Skeleton */}
+          <div className="h-6 w-32 bg-white/5 rounded mb-6"></div>
+
+          {/* Product Detail Skeleton */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Image Skeleton */}
+            <div className="aspect-square bg-white/5 rounded-2xl"></div>
+
+            {/* Info Skeleton */}
+            <div className="space-y-6">
+              <div className="h-8 bg-white/5 rounded w-3/4"></div>
+              <div className="h-6 bg-white/5 rounded w-1/4"></div>
+              <div className="space-y-2">
+                <div className="h-4 bg-white/5 rounded"></div>
+                <div className="h-4 bg-white/5 rounded"></div>
+                <div className="h-4 bg-white/5 rounded w-2/3"></div>
+              </div>
+              <div className="h-12 bg-white/5 rounded-lg w-full"></div>
+            </div>
+          </div>
+        </div>
       </div>
     )
   }

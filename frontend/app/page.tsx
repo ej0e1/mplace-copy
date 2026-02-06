@@ -69,11 +69,6 @@ export default function MarketplacePage() {
     fetchProducts()
   }, [selectedCategory, search, sort])
 
-  useEffect(() => {
-    fetchProducts()
-  }, [selectedCategory, search, sort])
-
-
 
   const fetchProducts = async () => {
     setLoading(true)
@@ -175,10 +170,27 @@ export default function MarketplacePage() {
           </div>
         </div>
 
-
         {/* Products Grid */}
         {loading ? (
-          <div className="text-center py-12 text-gray-400">Loading products...</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-4 animate-pulse">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+              <div key={i} className="glass-hover rounded-xl overflow-hidden h-[160px] flex flex-col p-3">
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 bg-white/5 rounded-md"></div>
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-white/5 rounded w-3/4"></div>
+                    <div className="h-4 bg-white/5 rounded w-1/2"></div>
+                  </div>
+                  <div className="h-6 w-16 bg-white/5 rounded"></div>
+                </div>
+                <div className="mt-2 h-6 w-20 bg-white/5 rounded"></div>
+                <div className="mt-auto pt-2 flex justify-between items-center">
+                  <div className="h-4 w-24 bg-white/5 rounded"></div>
+                  <div className="h-8 w-24 bg-white/5 rounded-lg"></div>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : products.length === 0 ? (
           <div className="text-center py-12 text-gray-400">No products found</div>
         ) : (
