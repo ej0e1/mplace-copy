@@ -174,7 +174,7 @@ export default function MarketplacePage() {
       <Navigation />
 
       {showAnnouncement && (
-        <div className="w-full bg-card/40 backdrop-blur-md relative">
+        <div className="w-full bg-card/40 backdrop-blur-md relative border-t-0">
           <div className="flex items-center justify-center gap-3 py-5 text-sm text-gray-300">
             <GiftIcon className="w-4 h-4 text-gray-400" />
             <span className="font-medium tracking-wide">{announcementMessage}</span>
