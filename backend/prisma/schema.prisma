@@ -93,10 +93,27 @@ model User {
   referrals     User[]    @relation("UserReferrals")
   referrer      User?     @relation("UserReferrals", fields: [referredBy], references: [id])
   sellerApplication SellerApplication?
+  cartItems     CartItem[]
 
   @@map("users")
   @@index([email])
   @@index([referralCode])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("cart_items")
+  @@index([userId])
 }
 
 model Wallet {
@@ -152,6 +169,7 @@ model Product {
   seller      User          @relation(fields: [sellerId], references: [id])
   orderItems  OrderItem[]
   keys        ProductKey[]
+  cartItems   CartItem[]
 
   @@map("products")
   @@index([categoryId])

@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation'
 import { KeyIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
+import { useCartStore } from '@/src/store/cart'
 import { useUIStore } from '@/src/store/ui'
 import Modal from '../Modal'
 
 export default function LoginModal() {
     const router = useRouter()
     const { setAuth } = useAuthStore()
+    const { items: guestItems, mergeCart } = useCartStore()
     const { isLoginOpen, closeAll, openRegister, openResetPassword } = useUIStore()
 
     const [email, setEmail] = useState('')

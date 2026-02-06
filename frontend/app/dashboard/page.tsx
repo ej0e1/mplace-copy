@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { useCartStore } from '@/src/store/cart'
 import {
   CreditCardIcon,
   ShoppingBagIcon,
@@ -222,6 +223,7 @@ export default function DashboardPage() {
             )}
             <button
               onClick={() => {
+                useCartStore.getState().clearCart()
                 clearAuth()
                 router.push('/')
               }}

@@ -42,6 +42,13 @@ export default function Navigation() {
     setMobileMenuOpen(false)
   }, [pathname])
 
+  // Fetch cart on mount if user is logged in
+  useEffect(() => {
+    if (mounted && user) {
+      useCartStore.getState().fetchCart()
+    }
+  }, [mounted, user])
+
   // Show loading state during hydration
   if (!mounted) {
     return (
@@ -110,13 +117,13 @@ export default function Navigation() {
 
               <button
                 onClick={openDrawer}
-                className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
+                className="text-gray-400 hover:text-white transition-colors p-1.5 relative group"
                 aria-label="Open cart"
               >
                 <ShoppingCartIcon className="w-5 h-5" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
-                    {cartCount}
+                  <span className="absolute -top-1.5 -right-1.5 bg-accent-cyan text-black text-[9px] font-black rounded-full w-4.5 h-4.5 flex items-center justify-center ring-2 ring-background group-hover:ring-gray-700 transition-all">
+                    {cartCount > 99 ? '99+' : cartCount}
                   </span>
                 )}
               </button>
