@@ -108,8 +108,9 @@ export default function Navigation() {
 
           {/* Right Section: Secondary Navigation & Cart */}
           <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
+            <CurrencyDropdown />
+
             <div className="hidden md:flex items-center gap-4">
-              <CurrencyDropdown />
 
               {user ? (
                 <>
@@ -157,19 +158,17 @@ export default function Navigation() {
 
             {/* Mobile Actions Container */}
             <div className="flex items-center gap-2 md:hidden">
-              {user && isDashboardArea && (
-                <button
-                  onClick={openDrawer}
-                  className="relative p-2 text-gray-400 hover:text-white transition-colors"
-                >
-                  <ShoppingCartIcon className="w-6 h-6" />
-                  {cartCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm ring-2 ring-background">
-                      {cartCount}
-                    </span>
-                  )}
-                </button>
-              )}
+              <button
+                onClick={openDrawer}
+                className="relative p-2 text-gray-400 hover:text-white transition-colors"
+              >
+                <ShoppingCartIcon className="w-6 h-6" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm ring-2 ring-background">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-2 text-gray-400 hover:text-white transition-colors"
