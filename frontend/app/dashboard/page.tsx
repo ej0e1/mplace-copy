@@ -129,6 +129,7 @@ export default function DashboardPage() {
     }
   }
 
+  // Fetch dashboard data on mount
   useEffect(() => {
     if (user) {
       fetchDashboardData()
@@ -137,6 +138,18 @@ export default function DashboardPage() {
       setLoading(false)
     }
     // If user is undefined, keep loading (hydration in progress)
+  }, []) // Empty deps - run only on mount
+
+  // Also watch for user changes (e.g., login/logout)
+  useEffect(() => {
+    if (user) {
+      // User changed, refetch data
+      setLoading(true)
+      fetchDashboardData()
+    } else if (user === null) {
+      // User logged out
+      setLoading(false)
+    }
   }, [user])
 
   const handleToggleSeller = async () => {

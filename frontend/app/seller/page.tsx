@@ -48,6 +48,7 @@ export default function SellerDashboardPage() {
   // Notifications
   const { counts } = useSellerNotifications()
 
+  // Fetch dashboard data on mount
   useEffect(() => {
     if (!user) {
       // User is null, will redirect to login, stop loading
@@ -62,6 +63,23 @@ export default function SellerDashboardPage() {
       router.push('/dashboard')
       return
     }
+    fetchDashboardData()
+  }, []) // Empty deps - run only on mount
+
+  // Also watch for user changes
+  useEffect(() => {
+    if (!user) {
+      if (user === null) {
+        setLoading(false)
+      }
+      return
+    }
+    if (!user.isSeller) {
+      setLoading(false)
+      return
+    }
+    // User changed, refetch data
+    setLoading(true)
     fetchDashboardData()
   }, [user])
 
