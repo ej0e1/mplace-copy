@@ -113,6 +113,15 @@ export default function Navigation() {
 
               {user ? (
                 <>
+                  {user.isAdmin && (
+                    <Link
+                      href="/admin"
+                      className="text-gray-400 hover:text-white transition-colors p-1.5 relative group"
+                      title="Admin Panel"
+                    >
+                      <ShieldCheckIcon className="w-5 h-5" />
+                    </Link>
+                  )}
                   <button
                     onClick={openDrawer}
                     className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
@@ -202,6 +211,17 @@ export default function Navigation() {
                     Dashboard
                   </Link>
 
+                  {user.isAdmin && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 text-gray-300 hover:text-white hover:bg-card rounded-lg transition-colors border-l-2 border-accent-cyan/30"
+                    >
+                      <ShieldCheckIcon className="w-5 h-5 text-accent-cyan" />
+                      Admin Panel
+                    </Link>
+                  )}
+
                   {isDashboardArea && (
                     <>
                       {user.isSeller && (
@@ -229,16 +249,6 @@ export default function Navigation() {
                           </span>
                         )}
                       </button>
-                      {user.isAdmin && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center gap-3 px-4 py-3 text-gray-300 hover:text-white hover:bg-card rounded-lg transition-colors"
-                        >
-                          <ShieldCheckIcon className="w-5 h-5" />
-                          Admin Panel
-                        </Link>
-                      )}
                       {!isInDashboard && (
                         <div className="mt-4 pt-4 border-t border-card-border">
                           <p className="text-sm text-gray-500 px-4 mb-3 truncate">{user?.email}</p>
