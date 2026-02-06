@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } from '@heroicons/react/24/outline'
@@ -59,24 +59,20 @@ export default function MarketplacePage() {
   const { user } = useAuthStore()
   const { convertPrice } = useCurrencyStore()
 
-  // Track mount state for logging
-  const mountId = useRef(Date.now())
-  const fetchCount = useRef(0)
-
   // Fetch categories on mount
   useEffect(() => {
     fetchCategories()
   }, [fetchCategories])
 
   // Single source of truth for product fetching
-  // This effect handles: mount, category change, search change, sort change
+  // Uses AbortController to properly cancel stale requests
   useEffect(() => {
-    const currentMountId = mountId.current
-    const currentFetchId = ++fetchCount.current
+    const controller = new AbortController()
+    let isCancelled = false
 
-    console.log(`[Homepage] Fetch triggered: category=${selectedCategory}, search=${search}, sort=${sort}, fetchId=${currentFetchId}`)
+    console.log(`[Homepage] Fetch triggered: category=${selectedCategory}, search=${search}, sort=${sort}`)
 
-    // Immediately show loading and clear error
+    // Immediately show loading and clear error for fresh fetch
     setLoading(true)
     setError(null)
 
@@ -90,22 +86,28 @@ export default function MarketplacePage() {
           params.search = search
         }
 
-        console.log(`[Homepage] API call starting: fetchId=${currentFetchId}`)
-        const res = await api.get('/products', { params })
+        console.log(`[Homepage] API call starting`)
+        const res = await api.get('/products', {
+          params,
+          signal: controller.signal
+        })
 
-        // Only update state if this is still the active request
-        if (mountId.current === currentMountId && fetchCount.current === currentFetchId) {
-          console.log(`[Homepage] API success: ${res.data.length} products, fetchId=${currentFetchId}`)
+        // Only update state if not cancelled
+        if (!isCancelled) {
+          console.log(`[Homepage] API success: ${res.data.length} products`)
           setProducts(res.data)
           setError(null)
           setLoading(false)
-        } else {
-          console.log(`[Homepage] Ignoring stale response: fetchId=${currentFetchId}`)
         }
       } catch (err: any) {
-        console.error(`[Homepage] API error: fetchId=${currentFetchId}`, err?.message || err)
-        // Only update state if this is still the active request
-        if (mountId.current === currentMountId && fetchCount.current === currentFetchId) {
+        // Ignore abort errors - they're expected during cleanup
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          console.log(`[Homepage] Request cancelled (cleanup)`)
+          return
+        }
+        console.error(`[Homepage] API error:`, err?.message || err)
+        // Only update state if not cancelled
+        if (!isCancelled) {
           setError('Failed to load products. Please try again.')
           setLoading(false)
         }
@@ -114,9 +116,11 @@ export default function MarketplacePage() {
 
     fetchProducts()
 
-    // Cleanup: invalidate this request on unmount or dependency change
+    // Cleanup: cancel pending request and mark as stale
     return () => {
-      console.log(`[Homepage] Cleanup: fetchId=${currentFetchId}`)
+      console.log(`[Homepage] Cleanup: cancelling pending request`)
+      isCancelled = true
+      controller.abort()
     }
   }, [selectedCategory, search, sort, refetchKey])
 
