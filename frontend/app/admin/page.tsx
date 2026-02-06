@@ -55,19 +55,21 @@ export default function AdminPage() {
   useEffect(() => {
     if (!mounted) return
 
-    // Check authentication and admin status
-    if (!user) {
-      router.push('/login')
-      return
+    // Robust Auth Check
+    if (!loading) {
+      if (!user) {
+        router.push('/login')
+      } else if (!user.isAdmin) {
+        router.push('/dashboard')
+      }
     }
-    if (!user.isAdmin) {
-      router.push('/dashboard')
-      return
+  }, [user, loading, router, mounted])
+
+  useEffect(() => {
+    if (user?.isAdmin && mounted) {
+      fetchStats()
     }
-    // User is authenticated and is admin
-    setLoading(false)
-    fetchStats()
-  }, [user, router, mounted])
+  }, [user, mounted])
 
   // Handle badge marking
   useEffect(() => {
@@ -85,14 +87,40 @@ export default function AdminPage() {
       setStats(res.data)
     } catch (error) {
       console.error('Failed to fetch stats:', error)
+    } finally {
+      // Ensure loading is set to false after fetch attempts
+      setLoading(false)
     }
   }
 
-  // Show loading screen while checking auth or if not mounted yet
-  if (!mounted || loading || !user || !user.isAdmin) {
+  // Skeleton UI for Admin Panel
+  if (!mounted || loading || !user?.isAdmin) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-white text-xl">Loading...</div>
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl animate-pulse">
+          {/* Skeleton Header */}
+          <div className="flex justify-between items-center mb-8 h-16">
+            <div className="h-8 w-48 bg-white/5 rounded-lg"></div>
+            <div className="flex gap-4">
+              <div className="h-10 w-10 bg-white/5 rounded-full"></div>
+              <div className="h-10 w-10 bg-white/5 rounded-full"></div>
+            </div>
+          </div>
+
+          {/* Skeleton Stats Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="h-32 bg-white/5 rounded-2xl border border-white/5"></div>
+            ))}
+          </div>
+
+          {/* Skeleton Content Area */}
+          <div className="flex gap-6">
+            <div className="w-64 h-[600px] bg-white/5 rounded-2xl hidden lg:block"></div>
+            <div className="flex-1 h-[600px] bg-white/5 rounded-2xl"></div>
+          </div>
+        </div>
       </div>
     )
   }

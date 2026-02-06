@@ -25,20 +25,8 @@ export function middleware(request: NextRequest) {
     const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route))
     const isAuthRoute = authRoutes.some(route => pathname.startsWith(route))
 
-    // Redirect logic
-    if (isProtectedRoute && !isAuthenticated) {
-        // Redirect to homepage if trying to access protected route without auth
-        const url = request.nextUrl.clone()
-        url.pathname = '/'
-        return NextResponse.redirect(url)
-    }
-
-    if (isAuthRoute && isAuthenticated) {
-        // Redirect to dashboard if trying to access login/register while authenticated
-        const url = request.nextUrl.clone()
-        url.pathname = '/dashboard'
-        return NextResponse.redirect(url)
-    }
+    // Redirect logic removed to prevent race conditions with client-side auth state
+    // Auth checks will be handled at the page level for a smoother experience
 
     // Create response with cache-control headers
     const response = NextResponse.next()
