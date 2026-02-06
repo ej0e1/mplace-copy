@@ -1,5 +1,7 @@
 'use client'
 
+// Force dynamic rendering to prevent caching of admin panel data (security critical)
+export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'

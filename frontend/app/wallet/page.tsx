@@ -1,5 +1,7 @@
 'use client'
 
+// Force dynamic rendering to prevent caching of wallet/financial data (security critical)
+export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -132,9 +134,8 @@ export default function WalletPage() {
                     </p>
                   </div>
                   <p
-                    className={`font-semibold ${
-                      Number(tx.amount) >= 0 ? 'text-green-400' : 'text-red-400'
-                    }`}
+                    className={`font-semibold ${Number(tx.amount) >= 0 ? 'text-green-400' : 'text-red-400'
+                      }`}
                   >
                     {Number(tx.amount) >= 0 ? '+' : ''}
                     {adminSymbol}{Number(tx.amount).toFixed(2)}

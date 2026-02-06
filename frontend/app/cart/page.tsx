@@ -1,5 +1,7 @@
 'use client'
 
+// Force dynamic rendering to prevent caching of user-specific cart data
+export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -416,8 +418,8 @@ export default function CartPage() {
                 <Link
                   href="/dashboard?tab=library"
                   className={`flex-1 py-3 font-semibold rounded-lg text-center transition-all ${hasManualDelivery
-                      ? 'bg-yellow-500 hover:bg-yellow-600 text-black'
-                      : 'bg-accent-cyan hover:bg-accent-cyan/90 text-black'
+                    ? 'bg-yellow-500 hover:bg-yellow-600 text-black'
+                    : 'bg-accent-cyan hover:bg-accent-cyan/90 text-black'
                     }`}
                 >
                   {hasManualDelivery ? 'View Order Status' : 'View in Library'}

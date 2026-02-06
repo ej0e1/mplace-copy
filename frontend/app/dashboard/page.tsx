@@ -1,6 +1,8 @@
 'use client'
 // Force build refresh 2026-02-06
 
+// Force dynamic rendering to prevent caching of user-specific dashboard data
+export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'

@@ -1,5 +1,8 @@
 'use client'
 
+// Force dynamic rendering to prevent caching of user-specific product features
+export const dynamic = 'force-dynamic'
+
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -179,8 +182,8 @@ export default function ProductDetailPage() {
                 {product.category.name}
               </span>
               <span className={`px-4 py-2 rounded-lg text-sm border ${product.deliveryType === 'AUTO'
-                  ? 'bg-green-500/10 text-green-400 border-green-500/20'
-                  : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                 }`}>
                 {product.deliveryType === 'AUTO' ? 'Instant Delivery' : 'Manual Delivery'}
               </span>
