@@ -1580,10 +1580,12 @@ function WithdrawalsTab() {
   const [balance, setBalance] = useState<number>(0)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
 
   useEffect(() => {
-    fetchWithdrawals()
-    fetchBalance()
+    Promise.all([fetchWithdrawals(), fetchBalance()]).finally(() => {
+      setDataLoading(false)
+    })
   }, [])
 
   const fetchBalance = async () => {
@@ -1618,6 +1620,29 @@ function WithdrawalsTab() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (dataLoading) {
+    return (
+      <div className="animate-slide-up space-y-6">
+        <h2 className="text-3xl font-bold">Withdrawals</h2>
+        <div className="glass rounded-2xl p-6 border-2 border-purple-800/50 animate-pulse">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="h-4 w-28 bg-white/5 rounded mb-2"></div>
+              <div className="h-10 w-32 bg-white/5 rounded mb-2"></div>
+              <div className="h-3 w-64 bg-white/5 rounded"></div>
+            </div>
+            <div className="w-16 h-16 rounded-full bg-white/5"></div>
+          </div>
+        </div>
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse">
+          <div className="h-6 w-40 bg-white/5 rounded mb-4"></div>
+          <div className="h-12 w-full bg-white/5 rounded-lg mb-4"></div>
+          <div className="h-12 w-full bg-white/5 rounded-lg"></div>
+        </div>
+      </div>
+    )
   }
 
   return (

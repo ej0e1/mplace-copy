@@ -693,7 +693,25 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
     }
   }
 
-  if (loading) return <div className="text-center py-12">Loading library...</div>
+  if (loading) {
+    return (
+      <div className="animate-slide-up">
+        <h2 className="text-3xl font-bold mb-6">My Library</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="glass rounded-2xl border border-card-border overflow-hidden animate-pulse">
+              <div className="h-32 bg-white/5"></div>
+              <div className="p-4 space-y-3">
+                <div className="h-5 w-3/4 bg-white/5 rounded"></div>
+                <div className="h-4 w-1/2 bg-white/5 rounded"></div>
+                <div className="h-4 w-1/3 bg-white/5 rounded"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="animate-slide-up">
@@ -1114,6 +1132,7 @@ function WithdrawalsTab() {
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
   const [cancelling, setCancelling] = useState<string | null>(null)
 
   useEffect(() => {
@@ -1126,6 +1145,8 @@ function WithdrawalsTab() {
       setWithdrawals(res.data)
     } catch (error) {
       console.error('Failed to fetch withdrawals:', error)
+    } finally {
+      setDataLoading(false)
     }
   }
 
@@ -1165,6 +1186,33 @@ function WithdrawalsTab() {
     } finally {
       setCancelling(null)
     }
+  }
+
+  if (dataLoading) {
+    return (
+      <div className="animate-slide-up space-y-6">
+        <h2 className="text-3xl font-bold">Withdrawals</h2>
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse">
+          <div className="h-6 w-48 bg-white/5 rounded mb-4"></div>
+          <div className="h-4 w-full bg-white/5 rounded mb-4"></div>
+          <div className="flex gap-4">
+            <div className="flex-1 h-12 bg-white/5 rounded-lg"></div>
+            <div className="h-12 w-40 bg-white/5 rounded-lg"></div>
+          </div>
+        </div>
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse">
+          <div className="h-6 w-40 bg-white/5 rounded mb-4"></div>
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                <div className="h-4 w-24 bg-white/10 rounded"></div>
+                <div className="h-4 w-20 bg-white/10 rounded"></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -1272,7 +1320,30 @@ function ReferralsTab() {
     }
   }
 
-  if (loading) return <div>Loading...</div>
+  if (loading) {
+    return (
+      <div className="animate-slide-up space-y-6">
+        <h2 className="text-3xl font-bold">Referrals</h2>
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse">
+          <div className="h-6 w-48 bg-white/5 rounded mb-4"></div>
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-48 bg-white/5 rounded-xl"></div>
+            <div className="h-14 w-24 bg-white/5 rounded-xl"></div>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
+          <div className="glass rounded-2xl p-6 border border-card-border">
+            <div className="h-4 w-24 bg-white/5 rounded mb-2"></div>
+            <div className="h-10 w-16 bg-white/5 rounded"></div>
+          </div>
+          <div className="glass rounded-2xl p-6 border border-card-border">
+            <div className="h-4 w-28 bg-white/5 rounded mb-2"></div>
+            <div className="h-10 w-24 bg-white/5 rounded"></div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="animate-slide-up space-y-6">
