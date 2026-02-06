@@ -39,7 +39,10 @@ export default function SellerDashboardPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
   const authStore = useAuthStore()
-  const user = authStore.user
+  const { user, isHydrated } = useAuthStore((state) => ({
+    user: state.user,
+    isHydrated: state.isHydrated,
+  }))
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [loading, setLoading] = useState(true)
@@ -65,7 +68,7 @@ export default function SellerDashboardPage() {
   }
 
   useEffect(() => {
-    if (user === undefined) return
+    if (!isHydrated) return
 
     if (!user) {
       setLoading(false)
@@ -81,9 +84,9 @@ export default function SellerDashboardPage() {
 
     setLoading(true)
     fetchDashboardData()
-  }, [user, router])
+  }, [user, isHydrated, router])
 
-  if (loading) {
+  if (loading || !isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />

@@ -17,28 +17,32 @@ interface User {
 interface AuthState {
   user: User | null
   token: string | null
+  isHydrated: boolean
+  hydrate: () => void
   setAuth: (user: User, token: string) => void
   clearAuth: () => void
   updateUser: (user: User) => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  user: typeof window !== 'undefined' ? (() => {
+  user: null,
+  token: null,
+  isHydrated: false,
+  hydrate: () => {
+    if (typeof window === 'undefined') {
+      set({ isHydrated: true })
+      return
+    }
     try {
       const stored = localStorage.getItem('auth-storage')
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        return parsed.state?.user || null
-      }
-    } catch {}
-    return null
-  })() : null,
-  token: typeof window !== 'undefined' ? (() => {
-    try {
-      return localStorage.getItem('token')
-    } catch {}
-    return null
-  })() : null,
+      const parsed = stored ? JSON.parse(stored) : null
+      const user = parsed?.state?.user || null
+      const token = localStorage.getItem('token')
+      set({ user, token, isHydrated: true })
+    } catch {
+      set({ user: null, token: null, isHydrated: true })
+    }
+  },
   setAuth: (user, token) => {
     if (typeof window !== 'undefined') {
       try {
@@ -48,7 +52,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         // Ignore errors
       }
     }
-    set({ user, token })
+    set({ user, token, isHydrated: true })
   },
   clearAuth: () => {
     if (typeof window !== 'undefined') {
@@ -61,7 +65,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         // Ignore errors
       }
     }
-    set({ user: null, token: null })
+    set({ user: null, token: null, isHydrated: true })
   },
   updateUser: (user) => {
     set({ user })

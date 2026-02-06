@@ -7,6 +7,7 @@ import { ConfirmProvider } from '@/src/hooks/useConfirm'
 import CartDrawer from '@/src/components/CartDrawer'
 import CartSync from '@/src/components/CartSync'
 import { useCurrencyStore } from '@/src/store/currency'
+import { useAuthStore } from '@/src/store/auth'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -17,10 +18,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     },
   }))
   const fetchPlatformDefault = useCurrencyStore((state) => state.fetchPlatformDefault)
+  const hydrateAuth = useAuthStore((state) => state.hydrate)
 
   useEffect(() => {
+    hydrateAuth()
     fetchPlatformDefault()
-  }, [fetchPlatformDefault])
+  }, [fetchPlatformDefault, hydrateAuth])
 
   return (
     <QueryClientProvider client={queryClient}>

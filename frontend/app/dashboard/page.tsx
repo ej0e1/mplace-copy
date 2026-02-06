@@ -59,7 +59,10 @@ interface SellerApplication {
 export default function DashboardPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const user = useAuthStore((state) => state.user)
+  const { user, isHydrated } = useAuthStore((state) => ({
+    user: state.user,
+    isHydrated: state.isHydrated,
+  }))
   const updateUser = useAuthStore((state) => state.updateUser)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const { clearCart } = useCartStore()
@@ -125,7 +128,7 @@ export default function DashboardPage() {
 
   // Fetch dashboard data when auth state resolves
   useEffect(() => {
-    if (user === undefined) return
+    if (!isHydrated) return
 
     if (!user) {
       setLoading(false)
@@ -135,7 +138,7 @@ export default function DashboardPage() {
 
     setLoading(true)
     fetchDashboardData()
-  }, [user, router])
+  }, [user, isHydrated, router])
 
   const handleToggleSeller = async () => {
     try {
@@ -179,7 +182,7 @@ export default function DashboardPage() {
   }
 
   // Show skeleton while loading
-  if (loading) {
+  if (loading || !isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />

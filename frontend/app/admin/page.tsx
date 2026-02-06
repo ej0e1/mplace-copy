@@ -37,7 +37,10 @@ import { useConfirm } from '@/src/hooks/useConfirm'
 
 export default function AdminPage() {
   const router = useRouter()
-  const { user } = useAuthStore()
+  const { user, isHydrated } = useAuthStore((state) => ({
+    user: state.user,
+    isHydrated: state.isHydrated,
+  }))
   const { getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [activeTab, setActiveTab] = useState('stats')
@@ -79,7 +82,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!mounted) return
-    if (user === undefined) return
+    if (!isHydrated) return
 
     if (!user) {
       setLoading(false)
@@ -95,13 +98,13 @@ export default function AdminPage() {
 
     setLoading(true)
     fetchStats()
-  }, [user, mounted, router])
+  }, [user, isHydrated, mounted, router])
 
   if (!mounted) {
     return null
   }
 
-  if (loading) {
+  if (loading || !isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
