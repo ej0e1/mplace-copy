@@ -182,6 +182,7 @@ model Product {
   category    Category      @relation(fields: [categoryId], references: [id])
   seller      User          @relation(fields: [sellerId], references: [id])
   orderItems  OrderItem[]
+  cartItems   CartItem[]
   keys        ProductKey[]
 
   @@map("products")
