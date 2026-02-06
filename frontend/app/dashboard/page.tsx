@@ -223,7 +223,6 @@ export default function DashboardPage() {
             )}
             <button
               onClick={() => {
-                useCartStore.getState().clearCart()
                 clearAuth()
                 router.push('/')
               }}

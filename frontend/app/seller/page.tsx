@@ -4,7 +4,6 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useCartStore } from '@/src/store/cart'
 import {
   Squares2X2Icon,
   ClipboardDocumentListIcon,
@@ -103,7 +102,6 @@ export default function SellerDashboardPage() {
             </Link>
             <button
               onClick={() => {
-                useCartStore.getState().clearCart()
                 authStore.clearAuth()
                 router.push('/')
               }}

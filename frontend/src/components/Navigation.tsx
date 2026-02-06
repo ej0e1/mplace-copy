@@ -24,13 +24,18 @@ export default function Navigation() {
   const pathname = usePathname()
   const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { user } = useAuthStore()
+  const { user, clearAuth } = useAuthStore()
   const { getItemCount } = useCartStore()
   const { openDrawer } = useCartDrawer()
   const { openLogin, openRegister } = useUIStore()
   const { search, setSearch } = useSearchStore()
 
-  const isHomePage = pathname === '/'
+  // Helper to check if we are in a dashboard/management area
+  const isDashboardArea = pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/seller') ||
+    pathname?.startsWith('/admin')
+
+  const isInDashboard = pathname?.startsWith('/dashboard')
 
   // Mark as mounted after component loads
   useEffect(() => {
@@ -42,18 +47,11 @@ export default function Navigation() {
     setMobileMenuOpen(false)
   }, [pathname])
 
-  // Fetch cart on mount if user is logged in
-  useEffect(() => {
-    if (mounted && user) {
-      useCartStore.getState().fetchCart()
-    }
-  }, [mounted, user])
-
   // Show loading state during hydration
   if (!mounted) {
     return (
       <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 sm:px-6 max-w-7xl py-2.5 flex items-center justify-between gap-4">
+        <div className="container mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
           <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-accent-cyan" />
             Marketplace
@@ -68,23 +66,23 @@ export default function Navigation() {
 
   return (
     <header className="border-b border-card-border bg-background/95 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container mx-auto px-4 sm:px-6 max-w-7xl py-2.5">
+      <div className="container mx-auto px-4 sm:px-6 py-4">
         <div className="flex items-center justify-between gap-4">
 
           {/* Left Section: Logo & Primary Links */}
           <div className="flex items-center gap-6 lg:gap-10 min-w-fit">
-            <Link href="/" className="text-base sm:text-lg font-bold text-gradient-cyan flex items-center gap-2 shrink-0">
-              <SparklesIcon className="w-4 h-4 sm:w-5 sm:h-5 text-accent-cyan" />
+            <Link href="/" className="text-lg sm:text-xl font-bold text-gradient-cyan flex items-center gap-2 shrink-0">
+              <SparklesIcon className="w-5 h-5 text-accent-cyan" />
               Marketplace
             </Link>
 
             {/* Primary Navigation - Desktop Links */}
             <nav className="hidden md:flex items-center gap-5">
-              <Link href="/" className="text-[13px] text-gray-400 hover:text-white transition-colors font-medium">
+              <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
                 Browse
               </Link>
               {user && (
-                <Link href="/dashboard" className="text-[13px] text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
+                <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
                   <Squares2X2Icon className="w-4 h-4" />
                   <span>Dashboard</span>
                 </Link>
@@ -93,55 +91,63 @@ export default function Navigation() {
           </div>
 
           {/* Center Section: Search Bar */}
-          {isHomePage && (
-            <div className="hidden lg:flex flex-1 justify-center max-w-sm">
+          {!isInDashboard && (
+            <div className="hidden lg:flex flex-1 justify-center max-w-xl">
               <div className="relative w-full">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
+                <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
                 <input
                   type="text"
                   placeholder="Search products..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-1.5 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-[13px] text-white placeholder-gray-500 transition-all font-normal"
+                  className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
                 />
               </div>
             </div>
           )}
 
-          {/* Right Section: Actions & Menu */}
-          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 min-w-fit justify-end">
-
-            {/* Action Icons: Always visible */}
-            <div className="flex items-center gap-2 sm:gap-4">
+          {/* Right Section: Secondary Navigation & Cart */}
+          <div className="flex items-center gap-4 lg:gap-6 min-w-fit justify-end">
+            <div className="hidden md:flex items-center gap-4">
               <CurrencyDropdown />
 
-              <button
-                onClick={openDrawer}
-                className="text-gray-400 hover:text-white transition-colors p-1.5 relative group"
-                aria-label="Open cart"
-              >
-                <ShoppingCartIcon className="w-5 h-5" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-accent-cyan text-black text-[9px] font-black rounded-full w-4.5 h-4.5 flex items-center justify-center ring-2 ring-background group-hover:ring-gray-700 transition-all">
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </span>
-                )}
-              </button>
-            </div>
+              {user ? (
+                <>
+                  <button
+                    onClick={openDrawer}
+                    className="text-gray-400 hover:text-white transition-colors p-1.5 relative"
+                  >
+                    <ShoppingCartIcon className="w-5 h-5" />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center">
+                        {cartCount}
+                      </span>
+                    )}
+                  </button>
 
-            {/* Desktop-only Auth/User Info */}
-            <div className="hidden md:flex items-center gap-4 pl-2 border-l border-card-white/5">
-              {!user && (
+                  {isDashboardArea && !isInDashboard && (
+                    <div className="flex items-center gap-4 pl-4 border-l border-card-border">
+                      <span className="text-sm text-gray-500 hidden xl:block max-w-[120px] truncate">{user?.email}</span>
+                      <button
+                        onClick={clearAuth}
+                        className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-card-border rounded-lg hover:border-gray-500 transition-all"
+                      >
+                        Logout
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
                 <div className="flex items-center gap-3">
                   <button
                     onClick={openLogin}
-                    className="px-3.5 py-1.5 text-xs font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
+                    className="px-4 py-1.5 text-sm font-medium text-gray-300 border border-card-border rounded-lg hover:border-gray-500 hover:text-white transition-all"
                   >
                     Login
                   </button>
                   <button
                     onClick={openRegister}
-                    className="px-3.5 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-xs font-bold transition-all"
+                    className="px-4 py-1.5 bg-accent-cyan hover:bg-accent-cyan/90 text-black rounded-lg text-sm font-semibold transition-all"
                   >
                     Register
                   </button>
@@ -149,8 +155,21 @@ export default function Navigation() {
               )}
             </div>
 
-            {/* Mobile Menu Toggle */}
-            <div className="flex items-center md:hidden">
+            {/* Mobile Actions Container */}
+            <div className="flex items-center gap-2 md:hidden">
+              {user && isDashboardArea && (
+                <button
+                  onClick={openDrawer}
+                  className="relative p-2 text-gray-400 hover:text-white transition-colors"
+                >
+                  <ShoppingCartIcon className="w-6 h-6" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                      {cartCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="p-2 text-gray-400 hover:text-white transition-colors"
@@ -185,8 +204,7 @@ export default function Navigation() {
                     Dashboard
                   </Link>
 
-                  {/* Dashboard links only for authenticated users */}
-                  {pathname?.startsWith('/dashboard') || pathname?.startsWith('/seller') || pathname?.startsWith('/admin') ? (
+                  {isDashboardArea && (
                     <>
                       {user.isSeller && (
                         <Link
@@ -223,8 +241,22 @@ export default function Navigation() {
                           Admin Panel
                         </Link>
                       )}
+                      {!isInDashboard && (
+                        <div className="mt-4 pt-4 border-t border-card-border">
+                          <p className="text-sm text-gray-500 px-4 mb-3 truncate">{user?.email}</p>
+                          <button
+                            onClick={() => {
+                              clearAuth()
+                              setMobileMenuOpen(false)
+                            }}
+                            className="w-full text-left px-4 py-3 text-sm font-medium text-red-400 hover:text-red-300 hover:bg-red-900/10 rounded-lg transition-colors"
+                          >
+                            Sign out
+                          </button>
+                        </div>
+                      )}
                     </>
-                  ) : null}
+                  )}
                 </>
               ) : (
                 <>

@@ -12,7 +12,6 @@ import Modal from '../Modal'
 export default function LoginModal() {
     const router = useRouter()
     const { setAuth } = useAuthStore()
-    const { items: guestItems, mergeCart } = useCartStore()
     const { isLoginOpen, closeAll, openRegister, openResetPassword } = useUIStore()
 
     const [email, setEmail] = useState('')
