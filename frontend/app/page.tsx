@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } from '@heroicons/react/24/outline'
@@ -62,31 +62,46 @@ export default function MarketplacePage() {
     fetchCategories()
   }, [fetchCategories])
 
+  const activeRequestKey = useRef('')
+
+  // Reset loading/error immediately on filter/search/sort changes
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
+  }, [selectedCategory, search, sort])
+
   // Also watch for filter/search/sort changes
   useEffect(() => {
-    fetchProducts()
+    fetchProducts(selectedCategory, search, sort)
   }, [selectedCategory, search, sort])
 
 
-  const fetchProducts = async () => {
-    setLoading(true)
+  const fetchProducts = async (category: string, query: string, sortBy: string) => {
+    const requestKey = `${category}|${query}|${sortBy}`
+    activeRequestKey.current = requestKey
     try {
-      const params: any = { sort }
-      if (selectedCategory && selectedCategory !== 'all') {
-        params.category = selectedCategory
+      const params: any = { sort: sortBy }
+      if (category && category !== 'all') {
+        params.category = category
       }
-      if (search) {
-        params.search = search
+      if (query) {
+        params.search = query
       }
 
       const res = await api.get('/products', { params })
-      setProducts(res.data)
-      setError(null)
+      if (activeRequestKey.current === requestKey) {
+        setProducts(res.data)
+        setError(null)
+      }
     } catch (error) {
       console.error('Failed to fetch products:', error)
-      setError('Failed to load products. Please try again.')
+      if (activeRequestKey.current === requestKey) {
+        setError('Failed to load products. Please try again.')
+      }
     } finally {
-      setLoading(false)
+      if (activeRequestKey.current === requestKey) {
+        setLoading(false)
+      }
     }
   }
 
@@ -145,10 +160,11 @@ export default function MarketplacePage() {
               {displayCategories.map((c: any) => (
                 <button
                   key={c.slug}
-                  onClick={() => {
-                    setSelectedCategory(c.slug)
-                    setLoading(true) // Immediate visual feedback
-                  }}
+              onClick={() => {
+                setSelectedCategory(c.slug)
+                setLoading(true) // Immediate visual feedback
+                setError(null)
+              }}
                   className={`rounded-md px-2.5 py-1 text-xs font-normal transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
                     ? 'bg-card-border/60 text-white shadow-sm'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
@@ -165,6 +181,7 @@ export default function MarketplacePage() {
                 onChange={(e) => {
                   setSort(e.target.value)
                   setLoading(true) // Immediate visual feedback
+                  setError(null)
                 }}
                 className="px-3 py-2 text-sm bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan text-white"
               >
@@ -201,7 +218,7 @@ export default function MarketplacePage() {
           <div className="text-center py-12 text-gray-400">
             <p className="mb-3">{error}</p>
             <button
-              onClick={() => fetchProducts()}
+              onClick={() => fetchProducts(selectedCategory, search, sort)}
               className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
             >
               Retry
