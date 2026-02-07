@@ -22,6 +22,7 @@ import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
+import { SellerSkeleton } from './SellerSkeleton'
 
 interface Product {
   id: string
@@ -132,11 +133,7 @@ export default function SellerProfilePage() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background relative z-10 flex items-center justify-center">
-        <div className="animate-pulse text-white text-xl">Loading seller profile...</div>
-      </div>
-    )
+    return <SellerSkeleton />
   }
 
   if (error) {
@@ -283,9 +280,10 @@ export default function SellerProfilePage() {
               {sortedProducts.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {sortedProducts.map((product) => (
-                    <div
+                    <Link
+                      href={`/marketplace/product/${product.id}`}
                       key={product.id}
-                      className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group"
+                      className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group block h-full cursor-pointer hover:border-accent/50 hover:shadow-lg hover:shadow-accent/5"
                     >
                       <div className="flex gap-4">
                         <div className="w-24 h-24 shrink-0 bg-gray-800/50 rounded-lg flex items-center justify-center">
@@ -300,7 +298,7 @@ export default function SellerProfilePage() {
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-lg line-clamp-1 text-white mb-1">
+                          <h3 className="font-semibold text-lg line-clamp-1 text-white mb-1 group-hover:text-accent transition-colors">
                             {product.title}
                           </h3>
                           <div className="flex items-center gap-2 mb-2">
@@ -318,9 +316,13 @@ export default function SellerProfilePage() {
                               </span>
                             </div>
                             <button
-                              onClick={() => handleAddToCart(product)}
+                              onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                handleAddToCart(product)
+                              }}
                               disabled={product.stock === 0}
-                              className="px-4 py-2 bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 text-black text-sm font-semibold rounded-lg transition-all"
+                              className="px-4 py-2 bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 text-black text-sm font-semibold rounded-lg transition-all relative z-10"
                             >
                               Add to Cart
                             </button>
@@ -336,7 +338,7 @@ export default function SellerProfilePage() {
                           {product.stock} in stock
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               ) : (
