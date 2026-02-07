@@ -51,10 +51,52 @@ export default function CartPage() {
   const [wallet, setWallet] = useState<any>(null)
   const [validatedItems, setValidatedItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [pageLoading, setPageLoading] = useState(true)
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe'>('wallet')
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  // Skeleton Components
+  const CartItemSkeleton = () => (
+    <div className="glass rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 border border-card-border animate-pulse">
+      <div className="w-full sm:w-24 h-48 sm:h-24 bg-white/5 rounded-xl"></div>
+      <div className="flex-1 space-y-3">
+        <div className="h-6 w-3/4 bg-white/5 rounded"></div>
+        <div className="h-4 w-1/4 bg-white/5 rounded"></div>
+        <div className="h-8 w-32 bg-white/5 rounded-lg mt-2"></div>
+      </div>
+      <div className="text-right">
+        <div className="h-6 w-20 bg-white/5 rounded ml-auto"></div>
+      </div>
+    </div>
+  )
+
+  const CartSummarySkeleton = () => (
+    <div className="glass rounded-2xl p-6 border border-card-border animate-pulse space-y-6">
+      <div className="h-6 w-32 bg-white/5 rounded"></div>
+      <div className="p-4 bg-white/5 rounded-xl border border-card-border space-y-2">
+        <div className="h-4 w-24 bg-white/5 rounded"></div>
+        <div className="h-8 w-32 bg-white/5 rounded"></div>
+      </div>
+      <div className="space-y-4 pt-4 border-t border-card-border">
+        <div className="flex justify-between">
+          <div className="h-4 w-16 bg-white/5 rounded"></div>
+          <div className="h-4 w-16 bg-white/5 rounded"></div>
+        </div>
+        <div className="flex justify-between pt-2">
+          <div className="h-6 w-16 bg-white/5 rounded"></div>
+          <div className="h-6 w-24 bg-white/5 rounded"></div>
+        </div>
+      </div>
+      <div className="space-y-3 pt-4">
+        <div className="h-4 w-32 bg-white/5 rounded"></div>
+        <div className="h-12 w-full bg-white/5 rounded-lg"></div>
+        <div className="h-12 w-full bg-white/5 rounded-lg"></div>
+      </div>
+      <div className="h-12 w-full bg-white/5 rounded-lg mt-4"></div>
+    </div>
+  )
 
   // Handle canceled Stripe payment
   useEffect(() => {
@@ -73,11 +115,25 @@ export default function CartPage() {
   }, [user, isHydrated, router])
 
   useEffect(() => {
-    if (user) {
-      fetchWallet()
-      validateCart()
+    const initializePage = async () => {
+      if (user) {
+        // Minimum loading duration of 300ms to avoid flicker
+        const minLoading = new Promise(resolve => setTimeout(resolve, 300))
+        try {
+          await Promise.all([
+            fetchWallet(),
+            validateCart(),
+            minLoading
+          ])
+        } finally {
+          setPageLoading(false)
+        }
+      } else if (isHydrated) {
+        setPageLoading(false)
+      }
     }
-  }, [items, user])
+    initializePage()
+  }, [items, user, isHydrated])
 
   // Prices are stored and displayed in the platform currency.
 
@@ -430,7 +486,16 @@ export default function CartPage() {
           </div>
         )}
 
-        {items.length === 0 ? (
+        {pageLoading ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
+            <div className="lg:col-span-2 space-y-4">
+              {[1, 2].map((i) => <CartItemSkeleton key={i} />)}
+            </div>
+            <div className="lg:col-span-1">
+              <CartSummarySkeleton />
+            </div>
+          </div>
+        ) : items.length === 0 ? (
           <div className="text-center py-12 glass rounded-2xl border border-card-border">
             <p className="text-gray-400 mb-4 text-lg">Your cart is empty</p>
             <Link
