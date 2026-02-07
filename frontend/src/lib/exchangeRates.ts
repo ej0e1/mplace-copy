@@ -5,9 +5,9 @@ let cachedRates: { [key: string]: number } | null = null
 let lastFetchTime: number = 0
 const CACHE_DURATION = 60 * 60 * 1000 // 1 hour cache
 
-export async function getExchangeRates(): Promise<{ [key: string]: number }> {
+export async function getExchangeRates(timeoutMs: number = 5000): Promise<{ [key: string]: number }> {
   const now = Date.now()
-  
+
   // Return cached rates if still valid
   if (cachedRates && (now - lastFetchTime) < CACHE_DURATION) {
     return cachedRates
@@ -15,23 +15,39 @@ export async function getExchangeRates(): Promise<{ [key: string]: number }> {
 
   try {
     const api = (await import('./api')).default
-    const res = await api.get('/exchange/rates')
-    
-    const rates: { [key: string]: number } = res.data.rates || {}
+
+    // Create a timeout promise
+    const timeoutPromise = new Promise<{ data: { rates: { [key: string]: number } } }>((_, reject) => {
+      setTimeout(() => reject(new Error('Exchange rate fetch timed out')), timeoutMs)
+    })
+
+    // Race the API call against the timeout
+    const res = await Promise.race([
+      api.get('/exchange/rates'),
+      timeoutPromise
+    ])
+
+    const rates: { [key: string]: number } = res.data?.rates || {}
+
+    // Validate rates
+    if (Object.keys(rates).length === 0) {
+      throw new Error('Received empty rates from API')
+    }
+
     cachedRates = rates
     lastFetchTime = now
-    
+
     return rates
   } catch (error) {
-    console.error('Error fetching exchange rates:', error)
-    
+    console.warn('Error fetching exchange rates, using fallback:', error)
+
     // Return cached rates if available, even if expired
     if (cachedRates) {
-      console.warn('Using stale exchange rates due to fetch error')
       return cachedRates
     }
-    
-    // Fallback: return empty rates (will show original prices)
+
+    // Fallback: return null to signal failure to the caller
+    // The caller (store) should handle this by using its hardcoded fallbacks
     return {}
   }
 }
@@ -54,7 +70,7 @@ export async function convertCurrency(
         to: toCurrency,
       },
     })
-    
+
     return res.data.converted
   } catch (error) {
     console.error('Error converting currency:', error)
@@ -69,11 +85,11 @@ export async function convertCurrencies(
 ): Promise<number[]> {
   try {
     const rates = await getExchangeRates()
-    
+
     return amounts.map(({ amount, from, to }) => {
       if (from === to) return amount
       if (!rates || Object.keys(rates).length === 0) return amount
-      
+
       // Convert to USD first
       let amountInUSD: number
       if (from === 'USD') {
@@ -83,7 +99,7 @@ export async function convertCurrencies(
         if (!fromRate) return amount
         amountInUSD = amount / fromRate
       }
-      
+
       // Convert from USD to target
       if (to === 'USD') {
         return amountInUSD

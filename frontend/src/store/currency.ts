@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import api from '@/src/lib/api'
+import { getExchangeRates } from '@/src/lib/exchangeRates'
 
 /**
  * PLATFORM CURRENCY LOGIC:
@@ -66,25 +67,47 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
 
   fetchPlatformDefault: async () => {
     try {
-      // Parallelize config and rates fetching
-      const [configRes, ratesRes] = await Promise.all([
-        api.get('/config/public'),
-        api.get('/exchange/rates')
-      ])
-
+      // 1. Fetch config (Critical, fast, own backend)
+      // This should usually be fast as it's our own API
+      const configRes = await api.get('/config/public')
       const adminCurrency = configRes.data?.defaultCurrency || 'USD'
-      const rates = ratesRes.data?.rates || { USD: 1 }
 
+      // Set initial state with config immediately
+      // This allows the app to render with the correct currency symbol even if rates are pending
       set({
         currency: adminCurrency,
         adminDefault: adminCurrency,
-        rates,
+        // Don't set isInitialized to true yet if you want to wait for rates, 
+        // BUT for UX it's better to show content with 1:1 rates than nothing.
+        // We'll set it to true to unblock the UI.
         isInitialized: true
       })
+
+      // 2. Fetch rates (Non-critical, potentially slow, external API)
+      // We don't await this to block the UI, but we trigger the update
+      // We use a short timeout (2s) to fail fast if the external API is hanging
+      getExchangeRates(2000).then((rates) => {
+        if (Object.keys(rates).length > 0) {
+          set({ rates })
+        } else {
+          // If API returns empty/fails, use hardcoded fallbacks
+          console.warn('Exchange rates unavailable, using hardcoded fallbacks')
+          set({ rates: FALLBACK_RATES })
+        }
+      }).catch((err) => {
+        console.warn('Exchange rate background fetch failed:', err)
+        set({ rates: FALLBACK_RATES })
+      })
+
     } catch (error) {
-      console.error('Failed to fetch platform default currency or rates:', error)
-      // Use fallback rates so conversion still works approximately
-      set({ rates: FALLBACK_RATES, isInitialized: true })
+      console.error('Failed to fetch platform default currency config:', error)
+      // If even config fails, fallback to USD handling
+      set({
+        currency: 'USD',
+        adminDefault: 'USD',
+        rates: FALLBACK_RATES,
+        isInitialized: true
+      })
     }
   },
 
