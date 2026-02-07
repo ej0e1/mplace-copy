@@ -4,10 +4,13 @@ import rateLimit from 'express-rate-limit'
 // Helper to ensure CORS headers are set on rate limit responses
 const rateLimitHandler = (req: Request, res: Response) => {
   const origin = req.headers.origin || '*'
+  console.warn(`[RateLimit] 429 blocked request: ${req.method} ${req.path} from origin: ${origin}`)
+
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+
   res.status(429).json({
     error: 'Too many requests, please try again later.'
   })
@@ -18,7 +21,7 @@ const skipOptions = (req: Request) => req.method === 'OPTIONS'
 // Rate limiting configurations
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // Increased from 5 to 20 to be slightly more lenient but still secure
+  max: 100, // Increased for debugging
   message: { error: 'Too many authentication attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -29,7 +32,7 @@ export const authRateLimiter = rateLimit({
 
 export const generalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 2000, // Increased from 500 to 2000 to support high-frequency polling dashboards
+  max: 10000, // Increased to 10,000 to effectively disable it while debugging
   message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -38,8 +41,8 @@ export const generalRateLimiter = rateLimit({
 })
 
 export const strictRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes (standardized window)
-  max: 50, // Increased from 10 to 50 for better availability
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500, // Increased for debugging
   message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,

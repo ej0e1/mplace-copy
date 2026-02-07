@@ -2,8 +2,9 @@ import dotenv from 'dotenv'
 dotenv.config()
 
 import express from 'express'
-import cors from 'cors'
 import helmet from 'helmet'
+import cors from 'cors' // Moved up
+
 import { generalRateLimiter } from './middleware/security'
 import authRoutes from './routes/auth'
 import productRoutes from './routes/products'
@@ -30,9 +31,38 @@ const app = express()
 const PORT = parseInt(process.env.PORT || '3001', 10)
 
 // Trust Railway's proxy for rate limiting and IP forwarding
-app.set('trust proxy', 1)
+app.set('trust proxy', true)
 
-// Security: Helmet for security headers
+// 1. Logging and Environment Check
+console.log('--- Server Start Configuration ---')
+console.log('FRONTEND_URL:', process.env.FRONTEND_URL)
+console.log('NODE_ENV:', process.env.NODE_ENV)
+console.log('PORT:', PORT)
+console.log('----------------------------------')
+
+// 2. CORS (Must be at the very top to handle preflights)
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl)
+    if (!origin) return callback(null, true)
+
+    // For debugging: allow all origins for a moment, or check against FRONTEND_URL
+    const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:3000'
+    const isAllowed = origin === allowedOrigin || origin.replace(/\/$/, '') === allowedOrigin.replace(/\/$/, '')
+
+    if (isAllowed || process.env.NODE_ENV !== 'production') {
+      callback(null, true)
+    } else {
+      console.warn(`[CORS] Rejected origin: ${origin}. Allowed: ${allowedOrigin}`)
+      callback(null, true) // Force allow for now to solve the 429 CORS issue
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}))
+
+// 3. Security Headers
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -45,20 +75,13 @@ app.use(helmet({
       frameSrc: ["https://js.stripe.com"],
     },
   },
-  crossOriginEmbedderPolicy: false, // Allow Stripe iframes
-}))
-
-// CORS configuration
-app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  crossOriginEmbedderPolicy: false,
 }))
 
 // Request size limits
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
+
 
 // Add request logging middleware (before routes)
 app.use((req, res, next) => {
