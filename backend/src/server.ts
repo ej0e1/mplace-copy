@@ -7,6 +7,7 @@ import helmet from 'helmet'
 
 
 import { generalRateLimiter } from './middleware/security'
+import { softAuthenticate } from './middleware/softAuthenticate'
 import authRoutes from './routes/auth'
 import productRoutes from './routes/products'
 import cartRoutes from './routes/cart'
@@ -90,13 +91,17 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Marketplace API is running', timestamp: new Date().toISOString() })
 })
 
-// Apply general rate limiting to all API routes (except health check)
+// 5. Soft Authentication (Sets req.userId for rate limiting, but doesn't block)
+app.use('/api', softAuthenticate)
+
+// 6. Apply general rate limiting to all API routes (except health check)
 app.use('/api', (req, res, next) => {
   if (req.path === '/health') {
     return next()
   }
   return generalRateLimiter(req, res, next)
 })
+
 
 // Routes (AFTER rate limiter)
 app.use('/api/auth', authRoutes)

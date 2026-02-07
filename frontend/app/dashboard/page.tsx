@@ -5,7 +5,9 @@
 export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRouter, useSearchParams } from 'next/navigation'
+
 import Link from 'next/link'
 import { useCartStore } from '@/src/store/cart'
 import {
@@ -113,15 +115,20 @@ export default function DashboardPage() {
     }
   }, [searchParams])
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/dashboard/buyer')
+      const res = await api.get('/dashboard/buyer', { signal })
+      if (signal?.aborted) return
       setDashboardData(res.data)
       setError(null)
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'CanceledError' || error.name === 'AbortError' || axios.isCancel(error)) {
+        return
+      }
       console.error('Failed to fetch dashboard:', error)
       setError('Failed to load dashboard data. Please try again.')
     } finally {
+      // Small delay to ensure state doesn't flicker
       setLoading(false)
     }
   }
@@ -136,9 +143,15 @@ export default function DashboardPage() {
       return
     }
 
+    const controller = new AbortController()
     setLoading(true)
-    fetchDashboardData()
+    fetchDashboardData(controller.signal)
+
+    return () => {
+      controller.abort()
+    }
   }, [user, isHydrated, router])
+
 
   const handleToggleSeller = async () => {
     try {
@@ -635,20 +648,30 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
   const [disputeReason, setDisputeReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+
   useEffect(() => {
-    fetchLibrary()
+    const controller = new AbortController()
+    fetchLibrary(controller.signal)
+    return () => controller.abort()
   }, [])
 
-  const fetchLibrary = async () => {
+  const fetchLibrary = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/library')
-      setLibrary(res.data)
+      const res = await api.get('/library', { signal })
+      if (!signal?.aborted) {
+        setLibrary(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch library:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch library:', error)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   const handleSubmitDispute = async (e: React.FormEvent) => {
     e.preventDefault()

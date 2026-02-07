@@ -4,7 +4,9 @@
 export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRouter } from 'next/navigation'
+
 import Link from 'next/link'
 import {
   Squares2X2Icon,
@@ -52,18 +54,26 @@ export default function SellerDashboardPage() {
   // Notifications
   const { counts } = useSellerNotifications()
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (signal?: AbortSignal) => {
     try {
-      const [dashboardRes] = await Promise.all([
-        api.get('/seller/dashboard'),
+      const results = await Promise.allSettled([
+        api.get('/seller/dashboard', { signal }),
       ])
-      setDashboardData(dashboardRes.data)
-      setError(null)
+
+      const dashboardRes = results[0]
+      if (dashboardRes.status === 'fulfilled') {
+        setDashboardData(dashboardRes.value.data)
+        setError(null)
+      } else if (!axios.isCancel(dashboardRes.reason)) {
+        throw dashboardRes.reason
+      }
     } catch (error) {
       console.error('Failed to fetch seller dashboard:', error)
       setError('Failed to load seller dashboard. Please try again.')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
 
@@ -82,9 +92,13 @@ export default function SellerDashboardPage() {
       return
     }
 
+    const controller = new AbortController()
     setLoading(true)
-    fetchDashboardData()
+    fetchDashboardData(controller.signal)
+
+    return () => controller.abort()
   }, [user, isHydrated, router])
+
 
   if (loading) {
     return (
@@ -364,9 +378,12 @@ function ListingsTab() {
 
 
   useEffect(() => {
-    fetchListings()
+    const controller = new AbortController()
+    fetchListings(controller.signal)
     fetchCategories()
+    return () => controller.abort()
   }, [fetchCategories])
+
 
   // Process keys whenever text or auto-format changes
   useEffect(() => {
@@ -404,16 +421,23 @@ function ListingsTab() {
     })
   }, [keyText, autoFormat, showKeyUpload])
 
-  const fetchListings = async () => {
+  const fetchListings = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/seller/listings')
-      setListings(res.data)
+      const res = await api.get('/seller/listings', { signal })
+      if (!signal?.aborted) {
+        setListings(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch listings:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch listings:', error)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
 
 
@@ -1027,20 +1051,29 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
   const [editStatus, setEditStatus] = useState('')
 
   useEffect(() => {
-    fetchKeys()
+    const controller = new AbortController()
+    fetchKeys(controller.signal)
+    return () => controller.abort()
   }, [product])
 
-  const fetchKeys = async () => {
+  const fetchKeys = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get(`/products/${product.id}/keys`)
-      setKeys(res.data)
+      const res = await api.get(`/products/${product.id}/keys`, { signal })
+      if (!signal?.aborted) {
+        setKeys(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch keys', error)
-      snackbar.error('Failed to load keys')
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch keys', error)
+        snackbar.error('Failed to load keys')
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   const handleDeleteKey = async (keyId: string) => {
     const result = await confirmAction({
@@ -1203,19 +1236,28 @@ function OrdersTab() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchOrders()
+    const controller = new AbortController()
+    fetchOrders(controller.signal)
+    return () => controller.abort()
   }, [])
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/seller/orders')
-      setOrders(res.data)
+      const res = await api.get('/seller/orders', { signal })
+      if (!signal?.aborted) {
+        setOrders(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch orders:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch orders:', error)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   return (
     <div className="animate-slide-up">
@@ -1281,19 +1323,28 @@ function ManualOrdersTab() {
   const [cancellingId, setCancellingId] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchManualOrders()
+    const controller = new AbortController()
+    fetchManualOrders(controller.signal)
+    return () => controller.abort()
   }, [])
 
-  const fetchManualOrders = async () => {
+  const fetchManualOrders = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/seller/manual-orders')
-      setOrders(res.data)
+      const res = await api.get('/seller/manual-orders', { signal })
+      if (!signal?.aborted) {
+        setOrders(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch manual orders:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch manual orders:', error)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   const openDeliverModal = (item: any) => {
     setSelectedItem(item)
@@ -1506,19 +1557,28 @@ function DisputesTab() {
   const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchDisputes()
+    const controller = new AbortController()
+    fetchDisputes(controller.signal)
+    return () => controller.abort()
   }, [])
 
-  const fetchDisputes = async () => {
+  const fetchDisputes = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/disputes?view=seller')
-      setDisputes(res.data)
+      const res = await api.get('/disputes?view=seller', { signal })
+      if (!signal?.aborted) {
+        setDisputes(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch disputes:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch disputes:', error)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   return (
     <div className="animate-slide-up">
@@ -1583,28 +1643,48 @@ function WithdrawalsTab() {
   const [dataLoading, setDataLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([fetchWithdrawals(), fetchBalance()]).finally(() => {
-      setDataLoading(false)
+    const controller = new AbortController()
+
+    Promise.allSettled([
+      fetchWithdrawals(controller.signal),
+      fetchBalance(controller.signal)
+    ]).finally(() => {
+      if (!controller.signal.aborted) {
+        setDataLoading(false)
+      }
     })
+
+    return () => controller.abort()
   }, [])
 
-  const fetchBalance = async () => {
+
+  const fetchBalance = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/wallet/balance')
-      setBalance(Number(res.data.balance))
+      const res = await api.get('/wallet/balance', { signal })
+      if (!signal?.aborted) {
+        setBalance(Number(res.data.balance))
+      }
     } catch (error) {
-      console.error('Failed to fetch balance:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch balance:', error)
+      }
     }
   }
 
-  const fetchWithdrawals = async () => {
+
+  const fetchWithdrawals = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/seller/withdrawals')
-      setWithdrawals(res.data)
+      const res = await api.get('/seller/withdrawals', { signal })
+      if (!signal?.aborted) {
+        setWithdrawals(res.data)
+      }
     } catch (error) {
-      console.error('Failed to fetch withdrawals:', error)
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch withdrawals:', error)
+      }
     }
   }
+
 
   const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -4,50 +4,59 @@ import rateLimit from 'express-rate-limit'
 // Helper to ensure CORS headers are set on rate limit responses
 const rateLimitHandler = (req: Request, res: Response) => {
   const origin = req.headers.origin || process.env.FRONTEND_URL || 'http://localhost:3000'
-  console.warn(`[RateLimit] 429 blocked request: ${req.method} ${req.path} from origin: ${origin}`)
+  console.warn(`[RateLimit] 429 blocked request: ${req.method} ${req.path} | User: ${req.userId || 'Guest'} | IP: ${req.ip}`)
 
-  // Ensure we NEVER send a wildcard '*' when credentials are used
+  // CORS Headers are MANDATORY even on errors
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
 
   res.status(429).json({
-    error: 'Too many requests, please try again later.'
+    error: 'Too many requests, please try again later.',
+    retryAfter: res.getHeader('Retry-After')
   })
 }
 
 const skipOptions = (req: Request) => req.method === 'OPTIONS'
 
+// Key generator prioritizes User ID over IP to avoid punishing multiple users behind one NAT/Proxy
+const keyGenerator = (req: Request) => {
+  return req.userId || req.ip || 'unknown'
+}
+
 // Rate limiting configurations
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 1000, // Very high
+  max: 500, // Reasonable for auth
   message: { error: 'Too many authentication attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
   skip: skipOptions,
+  keyGenerator,
   handler: rateLimitHandler
 })
 
 export const generalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 50000, // Effectively disabled
-  message: { error: 'Too many requests from this IP, please try again later.' },
+  max: 5000, // High but stable for general API
+  message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipOptions,
+  keyGenerator,
   handler: rateLimitHandler
 })
 
 export const strictRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5000, // Very high
+  max: 1000,
   message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipOptions,
+  keyGenerator,
   handler: rateLimitHandler
 })
 

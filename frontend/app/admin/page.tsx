@@ -4,7 +4,9 @@
 export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRouter } from 'next/navigation'
+
 import Link from 'next/link'
 import {
   Squares2X2Icon,
@@ -66,19 +68,25 @@ export default function AdminPage() {
     }
   }, [activeTab, counts.users, counts.orders])
 
-  const fetchStats = async () => {
+  const fetchStats = async (signal?: AbortSignal) => {
     try {
-      const res = await api.get('/admin/stats')
-      setStats(res.data)
-      setError(null)
+      const res = await api.get('/admin/stats', { signal })
+      if (!signal?.aborted) {
+        setStats(res.data)
+        setError(null)
+      }
     } catch (error) {
-      console.error('Failed to fetch stats:', error)
-      setError('Failed to load admin stats. Please try again.')
+      if (!axios.isCancel(error)) {
+        console.error('Failed to fetch stats:', error)
+        setError('Failed to load admin stats. Please try again.')
+      }
     } finally {
-      // Ensure loading is set to false after fetch attempts
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
 
   useEffect(() => {
     if (!mounted) return
@@ -96,9 +104,13 @@ export default function AdminPage() {
       return
     }
 
+    const controller = new AbortController()
     setLoading(true)
-    fetchStats()
+    fetchStats(controller.signal)
+
+    return () => controller.abort()
   }, [user, isHydrated, mounted, router])
+
 
   if (loading || !mounted) {
     return (
