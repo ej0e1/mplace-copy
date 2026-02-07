@@ -105,7 +105,15 @@ export default function MarketplacePage() {
           console.log(`[Homepage] Request cancelled (cleanup)`)
           return
         }
-        console.error(`[Homepage] API error:`, err?.message || err)
+        // Detailed error logging for debugging
+        console.error(`[Homepage] API error details:`, {
+          message: err?.message,
+          code: err?.code,
+          status: err?.response?.status,
+          statusText: err?.response?.statusText,
+          responseData: err?.response?.data,
+          name: err?.name
+        })
         // Only update state if not cancelled
         if (!isCancelled) {
           setError('Failed to load products. Please try again.')
