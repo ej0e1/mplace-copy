@@ -6,6 +6,7 @@ import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
 import { orderService } from '../services/orderService'
+import { convertForStripe, normalizeToUSD } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -27,6 +28,12 @@ router.post(
       }
 
       const { amount } = req.body
+
+      const config = await prisma.platformConfig.findFirst()
+      const platformCurrency = config?.defaultCurrency?.toLowerCase() || 'usd'
+
+      // The 'amount' from frontend is already in platform currency if the frontend is doing its job.
+      // However, for consistency, let's assume 'amount' is what the user WANTS to add in platform currency.
       const amountInCents = Math.round(parseFloat(amount) * 100)
 
       const session = await stripe.checkout.sessions.create({
@@ -34,7 +41,7 @@ router.post(
         line_items: [
           {
             price_data: {
-              currency: 'usd',
+              currency: platformCurrency,
               product_data: {
                 name: 'Add Funds to Wallet',
               },
@@ -66,8 +73,8 @@ router.post(
   authenticate,
   sanitizeInput,
   [
-    body('amount').isFloat({ min: 0.01, max: 999999.99 }),
     body('orderData').notEmpty().isObject(),
+    body('orderData.items').isArray().notEmpty(),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -76,15 +83,38 @@ router.post(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { amount, orderData } = req.body
-      const amountInCents = Math.round(parseFloat(amount) * 100)
+      const { orderData } = req.body
+      const { items } = orderData
+
+      // Fetch products to calculate real total in USD and lock in prices
+      const productIds = items.map((i: any) => i.productId)
+      const products = await prisma.product.findMany({
+        where: { id: { in: productIds } }
+      })
+
+      let totalUSD = 0
+      const itemsWithPrices = items.map((item: any) => {
+        const product = products.find(p => p.id === item.productId)
+        if (!product) return item
+        totalUSD += Number(product.price) * item.quantity
+        return {
+          ...item,
+          price: Number(product.price) // Storing base USD price
+        }
+      })
+
+      const config = await prisma.platformConfig.findFirst()
+      const platformCurrency = config?.defaultCurrency?.toUpperCase() || 'USD'
+
+      // Convert USD total to platform currency for Stripe
+      const amountInCents = await convertForStripe(totalUSD, platformCurrency)
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: [
           {
             price_data: {
-              currency: 'usd',
+              currency: platformCurrency.toLowerCase(),
               product_data: {
                 name: 'Marketplace Purchase',
               },
@@ -99,7 +129,7 @@ router.post(
         metadata: {
           userId: req.userId!,
           type: 'order_payment',
-          orderData: JSON.stringify(orderData),
+          orderData: JSON.stringify({ ...orderData, items: itemsWithPrices }),
         },
       })
 
@@ -134,7 +164,11 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }),
 
       if (session.metadata?.type === 'wallet_deposit' && session.metadata?.userId) {
         const userId = session.metadata.userId
-        const amount = (session.amount_total || 0) / 100
+        const sessionCurrency = session.currency?.toUpperCase() || 'USD'
+        const amountInSessionCurrency = (session.amount_total || 0) / 100
+
+        // Normalize amount to USD for storage
+        const amountInUSD = await normalizeToUSD(amountInSessionCurrency, sessionCurrency)
 
         await prisma.$transaction(async (tx) => {
           const wallet = await tx.wallet.findUnique({
@@ -148,7 +182,7 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }),
           await tx.wallet.update({
             where: { userId },
             data: {
-              balance: { increment: amount },
+              balance: { increment: amountInUSD },
             },
           })
 
@@ -157,8 +191,8 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }),
               userId,
               walletId: wallet.id,
               type: 'deposit',
-              amount,
-              description: 'Wallet deposit via Stripe',
+              amount: amountInUSD,
+              description: `Wallet deposit via Stripe (${amountInSessionCurrency} ${sessionCurrency})`,
               stripePaymentId: session.payment_intent as string,
             },
           })

@@ -1257,7 +1257,7 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
                       </div>
                       <div className="text-right">
                         <p className="text-2xl font-bold text-yellow-400">
-                          {adminSymbol}{Number(withdrawal.amount).toFixed(2)}
+                          {convertPrice(Number(withdrawal.amount))}
                         </p>
                         <p className="text-sm text-gray-500">
                           {new Date(withdrawal.createdAt).toLocaleDateString()}
@@ -1315,7 +1315,7 @@ function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
                       </div>
                       <div className="text-right">
                         <p className="font-bold text-lg">
-                          {adminSymbol}{Number(withdrawal.amount).toFixed(2)}
+                          {convertPrice(Number(withdrawal.amount))}
                         </p>
                         <span className={`inline-block px-2 py-1 text-xs rounded ${withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-400' :
                           withdrawal.status === 'rejected' ? 'bg-red-500/20 text-red-400' :

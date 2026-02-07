@@ -3,6 +3,7 @@ import { prisma } from '../utils/prisma'
 import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
+import { normalizeToUSD } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -36,7 +37,10 @@ router.post(
       }
 
       const { amount } = req.body
-      const withdrawalAmount = parseFloat(amount)
+
+      const config = await prisma.platformConfig.findFirst()
+      const platformCurrency = config?.defaultCurrency || 'USD'
+      const withdrawalAmount = await normalizeToUSD(parseFloat(amount), platformCurrency)
 
       // Use transaction to reserve funds atomically
       const result = await prisma.$transaction(async (tx) => {

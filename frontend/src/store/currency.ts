@@ -33,16 +33,20 @@ export const getCurrencySymbol = (code: string): string => {
 interface CurrencyState {
   currency: string
   adminDefault: string
+  rates: Record<string, number>
   isInitialized: boolean
   setCurrency: (currency: string) => void
   fetchPlatformDefault: () => Promise<void>
   getAdminSymbol: () => string
-  convertPrice: (amountInPlatformCurrency: number) => string
+  convertPrice: (amountInUSD: number) => string
+  getConvertedAmount: (amountInUSD: number) => number
+  convertToBase: (amountInCurrentCurrency: number) => number
 }
 
 export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
-  currency: 'USD', // Safe fallback if config is unavailable
+  currency: 'USD',
   adminDefault: 'USD',
+  rates: { USD: 1 },
   isInitialized: false,
 
   setCurrency: (currency: string) => {
@@ -55,17 +59,23 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
 
   fetchPlatformDefault: async () => {
     try {
-      const configRes = await api.get('/config/public')
-      const adminCurrency = configRes.data?.defaultCurrency || 'USD'
+      // Parallelize config and rates fetching
+      const [configRes, ratesRes] = await Promise.all([
+        api.get('/config/public'),
+        api.get('/exchange-rates/rates')
+      ])
 
-      // Always enforce admin currency
+      const adminCurrency = configRes.data?.defaultCurrency || 'USD'
+      const rates = ratesRes.data?.rates || { USD: 1 }
+
       set({
         currency: adminCurrency,
         adminDefault: adminCurrency,
+        rates,
         isInitialized: true
       })
     } catch (error) {
-      console.error('Failed to fetch platform default currency:', error)
+      console.error('Failed to fetch platform default currency or rates:', error)
       set({ isInitialized: true })
     }
   },
@@ -75,12 +85,30 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
     return getCurrencySymbol(currency)
   },
 
-  convertPrice: (amountInPlatformCurrency: number) => {
-    const { currency } = get()
-    if (typeof amountInPlatformCurrency !== 'number' || isNaN(amountInPlatformCurrency)) {
+  convertPrice: (amountInUSD: number) => {
+    const { currency, rates } = get()
+    if (typeof amountInUSD !== 'number' || isNaN(amountInUSD)) {
       return formatCurrencyFromLib(0, currency)
     }
-    return formatCurrencyFromLib(amountInPlatformCurrency, currency)
+
+    // actual conversion: amountInUSD * rate[targetCurrency]
+    const rate = rates[currency] || 1
+    const convertedAmount = amountInUSD * rate
+
+    return formatCurrencyFromLib(convertedAmount, currency)
+  },
+
+  getConvertedAmount: (amountInUSD: number) => {
+    const { currency, rates } = get()
+    const rate = rates[currency] || 1
+    return amountInUSD * rate
+  },
+
+  convertToBase: (amountInCurrentCurrency: number) => {
+    const { currency, rates } = get()
+    const rate = rates[currency] || 1
+    // normalize: amount / rate
+    return amountInCurrentCurrency / rate
   }
 }))
 

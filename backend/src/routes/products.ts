@@ -4,6 +4,7 @@ import { authenticate, requireSeller, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { deleteValidationService } from '../services/deleteValidation'
+import { normalizeToUSD } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -131,6 +132,11 @@ router.post(
 
       const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText, deliveryType, manualStock } = req.body
 
+      // Fetch platform default currency for normalization
+      const config = await prisma.platformConfig.findFirst()
+      const platformCurrency = config?.defaultCurrency || 'USD'
+      const normalizedPrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+
       // Verify category exists
       const category = await prisma.category.findUnique({ where: { id: categoryId } })
       if (!category) {
@@ -142,7 +148,7 @@ router.post(
         data: {
           title,
           description: description || null,
-          price: parseFloat(price),
+          price: normalizedPrice,
           stock: 0, // Stock will be updated when keys are uploaded
           imageUrl: imageUrl || null,
           region: region || 'Global',
@@ -237,12 +243,20 @@ router.put(
         })
       }
 
+      // Normalize price to USD if it's being updated
+      let normalizedUpdatePrice = undefined
+      if (price !== undefined) {
+        const config = await prisma.platformConfig.findFirst()
+        const platformCurrency = config?.defaultCurrency || 'USD'
+        normalizedUpdatePrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+      }
+
       const product = await prisma.product.update({
         where: { id },
         data: {
           ...(title && { title }),
           ...(description !== undefined && { description }),
-          ...(price !== undefined && { price: parseFloat(price) }),
+          ...(price !== undefined && { price: normalizedUpdatePrice }),
           stock: finalStock,
           ...(imageUrl !== undefined && { imageUrl }),
           ...(region !== undefined && { region }),

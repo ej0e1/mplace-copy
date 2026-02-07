@@ -228,7 +228,6 @@ export default function CartPage() {
         }
 
         const res = await api.post('/stripe/create-order-checkout', {
-          amount: total,
           orderData: {
             items: items.map((item) => ({
               productId: item.productId,
