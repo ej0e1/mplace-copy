@@ -6,7 +6,7 @@ import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
 import { orderService } from '../services/orderService'
-import { convertForStripe, normalizeToUSD } from '../utils/exchangeRates'
+import { convertForStripe, normalizeToUSD, toSmallestUnit, fromSmallestUnit } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -32,9 +32,8 @@ router.post(
       const config = await prisma.platformConfig.findFirst()
       const platformCurrency = config?.defaultCurrency?.toLowerCase() || 'usd'
 
-      // The 'amount' from frontend is already in platform currency if the frontend is doing its job.
-      // However, for consistency, let's assume 'amount' is what the user WANTS to add in platform currency.
-      const amountInCents = Math.round(parseFloat(amount) * 100)
+      // Amount from frontend is in platform (display) currency
+      const amountInSmallestUnit = toSmallestUnit(parseFloat(amount), platformCurrency)
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
@@ -45,7 +44,7 @@ router.post(
               product_data: {
                 name: 'Add Funds to Wallet',
               },
-              unit_amount: amountInCents,
+              unit_amount: amountInSmallestUnit,
             },
             quantity: 1,
           },
@@ -165,7 +164,7 @@ router.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }),
       if (session.metadata?.type === 'wallet_deposit' && session.metadata?.userId) {
         const userId = session.metadata.userId
         const sessionCurrency = session.currency?.toUpperCase() || 'USD'
-        const amountInSessionCurrency = (session.amount_total || 0) / 100
+        const amountInSessionCurrency = fromSmallestUnit(session.amount_total || 0, sessionCurrency)
 
         // Normalize amount to USD for storage
         const amountInUSD = await normalizeToUSD(amountInSessionCurrency, sessionCurrency)

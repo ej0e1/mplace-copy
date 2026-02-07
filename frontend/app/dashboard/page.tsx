@@ -969,7 +969,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                   !isCancelled && (
                     <div className="flex items-center justify-between mt-4">
                       <p className="text-purple-400 font-bold text-xl">
-                        {getAdminSymbol()}{Number(item.price).toFixed(2)}
+                        {convertPrice(Number(item.price))}
                       </p>
 
                       {(() => {

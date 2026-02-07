@@ -105,12 +105,42 @@ export async function normalizeToUSD(amount: number, fromCurrency: string): Prom
   return amount / rate
 }
 
+// Stripe zero-decimal currencies: amount is in whole units, no cents
+const ZERO_DECIMAL_CURRENCIES = new Set([
+  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+  'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+])
+
 /**
- * Converts a USD amount to the target currency and returns the value in cents for Stripe.
+ * Converts a display-currency amount to its smallest unit for Stripe.
+ * Handles zero-decimal currencies (e.g. JPY, KRW).
+ */
+export function toSmallestUnit(amount: number, currency: string): number {
+  if (ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase())) {
+    return Math.round(amount)
+  }
+  return Math.round(amount * 100)
+}
+
+/**
+ * Converts Stripe's smallest-unit amount back to a normal currency amount.
+ * Handles zero-decimal currencies.
+ */
+export function fromSmallestUnit(smallestUnitAmount: number, currency: string): number {
+  if (ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase())) {
+    return smallestUnitAmount
+  }
+  return smallestUnitAmount / 100
+}
+
+/**
+ * Converts a USD amount to the target currency and returns the smallest unit for Stripe.
+ * Handles zero-decimal currencies (e.g. JPY, KRW) where 1 unit = 1 whole currency unit.
  */
 export async function convertForStripe(amountInUSD: number, targetCurrency: string): Promise<number> {
   const converted = await convertCurrency(amountInUSD, 'USD', targetCurrency)
-  // Most currencies use 100 units (cents, etc.), though some like JPY don't.
-  // For now, we assume standard 100-base.
-  return Math.round(converted * 100)
+  if (ZERO_DECIMAL_CURRENCIES.has(targetCurrency.toUpperCase())) {
+    return Math.round(converted) // e.g. ¥500 → 500
+  }
+  return Math.round(converted * 100) // e.g. $5.00 → 500
 }

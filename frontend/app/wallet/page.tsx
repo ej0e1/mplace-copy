@@ -23,7 +23,7 @@ export default function WalletPage() {
     user: state.user,
     isHydrated: state.isHydrated,
   }))
-  const { adminDefault, getAdminSymbol } = useCurrencyStore()
+  const { adminDefault, getAdminSymbol, convertPrice } = useCurrencyStore()
   const adminSymbol = getAdminSymbol()
   const [wallet, setWallet] = useState<any>(null)
   const [amount, setAmount] = useState('')
@@ -91,7 +91,7 @@ export default function WalletPage() {
         <div className="glass rounded-2xl p-4 sm:p-6 mb-6 border border-card-border">
           <h2 className="text-lg sm:text-xl font-semibold mb-4">Current Balance</h2>
           <p className="text-3xl sm:text-4xl font-bold text-accent-cyan">
-            {adminSymbol}{wallet ? Number(wallet.balance).toFixed(2) : '0.00'}
+            {convertPrice(Number(wallet?.balance || 0))}
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export default function WalletPage() {
                       }`}
                   >
                     {Number(tx.amount) >= 0 ? '+' : ''}
-                    {adminSymbol}{Number(tx.amount).toFixed(2)}
+                    {convertPrice(Math.abs(Number(tx.amount)))}
                   </p>
                 </div>
               ))}

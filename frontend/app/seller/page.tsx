@@ -339,7 +339,7 @@ function ListingsTab() {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
   const { user } = useAuthStore()
-  const { convertPrice, getAdminSymbol, convertToBase, getConvertedAmount } = useCurrencyStore()
+  const { convertPrice, getAdminSymbol, getConvertedAmount } = useCurrencyStore()
   const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -446,7 +446,7 @@ function ListingsTab() {
     try {
       const payload: any = {
         title: formData.title,
-        price: convertToBase(parseFloat(formData.price)),
+        price: parseFloat(formData.price), // Raw display-currency amount; backend normalizes to USD
         categoryId: formData.categoryId,
       }
       if (formData.description) payload.description = formData.description
