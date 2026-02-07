@@ -281,7 +281,7 @@ export default function SellerProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {sortedProducts.map((product) => (
                     <Link
-                      href={`/marketplace/product/${product.id}`}
+                      href={`/products/${product.id}`}
                       key={product.id}
                       className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group block h-full cursor-pointer hover:border-accent/50 hover:shadow-lg hover:shadow-accent/5"
                     >
