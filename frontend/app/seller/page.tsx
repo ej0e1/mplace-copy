@@ -938,7 +938,11 @@ function ListingsTab() {
       )}
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-64 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : listings.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listings.map((listing) => (
@@ -1263,7 +1267,11 @@ function OrdersTab() {
     <div className="animate-slide-up">
       <h2 className="text-3xl font-bold mb-6">Sales Orders</h2>
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="h-48 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : orders.length > 0 ? (
         <div className="space-y-4">
           {orders.map((order) => (
@@ -1405,7 +1413,11 @@ function ManualOrdersTab() {
         Orders from products set to "Manual Delivery". Click "Deliver to Buyer" to send the item details.
       </p>
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="h-48 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : orders.length > 0 ? (
         <div className="space-y-4">
           {orders.map((item) => (
@@ -1584,7 +1596,11 @@ function DisputesTab() {
     <div className="animate-slide-up">
       <h2 className="text-3xl font-bold mb-6">Disputes</h2>
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3].map(i => (
+            <div key={i} className="h-48 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : disputes.length > 0 ? (
         <div className="space-y-4">
           {disputes.map((dispute) => (
@@ -1812,7 +1828,7 @@ function WithdrawalsTab() {
 function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<void> }) {
   const snackbar = useSnackbar()
   const { user } = useAuthStore()
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [settings, setSettings] = useState({
     businessName: '',
     businessDescription: '',
@@ -1824,6 +1840,7 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
   }, [])
 
   const fetchSettings = async () => {
+    setLoading(true)
     try {
       const res = await api.get('/seller/settings')
       setSettings({
@@ -1833,6 +1850,8 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
       })
     } catch (error) {
       console.error('Failed to fetch settings:', error)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -1873,52 +1892,64 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
     <div className="animate-slide-up">
       <h2 className="text-2xl sm:text-3xl font-bold mb-6">Seller Settings</h2>
 
-      <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium mb-2 text-gray-300">Business Name</label>
-            <input
-              type="text"
-              value={settings.businessName}
-              onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
-              placeholder="Your business name"
-              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-            />
-          </div>
+      {loading && !settings.businessName ? (
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse space-y-6">
+          {[1, 2, 3].map(i => (
+            <div key={i} className="space-y-2">
+              <div className="h-4 w-32 bg-white/5 rounded"></div>
+              <div className="h-12 w-full bg-white/5 rounded-lg"></div>
+            </div>
+          ))}
+          <div className="h-12 w-full bg-white/5 rounded-lg pt-6"></div>
+        </div>
+      ) : (
+        <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Business Name</label>
+              <input
+                type="text"
+                value={settings.businessName}
+                onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
+                placeholder="Your business name"
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-2 text-gray-300">Business Description</label>
-            <textarea
-              value={settings.businessDescription}
-              onChange={(e) => setSettings({ ...settings, businessDescription: e.target.value })}
-              placeholder="Describe your business..."
-              rows={4}
-              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 resize-none"
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Business Description</label>
+              <textarea
+                value={settings.businessDescription}
+                onChange={(e) => setSettings({ ...settings, businessDescription: e.target.value })}
+                placeholder="Describe your business..."
+                rows={4}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 resize-none"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-2 text-gray-300">Contact Email</label>
-            <input
-              type="email"
-              value={settings.contactEmail}
-              onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
-              placeholder={user?.email || "your-email@example.com"}
-              className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-            />
-            <p className="text-xs text-gray-500 mt-1">This email will be shown to buyers for inquiries</p>
-          </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Contact Email</label>
+              <input
+                type="email"
+                value={settings.contactEmail}
+                onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
+                placeholder={user?.email || "your-email@example.com"}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+              />
+              <p className="text-xs text-gray-500 mt-1">This email will be shown to buyers for inquiries</p>
+            </div>
 
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Saving...' : 'Save Settings'}
-          </button>
-        </form>
-      </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? 'Saving...' : 'Save Settings'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

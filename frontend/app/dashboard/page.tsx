@@ -1448,7 +1448,16 @@ function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => voi
     }
   }
 
-  if (loading) return <div className="text-center py-12">Loading disputes...</div>
+  if (loading) {
+    return (
+      <div className="animate-slide-up space-y-4">
+        <h2 className="text-3xl font-bold mb-6">Disputes</h2>
+        {[1, 2, 3].map(i => (
+          <div key={i} className="h-48 glass rounded-2xl border border-card-border animate-pulse"></div>
+        ))}
+      </div>
+    )
+  }
 
   const getStatusStyles = (status: string) => {
     if (status === 'resolved_by_admin' || status === 'resolved_by_seller') {
@@ -1600,7 +1609,14 @@ function SettingsTab() {
     confirmPassword: '',
   })
   const [loading, setLoading] = useState(false)
+  const [dataLoading, setDataLoading] = useState(true)
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    // Simulate data loading to show skeleton on mount
+    const timer = setTimeout(() => setDataLoading(false), 800)
+    return () => clearTimeout(timer)
+  }, [])
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1635,6 +1651,23 @@ function SettingsTab() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (dataLoading) {
+    return (
+      <div className="animate-slide-up space-y-6">
+        <h2 className="text-3xl font-bold">Settings</h2>
+        <div className="glass rounded-2xl p-6 border border-card-border animate-pulse space-y-6">
+          {[1, 2, 3].map(i => (
+            <div key={i} className="space-y-2">
+              <div className="h-4 w-32 bg-white/5 rounded"></div>
+              <div className="h-12 w-full bg-white/5 rounded-lg"></div>
+            </div>
+          ))}
+          <div className="h-12 w-32 bg-white/5 rounded-lg"></div>
+        </div>
+      </div>
+    )
   }
 
   return (

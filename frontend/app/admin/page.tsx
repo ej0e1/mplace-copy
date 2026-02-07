@@ -447,7 +447,22 @@ function UsersTab() {
         </div>
       </div>
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          <div className="h-10 w-full bg-white/5 rounded-lg border border-card-border"></div>
+          <div className="glass rounded-2xl border border-card-border overflow-hidden">
+            <div className="h-12 bg-white/5 border-b border-card-border"></div>
+            {[1, 2, 3, 4, 5].map(i => (
+              <div key={i} className="h-16 border-b border-card-border/50 flex items-center px-6 gap-4">
+                <div className="h-10 w-10 rounded-full bg-white/5"></div>
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-32 bg-white/10 rounded"></div>
+                  <div className="h-3 w-48 bg-white/5 rounded"></div>
+                </div>
+                <div className="h-8 w-24 bg-white/5 rounded-lg"></div>
+              </div>
+            ))}
+          </div>
+        </div>
       ) : filteredUsers.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
           {searchQuery ? `No users found matching "${searchQuery}"` : 'No users found'}
@@ -689,7 +704,11 @@ function CategoriesTab() {
       )}
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-24 glass rounded-xl border border-card-border"></div>
+          ))}
+        </div>
       ) : (
         <div className="space-y-4">
           {categories.map((cat) => (
@@ -817,7 +836,11 @@ function OrdersTab() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-32 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : filteredOrders.length === 0 ? (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <p className="text-gray-400">
@@ -1051,7 +1074,11 @@ function TransactionsTab() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-24 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : filteredTransactions.length === 0 ? (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <p className="text-gray-400">
@@ -1438,7 +1465,11 @@ function DisputesTab() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-48 glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : filteredDisputes.length === 0 ? (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <p className="text-gray-400">
@@ -1630,7 +1661,11 @@ function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
       </div>
 
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="h-48 glass rounded-xl border border-card-border"></div>
+          ))}
+        </div>
       ) : applications.length === 0 ? (
         <div className="glass rounded-2xl p-12 text-center border border-card-border">
           <ClipboardDocumentListIcon className="w-12 h-12 mx-auto text-gray-500 mb-4" />
@@ -1772,7 +1807,11 @@ function ConfigTab() {
     <div className="animate-slide-up">
       <h2 className="text-3xl font-bold mb-6">Platform Configuration</h2>
       {loading ? (
-        <div className="text-center py-12">Loading...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-24 glass rounded-xl border border-card-border"></div>
+          ))}
+        </div>
       ) : (
         <div className="glass rounded-2xl p-6 border border-card-border">
           <form onSubmit={handleUpdate} className="space-y-4">
@@ -1991,7 +2030,11 @@ function ProductsTab() {
       </div>
 
       {loading ? (
-        <div className="text-center py-12 text-gray-400">Loading products...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-[400px] glass rounded-2xl border border-card-border"></div>
+          ))}
+        </div>
       ) : filteredProducts.length === 0 ? (
         <div className="text-center py-12 glass rounded-2xl border border-card-border text-gray-400">
           No products found matching your criteria.
