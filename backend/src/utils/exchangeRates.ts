@@ -20,7 +20,9 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
   try {
     // Using exchangerate-api.com free tier (no API key needed for basic usage)
     // For production, consider using a paid API with API key for better reliability
-    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD')
+    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', {
+      signal: AbortSignal.timeout(5000)
+    })
 
     if (!response.ok) {
       throw new Error('Failed to fetch exchange rates')
