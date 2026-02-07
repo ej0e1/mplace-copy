@@ -41,6 +41,7 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
+import { DashboardSkeleton } from './DashboardSkeleton'
 
 interface DashboardData {
   balance: number
@@ -116,9 +117,17 @@ export default function DashboardPage() {
   }, [searchParams])
 
   const fetchDashboardData = async (signal?: AbortSignal) => {
+    const startTime = Date.now()
     try {
       const res = await api.get('/dashboard/buyer', { signal })
       if (signal?.aborted) return
+
+      // Ensure at least 300ms loading state to prevent flicker
+      const elapsed = Date.now() - startTime
+      if (elapsed < 300) {
+        await new Promise(resolve => setTimeout(resolve, 300 - elapsed))
+      }
+
       setDashboardData(res.data)
       setError(null)
     } catch (error: any) {
@@ -128,8 +137,9 @@ export default function DashboardPage() {
       console.error('Failed to fetch dashboard:', error)
       setError('Failed to load dashboard data. Please try again.')
     } finally {
-      // Small delay to ensure state doesn't flicker
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
 
@@ -196,37 +206,7 @@ export default function DashboardPage() {
 
   // Show skeleton while loading
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background relative z-10">
-        <Navigation />
-        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl animate-pulse">
-          {/* Skeleton Header */}
-          <div className="flex justify-between items-end mb-8">
-            <div className="space-y-2">
-              <div className="h-8 w-48 bg-white/5 rounded-lg"></div>
-              <div className="h-4 w-32 bg-white/5 rounded-lg"></div>
-            </div>
-            <div className="h-10 w-32 bg-white/5 rounded-lg"></div>
-          </div>
-
-          {/* Skeleton Tabs */}
-          <div className="flex gap-2 mb-8 overflow-x-auto">
-            {[1, 2, 3, 4, 5, 6].map(i => (
-              <div key={i} className="h-10 w-24 bg-white/5 rounded-lg flex-shrink-0"></div>
-            ))}
-          </div>
-
-          {/* Skeleton Content */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-32 bg-white/5 rounded-2xl border border-white/5"></div>
-            ))}
-          </div>
-
-          <div className="h-64 bg-white/5 rounded-2xl border border-white/5"></div>
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (!user && isHydrated) {

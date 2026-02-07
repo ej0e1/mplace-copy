@@ -36,6 +36,7 @@ import { useAdminNotifications } from '@/src/hooks/useNotifications'
 import { useCategoryStore } from '@/src/store/category'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
+import { AdminStatsSkeleton } from './AdminStatsSkeleton'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -69,9 +70,16 @@ export default function AdminPage() {
   }, [activeTab, counts.users, counts.orders])
 
   const fetchStats = async (signal?: AbortSignal) => {
+    const startTime = Date.now()
     try {
       const res = await api.get('/admin/stats', { signal })
       if (!signal?.aborted) {
+        // Ensure minimum 300ms loading duration for smooth UX
+        const elapsed = Date.now() - startTime
+        if (elapsed < 300) {
+          await new Promise(resolve => setTimeout(resolve, 300 - elapsed))
+        }
+
         setStats(res.data)
         setError(null)
       }
@@ -113,34 +121,7 @@ export default function AdminPage() {
 
 
   if (loading || !mounted) {
-    return (
-      <div className="min-h-screen bg-background relative z-10">
-        <Navigation />
-        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl animate-pulse">
-          {/* Skeleton Header */}
-          <div className="flex justify-between items-center mb-8 h-16">
-            <div className="h-8 w-48 bg-white/5 rounded-lg"></div>
-            <div className="flex gap-4">
-              <div className="h-10 w-10 bg-white/5 rounded-full"></div>
-              <div className="h-10 w-10 bg-white/5 rounded-full"></div>
-            </div>
-          </div>
-
-          {/* Skeleton Stats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-32 bg-white/5 rounded-2xl border border-white/5"></div>
-            ))}
-          </div>
-
-          {/* Skeleton Content Area */}
-          <div className="flex gap-6">
-            <div className="w-64 h-[600px] bg-white/5 rounded-2xl hidden lg:block"></div>
-            <div className="flex-1 h-[600px] bg-white/5 rounded-2xl"></div>
-          </div>
-        </div>
-      </div>
-    )
+    return <AdminStatsSkeleton />
   }
 
   if ((!user || !user.isAdmin) && isHydrated) {
