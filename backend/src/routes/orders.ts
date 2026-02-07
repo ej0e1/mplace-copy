@@ -3,7 +3,7 @@ import { prisma } from '../utils/prisma'
 import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
-import { sanitizeInput, generalRateLimiter } from '../middleware/security'
+import { sanitizeInput } from '../middleware/security'
 import { orderService } from '../services/orderService'
 
 const router = express.Router()
@@ -13,7 +13,7 @@ router.post(
   '/',
   authenticate,
   sanitizeInput,
-  generalRateLimiter,
+
   [
     body('items').isArray({ min: 1, max: 50 }), // Max 50 items per order
     body('items.*.productId').notEmpty().isString().isLength({ min: 1, max: 50 }),

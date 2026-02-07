@@ -2,7 +2,7 @@ import express from 'express'
 import { prisma } from '../utils/prisma'
 import { authenticate, requireSeller, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
-import { sanitizeInput, generalRateLimiter } from '../middleware/security'
+import { sanitizeInput } from '../middleware/security'
 import { deleteValidationService } from '../services/deleteValidation'
 
 const router = express.Router()

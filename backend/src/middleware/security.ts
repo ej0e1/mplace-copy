@@ -3,9 +3,10 @@ import rateLimit from 'express-rate-limit'
 
 // Helper to ensure CORS headers are set on rate limit responses
 const rateLimitHandler = (req: Request, res: Response) => {
-  const origin = req.headers.origin || '*'
+  const origin = req.headers.origin || process.env.FRONTEND_URL || 'http://localhost:3000'
   console.warn(`[RateLimit] 429 blocked request: ${req.method} ${req.path} from origin: ${origin}`)
 
+  // Ensure we NEVER send a wildcard '*' when credentials are used
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
@@ -20,8 +21,8 @@ const skipOptions = (req: Request) => req.method === 'OPTIONS'
 
 // Rate limiting configurations
 export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Increased for debugging
+  windowMs: 15 * 60 * 1000,
+  max: 1000, // Very high
   message: { error: 'Too many authentication attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -31,8 +32,8 @@ export const authRateLimiter = rateLimit({
 })
 
 export const generalRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10000, // Increased to 10,000 to effectively disable it while debugging
+  windowMs: 15 * 60 * 1000,
+  max: 50000, // Effectively disabled
   message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -41,8 +42,8 @@ export const generalRateLimiter = rateLimit({
 })
 
 export const strictRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // Increased for debugging
+  windowMs: 15 * 60 * 1000,
+  max: 5000, // Very high
   message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
