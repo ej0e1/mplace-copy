@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import api from '@/src/lib/api'
 
 /**
  * PLATFORM CURRENCY LOGIC:
@@ -54,13 +55,8 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
 
   fetchPlatformDefault: async () => {
     try {
-      const configRes = await fetch('/api/config/public')
-      let adminCurrency = 'USD'
-
-      if (configRes.ok) {
-        const data = await configRes.json()
-        adminCurrency = data.defaultCurrency || 'USD'
-      }
+      const configRes = await api.get('/config/public')
+      const adminCurrency = configRes.data?.defaultCurrency || 'USD'
 
       // Always enforce admin currency
       set({
