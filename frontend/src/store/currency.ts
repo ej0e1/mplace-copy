@@ -30,6 +30,13 @@ export const getCurrencySymbol = (code: string): string => {
   return CURRENCY_SYMBOLS[code] || code
 }
 
+// Hardcoded fallback rates (approximate, USD-based) used when API is unreachable
+const FALLBACK_RATES: Record<string, number> = {
+  USD: 1, MYR: 4.47, SGD: 1.34, EUR: 0.92, GBP: 0.79, JPY: 149.50,
+  AUD: 1.53, CAD: 1.36, CNY: 7.24, HKD: 7.82, INR: 83.10, THB: 35.60,
+  IDR: 15700, PHP: 56.20, KRW: 1330, VND: 24500,
+}
+
 interface CurrencyState {
   currency: string
   adminDefault: string
@@ -62,7 +69,7 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
       // Parallelize config and rates fetching
       const [configRes, ratesRes] = await Promise.all([
         api.get('/config/public'),
-        api.get('/exchange-rates/rates')
+        api.get('/exchange/rates')
       ])
 
       const adminCurrency = configRes.data?.defaultCurrency || 'USD'
@@ -76,7 +83,8 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
       })
     } catch (error) {
       console.error('Failed to fetch platform default currency or rates:', error)
-      set({ isInitialized: true })
+      // Use fallback rates so conversion still works approximately
+      set({ rates: FALLBACK_RATES, isInitialized: true })
     }
   },
 

@@ -25,6 +25,7 @@ import disputeRoutes from './routes/disputes'
 import exchangeRateRoutes from './routes/exchangeRates'
 import productKeyRoutes from './routes/productKeys'
 import sellerApplicationRoutes from './routes/sellerApplications'
+import webhookRoutes from './routes/webhook'
 import configRoutes from './routes/config'
 
 dotenv.config()
@@ -50,7 +51,7 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Stripe-Signature')
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end()
@@ -58,7 +59,11 @@ app.use((req, res, next) => {
   next()
 })
 
-// 4. Security Headers (Helmet)
+// 4. Webhook Route (MUST be before Helmet, JSON parser, and Rate Limiters)
+// It needs raw body for signature verification and shouldn't be rate limited
+app.use('/api/stripe/webhook', webhookRoutes)
+
+// 5. Security Headers (Helmet)
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -112,6 +117,7 @@ app.use('/api/orders', orderRoutes)
 app.use('/api/wallet', walletRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/categories', categoryRoutes)
+// Webhook route is mounted earlier to bypass JSON parsing
 app.use('/api/stripe', stripeRoutes)
 app.use('/api/seller', sellerRoutes)
 app.use('/api/library', libraryRoutes)

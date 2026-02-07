@@ -1753,7 +1753,7 @@ function ConfigTab() {
   const [termsContent, setTermsContent] = useState('')
   const [privacyContent, setPrivacyContent] = useState('')
   const [loading, setLoading] = useState(true)
-  const { setCurrency } = useCurrencyStore()
+  const { fetchPlatformDefault } = useCurrencyStore()
 
   useEffect(() => {
     fetchConfig()
@@ -1795,7 +1795,7 @@ function ConfigTab() {
         termsContent,
         privacyContent,
       })
-      setCurrency(defaultCurrency)
+      await fetchPlatformDefault() // Re-fetch currency + rates from backend
       snackbar.success('Configuration saved')
       fetchConfig()
     } catch (error: any) {

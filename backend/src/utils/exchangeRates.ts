@@ -9,6 +9,30 @@ let cachedRates: ExchangeRates | null = null
 let lastFetchTime: number = 0
 const CACHE_DURATION = 60 * 60 * 1000 // 1 hour cache
 
+// Hardcoded fallback rates (approximate, USD-based) so conversion always works
+// even when the external API is unreachable. Updated periodically.
+const FALLBACK_RATES: ExchangeRates = {
+  USD: 1,
+  MYR: 4.47,
+  SGD: 1.34,
+  EUR: 0.92,
+  GBP: 0.79,
+  JPY: 149.50,
+  AUD: 1.53,
+  CAD: 1.36,
+  CNY: 7.24,
+  HKD: 7.82,
+  INR: 83.10,
+  THB: 35.60,
+  IDR: 15700,
+  PHP: 56.20,
+  KRW: 1330,
+  VND: 24500,
+  TWD: 31.50,
+  BRL: 4.97,
+  NZD: 1.63,
+}
+
 export async function getExchangeRates(): Promise<ExchangeRates> {
   const now = Date.now()
 
@@ -44,8 +68,9 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
       return cachedRates
     }
 
-    // Fallback: return empty rates (will show original prices)
-    return {}
+    // Fallback: return hardcoded approximate rates so conversion always works
+    console.warn('Using hardcoded fallback exchange rates')
+    return FALLBACK_RATES
   }
 }
 
