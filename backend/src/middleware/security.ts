@@ -1,37 +1,50 @@
 import { Request, Response, NextFunction } from 'express'
 import rateLimit from 'express-rate-limit'
 
+// Helper to ensure CORS headers are set on rate limit responses
+const rateLimitHandler = (req: Request, res: Response) => {
+  const origin = req.headers.origin || '*'
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Access-Control-Allow-Credentials', 'true')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.status(429).json({
+    error: 'Too many requests, please try again later.'
+  })
+}
+
+const skipOptions = (req: Request) => req.method === 'OPTIONS'
+
 // Rate limiting configurations
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 requests per window
-  message: 'Too many authentication attempts, please try again later.',
+  max: 20, // Increased from 5 to 20 to be slightly more lenient but still secure
+  message: { error: 'Too many authentication attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
+  skip: skipOptions,
+  handler: rateLimitHandler
 })
 
 export const generalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // Increased from 100 to 500 requests per window
+  max: 2000, // Increased from 500 to 2000 to support high-frequency polling dashboards
   message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
-  handler: (req, res) => {
-    // Ensure CORS headers are set on rate limit responses
-    const origin = req.headers.origin || '*'
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Access-Control-Allow-Credentials', 'true')
-    res.status(429).json({ error: 'Too many requests from this IP, please try again later.' })
-  }
+  skip: skipOptions,
+  handler: rateLimitHandler
 })
 
 export const strictRateLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // 10 requests per hour
-  message: 'Too many requests, please try again later.',
+  windowMs: 15 * 60 * 1000, // 15 minutes (standardized window)
+  max: 50, // Increased from 10 to 50 for better availability
+  message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipOptions,
+  handler: rateLimitHandler
 })
 
 // Input sanitization middleware
