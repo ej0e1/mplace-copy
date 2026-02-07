@@ -13,10 +13,17 @@ export const authRateLimiter = rateLimit({
 
 export const generalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // 100 requests per window
-  message: 'Too many requests from this IP, please try again later.',
+  max: 500, // Increased from 100 to 500 requests per window
+  message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (req, res) => {
+    // Ensure CORS headers are set on rate limit responses
+    const origin = req.headers.origin || '*'
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Credentials', 'true')
+    res.status(429).json({ error: 'Too many requests from this IP, please try again later.' })
+  }
 })
 
 export const strictRateLimiter = rateLimit({
@@ -101,7 +108,7 @@ export const securityHeaders = (req: Request, res: Response, next: NextFunction)
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   // Permissions policy
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
-  
+
   next()
 }
 
