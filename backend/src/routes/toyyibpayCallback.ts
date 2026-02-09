@@ -18,8 +18,15 @@ const router = express.Router()
  * - transaction_time: Datetime of transaction
  */
 
-router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
+router.post('/', express.urlencoded({ extended: true }), express.json(), async (req, res) => {
     try {
+        console.log('--- ToyyibPay Callback Diagnostic ---')
+        console.log('Headers:', req.headers['content-type'])
+        console.log('Query:', req.query)
+        console.log('Body Keys:', Object.keys(req.body))
+        console.log('Body Raw:', JSON.stringify(req.body))
+        console.log('------------------------------------')
+
         const {
             refno,
             status,
@@ -30,26 +37,32 @@ router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
             transaction_time
         } = req.body
 
-        console.log('ToyyibPay callback received:', {
-            refno,
-            status,
-            reason,
-            billcode,
-            order_id,
-            amount,
-            transaction_time
+        // Robust check for fields (try query fallback just in case)
+        const finalStatus = status || req.query.status
+        const finalBillCode = billcode || req.query.billcode || req.query.billCode
+        const finalRefNo = refno || req.query.refno || req.query.refNo
+
+        console.log('Parsed Callback Data:', {
+            refno: finalRefNo,
+            status: finalStatus,
+            billcode: finalBillCode,
+            order_id
         })
 
-        // Explicitly check for success status "1" as per user requirements
-        if (status !== '1') {
-            console.log(`ToyyibPay callback: Payment not successful. Status: ${status}, Reason: ${reason || 'None'}`)
+        // Only process successful payments
+        if (finalStatus !== '1') {
+            console.log(`ToyyibPay callback: Payment not successful. Status: ${finalStatus}, Reason: ${reason || 'None'}`)
             return res.status(200).json({ received: true, processed: false, status: 'ignored' })
         }
 
-        // FINALIZE ORDERS IN DATABASE
-        // This method is idempotent - if already processed, it returns early
+        if (!finalBillCode) {
+            console.error('ToyyibPay callback: Missing billcode')
+            return res.status(400).json({ error: 'Missing billcode' })
+        }
+
+        // Use the successful final values for order finalization
         try {
-            const result = await orderService.finalizeOrder(billcode, refno)
+            const result = await orderService.finalizeOrder(String(finalBillCode), String(finalRefNo || ''))
 
             if (result.alreadyProcessed) {
                 console.log(`ToyyibPay callback already processed for billcode: ${billcode}`)

@@ -61,10 +61,8 @@ app.use((req, res, next) => {
   next()
 })
 
-// 4. Webhook Routes (MUST be before Helmet, JSON parser, and Rate Limiters)
-// Stripe and ToyyibPay need specific parsing or priority
+// 4. Webhook Routes (Must be before JSON parser if raw body is needed)
 app.use('/api/stripe/webhook', webhookRoutes)
-app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 
 // 5. Security Headers (Helmet)
 app.use(helmet({
@@ -132,7 +130,7 @@ app.use('/api', productKeyRoutes)
 app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 app.use('/api/toyyibpay', toyyibpayRoutes)
-// Webhook handlers are now mounted earlier at the top of the server file
+app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 
 // 404 handler
 app.use((req, res) => {
