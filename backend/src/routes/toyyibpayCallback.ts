@@ -40,10 +40,10 @@ router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
             transaction_time
         })
 
-        // Only process successful payments
+        // Explicitly check for success status "1" as per user requirements
         if (status !== '1') {
-            console.log(`ToyyibPay payment not successful. Status: ${status}, Reason: ${reason}`)
-            return res.json({ received: true, processed: false })
+            console.log(`ToyyibPay callback: Payment not successful. Status: ${status}, Reason: ${reason || 'None'}`)
+            return res.status(200).json({ received: true, processed: false, status: 'ignored' })
         }
 
         // FINALIZE ORDERS IN DATABASE

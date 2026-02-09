@@ -62,8 +62,9 @@ app.use((req, res, next) => {
 })
 
 // 4. Webhook Routes (MUST be before Helmet, JSON parser, and Rate Limiters)
-// Stripe needs raw body for signature verification
+// Stripe and ToyyibPay need specific parsing or priority
 app.use('/api/stripe/webhook', webhookRoutes)
+app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 
 // 5. Security Headers (Helmet)
 app.use(helmet({
@@ -131,9 +132,7 @@ app.use('/api', productKeyRoutes)
 app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 app.use('/api/toyyibpay', toyyibpayRoutes)
-// Mount callback here to use global body parser settings (or route specific ones)
-app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
-
+// Webhook handlers are now mounted earlier at the top of the server file
 
 // 404 handler
 app.use((req, res) => {
