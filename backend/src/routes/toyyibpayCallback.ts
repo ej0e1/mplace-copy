@@ -1,6 +1,6 @@
 import express from 'express'
 import { orderService } from '../services/orderService'
-import { getPendingOrder, removePendingOrder } from '../utils/toyyibpayPendingOrders'
+import { prisma } from '../utils/prisma'
 
 const router = express.Router()
 
@@ -46,42 +46,42 @@ router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
             return res.json({ received: true, processed: false })
         }
 
-        // Retrieve pending order data
-        const pendingOrder = getPendingOrder(billcode)
-
-        if (!pendingOrder) {
-            console.error(`No pending order found for billcode: ${billcode}`)
-            return res.status(400).json({ error: 'Order not found or expired' })
-        }
-
-        // Verify amount matches (convert back for comparison)
-        // amount from callback is in MYR with 2 decimal places (e.g., "10.00")
-        const callbackAmountMYR = parseFloat(amount)
-
-        // We stored totalAmountUSD, so we need approximate verification
-        // In production, store the expected MYR amount for exact comparison
-        // For now, we trust the billcode lookup as primary validation
-
+        // FINALIZE ORDERS IN DATABASE
+        // This method is idempotent - if already processed, it returns early
         try {
-            // Complete the order using the shared order service
-            await orderService.completeOrder({
-                buyerId: pendingOrder.userId,
-                items: pendingOrder.items,
-                paymentMethod: 'toyyibpay',
-                toyyibpayBillCode: billcode,
-                toyyibpayRefNo: refno,
+            const result = await orderService.finalizeOrder(billcode, refno)
+
+            if (result.alreadyProcessed) {
+                console.log(`ToyyibPay callback already processed for billcode: ${billcode}`)
+                return res.json({ received: true, processed: false, reason: 'already_processed' })
+            }
+
+            console.log(`ToyyibPay order finalized successfully. BillCode: ${billcode}, RefNo: ${refno}, Orders: ${result.count}`)
+
+            // Clear the buyer's cart after successful order finalization
+            // Find the buyer from one of the orders
+            const order = await prisma.order.findFirst({
+                where: { toyyibpayBillCode: billcode },
+                select: { buyerId: true }
             })
 
-            // Remove from pending orders
-            removePendingOrder(billcode)
-
-            console.log(`ToyyibPay order completed successfully. BillCode: ${billcode}, RefNo: ${refno}`)
+            if (order) {
+                const cart = await prisma.cart.findUnique({
+                    where: { userId: order.buyerId }
+                })
+                if (cart) {
+                    await prisma.cartItem.deleteMany({
+                        where: { cartId: cart.id }
+                    })
+                    console.log(`Cleared cart for buyer: ${order.buyerId}`)
+                }
+            }
 
             res.json({ received: true, processed: true })
 
         } catch (orderError: any) {
-            console.error('Order completion failed:', orderError)
-            // Don't remove from pending - might retry
+            console.error('Order finalization failed:', orderError)
+            // Return 500 so ToyyibPay retries the callback
             res.status(500).json({ error: 'Order processing failed', message: orderError.message })
         }
 

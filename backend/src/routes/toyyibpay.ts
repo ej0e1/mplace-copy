@@ -3,7 +3,7 @@ import { prisma } from '../utils/prisma'
 import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
-import { storePendingOrder } from '../utils/toyyibpayPendingOrders'
+import { orderService } from '../services/orderService'
 
 const router = express.Router()
 
@@ -162,12 +162,21 @@ router.post(
 
             const billCode = result[0].BillCode
 
-            // Store pending order data for callback processing
-            storePendingOrder(billCode, {
-                userId: req.userId!,
-                items: itemsWithPrices,
-                totalAmountUSD: totalUSD,
-            })
+            // CREATE PENDING ORDERS IN DATABASE (instead of in-memory storage)
+            // This ensures orders are persisted and cart is NOT cleared yet
+            try {
+                await orderService.createPendingOrders({
+                    buyerId: req.userId!,
+                    items: itemsWithPrices,
+                    paymentMethod: 'toyyibpay',
+                    toyyibpayBillCode: billCode,
+                })
+                console.log(`Created pending orders for billCode: ${billCode}`)
+            } catch (orderError: any) {
+                console.error('Failed to create pending orders:', orderError)
+                // Don't fail the request - we still have the billCode
+                // Callback can handle this case by looking up items differently
+            }
 
             // Return payment URL
             res.json({

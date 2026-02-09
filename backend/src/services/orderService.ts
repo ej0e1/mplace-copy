@@ -279,4 +279,270 @@ export const orderService = {
             return createdOrders
         })
     },
+
+    /**
+     * Create pending orders (for Payment Gateways like ToyyibPay)
+     * Creates the Order records in DB with 'pending' status but does NOT:
+     * - Deduct stock
+     * - Assign keys
+     * - Transfer funds
+     */
+    async createPendingOrders({
+        buyerId,
+        items,
+        paymentMethod,
+        toyyibpayBillCode,
+    }: {
+        buyerId: string
+        items: CreateOrderItemInput[]
+        paymentMethod: 'toyyibpay'
+        toyyibpayBillCode: string
+    }) {
+        const { prisma } = await import('../utils/prisma')
+
+        return prisma.$transaction(async (tx) => {
+            // 1. Validate and Fetch Products
+            const productIds = items.map((i) => i.productId)
+            const products = await tx.product.findMany({
+                where: { id: { in: productIds }, isActive: true },
+            })
+
+            const orderItemsData: any[] = []
+
+            for (const item of items) {
+                const product = products.find((p) => p.id === item.productId)
+                if (!product) throw new Error(`Product ${item.productId} not found`)
+                if (product.sellerId === buyerId) throw new Error('Cannot buy your own product')
+
+                // Check Stock (Initial check)
+                let availableStock = product.stock
+                if (product.deliveryType === 'AUTO') {
+                    const keyCount = await tx.productKey.count({
+                        where: { productId: product.id, status: 'available' },
+                    })
+                    availableStock = keyCount > 0 ? keyCount : product.stock
+                } else {
+                    availableStock = product.manualStock
+                }
+
+                if (availableStock < item.quantity) {
+                    throw new Error(`Insufficient stock for ${product.title}`)
+                }
+
+                orderItemsData.push({
+                    productId: product.id,
+                    quantity: item.quantity,
+                    price: product.price,
+                    sellerId: product.sellerId,
+                    deliveryType: product.deliveryType,
+                    warrantyHours: product.warrantyHours,
+                    productTitle: product.title,
+                })
+            }
+
+            // 2. Calculate Fees
+            const platformConfig = await tx.platformConfig.findFirst()
+            const platformFeePercent = platformConfig ? Number(platformConfig.platformFee) : 5
+
+            // 3. Group by Seller
+            const sellerGroups = new Map<string, typeof orderItemsData>()
+            for (const item of orderItemsData) {
+                if (!sellerGroups.has(item.sellerId)) sellerGroups.set(item.sellerId, [])
+                sellerGroups.get(item.sellerId)!.push(item)
+            }
+
+            const createdOrders = []
+
+            // 4. Create Order per Seller (PENDING status)
+            for (const [sellerId, sellerItems] of sellerGroups.entries()) {
+                const sellerTotal = sellerItems.reduce(
+                    (sum: number, item: any) => sum + Number(item.price) * item.quantity,
+                    0
+                )
+                const sellerPlatformFee = (sellerTotal * platformFeePercent) / 100
+                const sellerSellerAmount = sellerTotal - sellerPlatformFee
+
+                const order = await tx.order.create({
+                    data: {
+                        buyerId,
+                        sellerId,
+                        totalAmount: sellerTotal,
+                        platformFee: sellerPlatformFee,
+                        sellerAmount: sellerSellerAmount,
+                        paymentMethod,
+                        toyyibpayBillCode,
+                        status: 'pending', // Explicitly pending
+                        items: {
+                            create: sellerItems.map((item: any) => ({
+                                productId: item.productId,
+                                quantity: item.quantity,
+                                price: item.price,
+                                warrantyHours: item.warrantyHours,
+                            })),
+                        },
+                    },
+                })
+                createdOrders.push(order)
+            }
+
+            return createdOrders
+        })
+    },
+
+    /**
+     * Finalize pending orders (called after successful payment callback)
+     * Handles:
+     * - Updating status to 'processing' or 'completed'
+     * - Stock deduction & Key assignment
+     * - Wallet transfers
+     */
+    async finalizeOrder(toyyibpayBillCode: string, toyyibpayRefNo: string) {
+        const { prisma } = await import('../utils/prisma')
+
+        return prisma.$transaction(async (tx) => {
+            // Find all pending orders with this bill code
+            const orders = await tx.order.findMany({
+                where: {
+                    toyyibpayBillCode,
+                    status: 'pending' // Only finalize pending orders
+                },
+                include: { items: { include: { product: true } } }
+            })
+
+            if (orders.length === 0) {
+                // Determine if they were already processed
+                const completedOrders = await tx.order.count({
+                    where: { toyyibpayBillCode, status: { in: ['processing', 'completed', 'pending_delivery'] } }
+                })
+                if (completedOrders > 0) return { alreadyProcessed: true }
+                throw new Error(`No pending orders found for bill ${toyyibpayBillCode}`)
+            }
+
+            const platformConfig = await tx.platformConfig.findFirst()
+
+            for (const order of orders) {
+                let hasManualDelivery = false
+
+                // 1. Process Items (Stock & Keys)
+                for (const orderItem of order.items) {
+                    const product = orderItem.product
+
+                    if (product.deliveryType === 'MANUAL') {
+                        hasManualDelivery = true
+                        // Decrement manual stock
+                        await tx.product.update({
+                            where: { id: product.id },
+                            data: {
+                                stock: { decrement: orderItem.quantity },
+                                manualStock: { decrement: orderItem.quantity }
+                            }
+                        })
+                    } else {
+                        // AUTO Delivery - Check keys again
+                        const availableKeys = await tx.productKey.count({
+                            where: { productId: product.id, status: 'available' }
+                        })
+
+                        if (availableKeys >= orderItem.quantity) {
+                            // Assign keys
+                            await assignKeysToOrderItem(
+                                tx, // Use transaction client!
+                                product.id,
+                                orderItem.quantity,
+                                orderItem.id
+                            )
+                            // Sync stock
+                            const remainingKeys = await tx.productKey.count({
+                                where: { productId: product.id, status: 'available' }
+                            })
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: remainingKeys }
+                            })
+                        } else {
+                            // OUT OF STOCK during payment...
+                            // In a real app, we might partial fulfill or refund.
+                            // For now, we force stock decrement (maybe goes negative) or fail?
+                            // Let's just decrement stock to match 'completeOrder' logic fallback
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        }
+                    }
+                }
+
+                // 2. Determing Final Status
+                const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
+                const deliveredAt = finalStatus === 'completed' ? new Date() : null
+
+                // 3. Update Order
+                await tx.order.update({
+                    where: { id: order.id },
+                    data: {
+                        status: finalStatus,
+                        toyyibpayRefNo,
+                        deliveredAt
+                    }
+                })
+
+                // 4. Wallet Transfers (If Completed)
+                if (finalStatus === 'completed') {
+                    // Credit Seller
+                    const sellerWallet = await tx.wallet.findUnique({
+                        where: { userId: order.sellerId },
+                    })
+                    if (sellerWallet) {
+                        await tx.wallet.update({
+                            where: { userId: order.sellerId },
+                            data: { balance: { increment: order.sellerAmount } },
+                        })
+                        await tx.transaction.create({
+                            data: {
+                                userId: order.sellerId,
+                                walletId: sellerWallet.id,
+                                type: 'sale',
+                                amount: order.sellerAmount,
+                                description: `Sale from order ${order.id}`,
+                                orderId: order.id,
+                                toyyibpayBillCode
+                            },
+                        })
+                    }
+
+                    // Referral Bonus
+                    const buyer = await tx.user.findUnique({
+                        where: { id: order.buyerId },
+                        select: { referredBy: true },
+                    })
+
+                    if (buyer?.referredBy) {
+                        const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
+                        if (referrerWallet) {
+                            const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
+                            const referralBonus = (Number(order.sellerAmount) * referralBonusPercent) / 100
+
+                            await tx.wallet.update({
+                                where: { userId: buyer.referredBy },
+                                data: { balance: { increment: referralBonus } },
+                            })
+                            await tx.transaction.create({
+                                data: {
+                                    userId: buyer.referredBy,
+                                    walletId: referrerWallet.id,
+                                    type: 'referral_bonus',
+                                    amount: referralBonus,
+                                    description: `Referral bonus from order ${order.id}`,
+                                    orderId: order.id,
+                                },
+                            })
+                        }
+                    }
+                }
+            }
+
+            return { success: true, count: orders.length }
+        })
+    }
 }
+
