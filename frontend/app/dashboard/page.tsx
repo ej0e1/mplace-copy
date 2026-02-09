@@ -1623,6 +1623,7 @@ function DisputesTab({ onSelectDispute }: { onSelectDispute: (id: string) => voi
 
 // Settings Tab Component
 function SettingsTab() {
+  const snackbar = useSnackbar()
   const { user, updateUser } = useAuthStore()
   const [formData, setFormData] = useState({
     email: user?.email || '',
@@ -1639,7 +1640,6 @@ function SettingsTab() {
   })
   const [loading, setLoading] = useState(false)
   const [dataLoading, setDataLoading] = useState(true)
-  const [message, setMessage] = useState('')
 
   useEffect(() => {
     // Simulate data loading to show skeleton on mount
@@ -1653,9 +1653,9 @@ function SettingsTab() {
     try {
       const res = await api.put('/auth/profile', formData)
       updateUser(res.data)
-      setMessage('Profile updated successfully')
+      snackbar.success('Your profile has been updated')
     } catch (error: any) {
-      setMessage(error.response?.data?.error || 'Failed to update profile')
+      snackbar.error(error.response?.data?.error || 'Failed to update profile')
     } finally {
       setLoading(false)
     }
@@ -1664,7 +1664,7 @@ function SettingsTab() {
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault()
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage('Passwords do not match')
+      snackbar.error('Passwords do not match')
       return
     }
     setLoading(true)
@@ -1673,10 +1673,10 @@ function SettingsTab() {
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword,
       })
-      setMessage('Password changed successfully')
+      snackbar.success('Password changed successfully')
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch (error: any) {
-      setMessage(error.response?.data?.error || 'Failed to change password')
+      snackbar.error(error.response?.data?.error || 'Failed to change password')
     } finally {
       setLoading(false)
     }
@@ -1702,13 +1702,6 @@ function SettingsTab() {
   return (
     <div className="animate-slide-up space-y-6">
       <h2 className="text-3xl font-bold">Settings</h2>
-
-      {message && (
-        <div className={`p-4 rounded-xl ${message.includes('success') ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'
-          }`}>
-          {message}
-        </div>
-      )}
 
       <div className="space-y-6">
         <div className="glass rounded-2xl p-6 border border-card-border">
