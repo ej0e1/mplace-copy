@@ -124,14 +124,34 @@ router.post(
             })
 
             const text = await response.text()
-            console.log('ToyyibPay raw response:', text)
+            console.log(`ToyyibPay Response (${response.status}):`, text)
+
+            // ToyyibPay sometimes returns errors as a plain string instead of JSON
+            if (text.includes('KEY-DID-NOT-EXIST-OR-USER-IS-NOT-ACTIVE')) {
+                return res.status(400).json({
+                    error: 'Invalid ToyyibPay Credentials',
+                    details: 'Your Secret Key or Category Code is incorrect for this environment (Sandbox vs Live) or your account is inactive.'
+                })
+            }
+
+            if (!response.ok) {
+                console.error(`ToyyibPay API error. Status: ${response.status} ${response.statusText}`)
+                return res.status(500).json({
+                    error: `Payment gateway returned error (${response.status})`,
+                    details: text.slice(0, 200)
+                })
+            }
 
             let result
             try {
                 result = JSON.parse(text)
             } catch (e) {
                 console.error('Failed to parse ToyyibPay response as JSON:', text)
-                return res.status(500).json({ error: 'Invalid response from payment gateway', details: text })
+                return res.status(500).json({
+                    error: 'Invalid response format from payment gateway',
+                    status: response.status,
+                    snippet: text.slice(0, 150)
+                })
             }
 
             if (!Array.isArray(result) || !result[0]?.BillCode) {
