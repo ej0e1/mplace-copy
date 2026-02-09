@@ -91,7 +91,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
 
 function SnackbarContainer({ snackbars, dismiss }: { snackbars: Snackbar[]; dismiss: (id: string) => void }) {
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] flex flex-col gap-2 pointer-events-none">
       {snackbars.map((snackbar, index) => (
         <SnackbarItem
           key={snackbar.id}

@@ -195,7 +195,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
 
     if (loading) {
         return (
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-2 sm:p-4">
                 <div className="animate-pulse text-white">Loading...</div>
             </div>
         )
@@ -213,7 +213,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
     const showAdminControls = user?.isAdmin && dispute.status === 'escalated'
 
     return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-2 sm:p-4">
             <div className="glass rounded-2xl w-full max-w-4xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col border border-card-border overflow-hidden">
                 {/* Header */}
                 <div className="p-3 sm:p-6 border-b border-card-border flex items-center justify-between bg-black/20 flex-shrink-0">

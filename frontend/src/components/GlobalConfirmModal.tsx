@@ -130,7 +130,7 @@ export default function GlobalConfirmModal({
         <Transition.Root show={isOpen} as={Fragment}>
             <Dialog
                 as="div"
-                className="relative z-[70]"
+                className="relative z-[200]"
                 onClose={onClose}
                 initialFocus={requireInput ? inputRef : confirmButtonRef}
             >
