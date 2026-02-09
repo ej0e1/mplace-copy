@@ -1802,14 +1802,27 @@ function WithdrawalsTab() {
             </p>
           </div>
         ) : (
-          <div className="p-4 bg-white/5 border border-card-border rounded-xl mb-6">
-            <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Withdrawal Bank</p>
-            <div className="flex justify-between items-center">
+          <div className="relative overflow-hidden p-5 bg-gradient-to-br from-white/10 to-white/5 border border-card-border rounded-2xl mb-6 shadow-xl text-white">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+              <BanknotesIcon className="w-16 h-16 text-purple-400" />
+            </div>
+            <p className="text-[10px] font-bold text-purple-400 uppercase tracking-[0.2em] mb-3">Target Account</p>
+            <div className="flex justify-between items-end relative z-10">
               <div>
-                <p className="font-medium text-white">{user.bankName}</p>
-                <p className="text-sm text-gray-400">{maskAccountNumber(user.accountNumber)}</p>
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                    <BanknotesIcon className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <p className="font-bold text-white text-lg">{user.bankName}</p>
+                </div>
+                <p className="font-mono text-sm text-gray-400 tracking-wider">
+                  {maskAccountNumber(user.accountNumber)}
+                </p>
               </div>
-              <p className="text-sm text-gray-400">{user.accountHolderName}</p>
+              <div className="text-right">
+                <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Holder Name</p>
+                <p className="text-sm font-semibold text-gray-200">{user.accountHolderName}</p>
+              </div>
             </div>
           </div>
         )}
