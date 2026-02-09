@@ -6,26 +6,26 @@ export default function QuickActions() {
         {
             title: 'Add New Product',
             href: '/admin/products',
-            icon: <PlusCircleIcon className="w-5 h-5" />,
-            color: 'hover:bg-purple-600',
+            icon: <PlusCircleIcon className="w-5 h-5 text-purple-400" />,
+            color: 'hover:bg-purple-500/10 hover:border-purple-500/30',
         },
         {
             title: 'Review Sellers',
             href: '/admin/seller-apps',
-            icon: <UserPlusIcon className="w-5 h-5" />,
-            color: 'hover:bg-blue-600',
+            icon: <UserPlusIcon className="w-5 h-5 text-blue-400" />,
+            color: 'hover:bg-blue-500/10 hover:border-blue-500/30',
         },
         {
             title: 'Platform Config',
             href: '/admin/config',
-            icon: <Cog6ToothIcon className="w-5 h-5" />,
-            color: 'hover:bg-gray-600',
+            icon: <Cog6ToothIcon className="w-5 h-5 text-gray-400" />,
+            color: 'hover:bg-white/10 hover:border-white/20',
         },
         {
             title: 'View Transactions',
             href: '/admin/transactions',
-            icon: <ArrowPathIcon className="w-5 h-5" />,
-            color: 'hover:bg-green-600',
+            icon: <ArrowPathIcon className="w-5 h-5 text-green-400" />,
+            color: 'hover:bg-green-500/10 hover:border-green-500/30',
         }
     ]
 

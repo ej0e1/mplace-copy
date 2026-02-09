@@ -24,7 +24,7 @@ export default function RecentActivity({ activities }: { activities: ActivityIte
             <div className="p-6 border-b border-card-border">
                 <h3 className="text-lg font-bold">Recent Activity</h3>
             </div>
-            <div className="p-6 overflow-y-auto max-h-[400px] space-y-6">
+            <div className="p-6 overflow-y-auto max-h-[400px] space-y-6 custom-scrollbar">
                 {activities.length === 0 ? (
                     <p className="text-gray-400 text-center py-4">No recent activity.</p>
                 ) : (

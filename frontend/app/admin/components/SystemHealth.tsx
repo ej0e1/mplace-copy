@@ -2,7 +2,7 @@ import { CheckCircleIcon, ServerIcon, CircleStackIcon } from '@heroicons/react/2
 
 export default function SystemHealth() {
     return (
-        <div className="glass rounded-2xl border border-card-border p-6 h-full">
+        <div className="glass rounded-2xl border border-card-border p-6">
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                 <ServerIcon className="w-5 h-5 text-gray-400" />
                 System Health
