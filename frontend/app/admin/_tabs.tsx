@@ -26,6 +26,10 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   ClockIcon,
+  EyeIcon,
+  CheckIcon,
+  ClipboardDocumentIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -1116,9 +1120,9 @@ export function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
   const snackbar = useSnackbar()
   const { confirmAction } = useConfirm()
   const { getAdminSymbol, convertPrice } = useCurrencyStore()
-  const adminSymbol = getAdminSymbol()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedWithdrawal, setSelectedWithdrawal] = useState<any>(null)
 
   useEffect(() => {
     fetchWithdrawals()
@@ -1135,185 +1139,346 @@ export function WithdrawalsTab({ onUpdate }: { onUpdate: () => void }) {
     }
   }
 
-  const handleApprove = async (withdrawalId: string) => {
-    const result = await confirmAction({
-      title: 'Approve Withdrawal',
-      description: 'Are you sure you want to approve this withdrawal? This action cannot be undone.',
-      confirmText: 'Approve',
-      variant: 'success',
-    })
+  const maskAccountNumber = (num: string) => {
+    if (!num) return 'N/A'
+    if (num.length <= 4) return num
+    return `**** ${num.slice(-4)}`
+  }
 
-    if (!result.confirmed) return
-
-    try {
-      await api.post(`/admin/withdrawals/${withdrawalId}/approve`, {})
-      fetchWithdrawals()
-      onUpdate()
-      snackbar.success('Withdrawal approved')
-    } catch (error: any) {
-      snackbar.error(error.response?.data?.error || 'Failed to approve withdrawal')
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'pending': return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30'
+      case 'processing': return 'bg-blue-500/20 text-blue-500 border-blue-500/30'
+      case 'completed': return 'bg-green-500/20 text-green-500 border-green-500/30'
+      case 'rejected': return 'bg-red-500/20 text-red-500 border-red-500/30'
+      default: return 'bg-gray-500/20 text-gray-500 border-gray-500/30'
     }
   }
 
-  const handleReject = async (withdrawalId: string) => {
+  return (
+    <div className="animate-slide-up">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-3xl font-bold">Withdrawals</h2>
+        <div className="flex gap-4 text-sm">
+          <div className="glass px-4 py-2 rounded-lg border border-yellow-500/30">
+            <span className="text-gray-400">Pending:</span>{' '}
+            <span className="font-bold text-yellow-400">{withdrawals.filter(w => w.status === 'pending').length}</span>
+          </div>
+          <div className="glass px-4 py-2 rounded-lg border border-blue-500/30">
+            <span className="text-gray-400">Processing:</span>{' '}
+            <span className="font-bold text-blue-400">{withdrawals.filter(w => w.status === 'processing').length}</span>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-16 glass rounded-xl border border-card-border"></div>
+          ))}
+        </div>
+      ) : withdrawals.length === 0 ? (
+        <div className="glass rounded-2xl p-12 text-center border border-card-border">
+          <BanknotesIcon className="w-12 h-12 mx-auto text-gray-500 mb-4" />
+          <p className="text-gray-400">No withdrawal requests found</p>
+        </div>
+      ) : (
+        <div className="glass rounded-2xl border border-card-border overflow-hidden">
+          <div className="overflow-x-auto custom-scrollbar">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-card-border bg-white/5">
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">User</th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Bank Details</th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Amount</th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Date</th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Status</th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-400 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-card-border/50">
+                {withdrawals.map((withdrawal) => {
+                  const bankInfo = withdrawal.bankSnapshot ? JSON.parse(withdrawal.bankSnapshot) : {}
+                  return (
+                    <tr key={withdrawal.id} className="hover:bg-white/[0.02] transition-colors group">
+                      <td className="px-6 py-4">
+                        <div className="font-medium text-white">{withdrawal.user.firstName} {withdrawal.user.lastName}</div>
+                        <div className="text-xs text-gray-500">{withdrawal.user.email}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm font-medium text-gray-300">{bankInfo.bankName || 'Unknown'}</div>
+                        <div className="text-xs text-gray-500 font-mono tracking-wider">{maskAccountNumber(bankInfo.accountNumber)}</div>
+                      </td>
+                      <td className="px-6 py-4 font-bold text-accent-cyan">
+                        {convertPrice(Number(withdrawal.amount))}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {new Date(withdrawal.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-4 text-xs uppercase font-bold tracking-widest">
+                        <span className={`px-2 py-1 rounded border ${getStatusStyle(withdrawal.status)}`}>
+                          {withdrawal.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          onClick={() => setSelectedWithdrawal(withdrawal)}
+                          className="p-2 hover:bg-purple-500/20 text-purple-400 rounded-lg transition-colors group-hover:scale-110"
+                          title="View Details"
+                        >
+                          <EyeIcon className="w-5 h-5" />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {selectedWithdrawal && (
+        <WithdrawalDetailModal
+          withdrawal={selectedWithdrawal}
+          onClose={() => {
+            setSelectedWithdrawal(null)
+            fetchWithdrawals()
+            onUpdate()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClose: () => void }) {
+  const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
+  const { convertPrice } = useCurrencyStore()
+  const [isProcessing, setIsProcessing] = useState(false)
+  const bankInfo = withdrawal.bankSnapshot ? JSON.parse(withdrawal.bankSnapshot) : {}
+
+  const handleApprove = async () => {
+    const result = await confirmAction({
+      title: 'Move to Processing',
+      description: 'This withdrawal will be marked as processing. You can then copy details and perform the transfer.',
+      confirmText: 'Move to Processing',
+      variant: 'info'
+    })
+    if (!result.confirmed) return
+
+    setIsProcessing(true)
+    try {
+      await api.post(`/admin/withdrawals/${withdrawal.id}/approve`)
+      snackbar.success('Withdrawal moved to processing')
+      onClose()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to update withdrawal')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleComplete = async () => {
+    const result = await confirmAction({
+      title: 'Mark as Completed',
+      description: 'Have you manually transferred the funds to the user? This will finalize the request.',
+      confirmText: 'Mark as Completed',
+      variant: 'success'
+    })
+    if (!result.confirmed) return
+
+    setIsProcessing(true)
+    try {
+      await api.post(`/admin/withdrawals/${withdrawal.id}/complete`)
+      snackbar.success('Withdrawal marked as completed')
+      onClose()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to complete withdrawal')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleReject = async () => {
     const result = await confirmAction({
       title: 'Reject Withdrawal',
       description: 'Funds will be returned to the user\'s wallet.',
       variant: 'danger',
-      confirmText: 'Reject',
+      confirmText: 'Reject Request',
       requireInput: true,
       inputLabel: 'Rejection Reason',
-      inputPlaceholder: 'Explain why this withdrawal is being rejected...',
+      inputPlaceholder: 'Enter reason for rejection...'
     })
-
     if (!result.confirmed || !result.inputValue?.trim()) return
 
+    setIsProcessing(true)
     try {
-      await api.post(`/admin/withdrawals/${withdrawalId}/reject`, {
-        reason: result.inputValue,
-      })
-      fetchWithdrawals()
-      onUpdate()
-      snackbar.success('Withdrawal rejected. Funds returned to user.')
+      await api.post(`/admin/withdrawals/${withdrawal.id}/reject`, { reason: result.inputValue })
+      snackbar.success('Withdrawal rejected')
+      onClose()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to reject withdrawal')
+    } finally {
+      setIsProcessing(false)
     }
   }
 
-  const pendingWithdrawals = withdrawals.filter(w => w.status === 'pending')
-  const completedWithdrawals = withdrawals.filter(w => w.status !== 'pending')
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text)
+    snackbar.success(`${label} copied!`)
+  }
 
   return (
-    <div className="animate-slide-up">
-      <h2 className="text-3xl font-bold mb-6">Withdrawals</h2>
-
-      {loading ? (
-        <div className="space-y-6 animate-pulse">
-          <div className="glass rounded-2xl p-6 border border-card-border">
-            <div className="h-6 w-48 bg-white/5 rounded mb-4"></div>
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
-                  <div className="flex items-center gap-4">
-                    <div className="h-10 w-10 rounded-full bg-white/10"></div>
-                    <div className="space-y-2">
-                      <div className="h-4 w-32 bg-white/10 rounded"></div>
-                      <div className="h-3 w-24 bg-white/10 rounded"></div>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="h-8 w-20 bg-white/10 rounded"></div>
-                    <div className="h-8 w-20 bg-white/10 rounded"></div>
-                  </div>
-                </div>
-              ))}
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm animate-fade-in">
+      <div className="glass rounded-3xl w-full max-w-lg border border-card-border overflow-hidden shadow-2xl">
+        {/* Header */}
+        <div className="p-6 border-b border-card-border flex justify-between items-center bg-white/5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
+              <BanknotesIcon className="w-6 h-6 text-purple-400" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold">Withdrawal Details</h3>
+              <p className="text-xs text-gray-500 font-mono tracking-tighter uppercase">{withdrawal.id}</p>
             </div>
           </div>
+          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+            <XMarkIcon className="w-6 h-6" />
+          </button>
         </div>
-      ) : (
-        <>
-          {/* Pending Withdrawals */}
-          <div className="mb-8">
-            <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 bg-yellow-400 rounded-full animate-pulse"></span>
-              Pending Withdrawals ({pendingWithdrawals.length})
-            </h3>
-            {pendingWithdrawals.length === 0 ? (
-              <div className="glass rounded-2xl p-6 border border-card-border text-center text-gray-400">
-                No pending withdrawals
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {pendingWithdrawals.map((withdrawal) => (
-                  <div key={withdrawal.id} className="glass rounded-2xl p-6 border border-yellow-500/30">
-                    <div className="flex flex-col sm:flex-row justify-between gap-4 mb-4">
-                      <div>
-                        <p className="font-semibold text-lg">
-                          {withdrawal.user.firstName} {withdrawal.user.lastName}
-                        </p>
-                        <p className="text-sm text-gray-400">{withdrawal.user.email}</p>
-                        <p className="text-sm text-gray-500 mt-1">
-                          Current Balance: {convertPrice(Number(withdrawal.user.wallet?.balance || 0))}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-2xl font-bold text-yellow-400">
-                          {convertPrice(Number(withdrawal.amount))}
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          {new Date(withdrawal.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleApprove(withdrawal.id)}
-                        className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium transition-all"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => handleReject(withdrawal.id)}
-                        className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 rounded-lg text-sm font-medium transition-all"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+        {/* Content */}
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+          {/* User & Amount */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="p-4 rounded-2xl bg-white/5 border border-card-border">
+              <p className="text-xs text-gray-500 font-bold uppercase mb-1">Requested By</p>
+              <p className="font-semibold text-white">{withdrawal.user.firstName} {withdrawal.user.lastName}</p>
+              <p className="text-xs text-gray-400 truncate">{withdrawal.user.email}</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30">
+              <p className="text-xs text-purple-400 font-bold uppercase mb-1">Amount</p>
+              <p className="text-xl font-bold text-white">{convertPrice(Number(withdrawal.amount))}</p>
+              <p className="text-xs text-purple-500 italic mt-0.5">User Balance: {convertPrice(Number(withdrawal.user.wallet?.balance || 0))}</p>
+            </div>
           </div>
 
-          {/* Completed/Rejected Withdrawals */}
-          <div>
-            <h3 className="text-xl font-semibold mb-4">History</h3>
-            {completedWithdrawals.length === 0 ? (
-              <div className="glass rounded-2xl p-6 border border-card-border text-center text-gray-400">
-                No withdrawal history
+          {/* Bank Details */}
+          <div className="space-y-4">
+            <h4 className="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+              Bank Account Information
+              <span className="flex-1 h-px bg-card-border"></span>
+            </h4>
+
+            <div className="space-y-3">
+              <div className="p-4 rounded-2xl bg-white/5 border border-card-border hover:border-purple-500/30 transition-colors group relative">
+                <p className="text-xs text-gray-500 mb-1">Account Holder Name</p>
+                <div className="flex justify-between items-center">
+                  <p className="font-medium text-lg text-white uppercase tracking-wide">{bankInfo.accountHolderName || 'N/A'}</p>
+                  <button
+                    onClick={() => copyToClipboard(bankInfo.accountHolderName, 'Holder name')}
+                    className="p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-purple-500/20 text-purple-400 rounded hover:bg-purple-500/30"
+                  >
+                    <ClipboardDocumentIcon className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-            ) : (
-              <div className="space-y-3">
-                {completedWithdrawals.map((withdrawal) => (
-                  <div key={withdrawal.id} className={`glass rounded-xl p-4 border ${withdrawal.status === 'completed' ? 'border-green-500/30' :
-                    withdrawal.status === 'rejected' ? 'border-red-500/30' : 'border-card-border'
-                    }`}>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-semibold">
-                          {withdrawal.user.firstName} {withdrawal.user.lastName}
-                        </p>
-                        <p className="text-sm text-gray-400">{withdrawal.user.email}</p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          {new Date(withdrawal.createdAt).toLocaleDateString()}
-                        </p>
-                        {withdrawal.reason && (
-                          <p className="text-sm text-red-400 mt-2">
-                            Reason: {withdrawal.reason}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-lg">
-                          {convertPrice(Number(withdrawal.amount))}
-                        </p>
-                        <span className={`inline-block px-2 py-1 text-xs rounded ${withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                          withdrawal.status === 'rejected' ? 'bg-red-500/20 text-red-400' :
-                            withdrawal.status === 'cancelled' ? 'bg-gray-500/20 text-gray-400' :
-                              'bg-yellow-500/20 text-yellow-400'
-                          }`}>
-                          {withdrawal.status}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-card-border hover:border-purple-500/30 transition-colors group relative">
+                <p className="text-xs text-gray-500 mb-1">Account Number</p>
+                <div className="flex justify-between items-center">
+                  <p className="font-mono text-xl text-white tracking-[0.2em]">{bankInfo.accountNumber || 'N/A'}</p>
+                  <button
+                    onClick={() => copyToClipboard(bankInfo.accountNumber, 'Account number')}
+                    className="p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-purple-500/20 text-purple-400 rounded hover:bg-purple-500/30"
+                  >
+                    <ClipboardDocumentIcon className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-            )}
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-card-border">
+                <p className="text-xs text-gray-500 mb-1">Bank Name</p>
+                <p className="font-medium text-gray-300">{bankInfo.bankName || 'N/A'}</p>
+              </div>
+            </div>
           </div>
-        </>
-      )}
+
+          {/* Status History */}
+          <div className="p-4 rounded-2xl bg-black/20 border border-card-border">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-xs text-gray-500 uppercase font-bold">Current Status</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-bold tracking-tighter ${withdrawal.status === 'pending' ? 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30' :
+                  withdrawal.status === 'processing' ? 'bg-blue-500/20 text-blue-500 border-blue-500/30' :
+                    withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-500 border-green-500/30' :
+                      'bg-red-500/20 text-red-500 border-red-500/30'
+                }`}>
+                {withdrawal.status}
+              </span>
+            </div>
+            {withdrawal.reason && (
+              <p className="text-sm text-red-400 p-2 bg-red-500/5 rounded border border-red-500/10 italic">
+                Reason: {withdrawal.reason}
+              </p>
+            )}
+            <p className="text-[10px] text-gray-600 mt-2">Requested on {new Date(withdrawal.createdAt).toLocaleString()}</p>
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="p-6 border-t border-card-border bg-white/5 flex gap-3">
+          {withdrawal.status === 'pending' && (
+            <>
+              <button
+                disabled={isProcessing}
+                onClick={handleApprove}
+                className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 text-white rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <ClockIcon className="w-5 h-5" />
+                Approve (Processing)
+              </button>
+              <button
+                disabled={isProcessing}
+                onClick={handleReject}
+                className="px-6 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-xl font-bold transition-all disabled:opacity-50"
+              >
+                Reject
+              </button>
+            </>
+          )}
+
+          {withdrawal.status === 'processing' && (
+            <div className="flex-1 flex gap-3">
+              <button
+                disabled={isProcessing}
+                onClick={handleComplete}
+                className="flex-1 py-3 bg-gradient-to-r from-green-600 to-green-800 hover:from-green-700 hover:to-green-900 text-white rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <CheckIcon className="w-6 h-6" />
+                Mark as Completed
+              </button>
+              <button
+                disabled={isProcessing}
+                onClick={handleReject}
+                className="px-6 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-xl font-bold transition-all disabled:opacity-50"
+              >
+                Reject
+              </button>
+            </div>
+          )}
+
+          {withdrawal.status !== 'pending' && withdrawal.status !== 'processing' && (
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-gray-300 border border-card-border rounded-xl font-bold transition-all"
+            >
+              Close
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

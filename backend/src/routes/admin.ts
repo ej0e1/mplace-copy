@@ -474,9 +474,56 @@ router.get('/withdrawals', async (req: AuthRequest, res) => {
   }
 })
 
-// Approve withdrawal
+// Set withdrawal to processing (Admin is reviewing/transferring)
 router.post(
   '/withdrawals/:id/approve',
+  strictRateLimiter,
+  sanitizeInput,
+  async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params
+
+      const withdrawal = await prisma.withdrawal.findUnique({
+        where: { id },
+      })
+
+      if (!withdrawal) {
+        return res.status(404).json({ error: 'Withdrawal not found' })
+      }
+
+      if (withdrawal.status !== 'pending') {
+        return res.status(400).json({ error: 'Withdrawal is not pending' })
+      }
+
+      // Update withdrawal status to processing
+      const updatedWithdrawal = await prisma.withdrawal.update({
+        where: { id },
+        data: {
+          status: 'processing',
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      })
+
+      res.json(updatedWithdrawal)
+    } catch (error) {
+      console.error('Approve withdrawal error:', error)
+      res.status(500).json({ error: 'Failed to update withdrawal status' })
+    }
+  }
+)
+
+// Complete withdrawal (Funds have been transferred)
+router.post(
+  '/withdrawals/:id/complete',
   strictRateLimiter,
   sanitizeInput,
   async (req: AuthRequest, res) => {
@@ -492,8 +539,8 @@ router.post(
         return res.status(404).json({ error: 'Withdrawal not found' })
       }
 
-      if (withdrawal.status !== 'pending') {
-        return res.status(400).json({ error: 'Withdrawal is not pending' })
+      if (withdrawal.status !== 'processing') {
+        return res.status(400).json({ error: 'Withdrawal is not in processing status' })
       }
 
       // Update withdrawal status to completed
@@ -517,8 +564,8 @@ router.post(
 
       res.json(updatedWithdrawal)
     } catch (error) {
-      console.error('Approve withdrawal error:', error)
-      res.status(500).json({ error: 'Failed to approve withdrawal' })
+      console.error('Complete withdrawal error:', error)
+      res.status(500).json({ error: 'Failed to complete withdrawal' })
     }
   }
 )
