@@ -244,6 +244,9 @@ router.get('/me', authenticate, async (req: AuthRequest, res) => {
         isSeller: true,
         isAdmin: true,
         referralCode: true,
+        bankName: true,
+        accountHolderName: true,
+        accountNumber: true,
         wallet: {
           select: {
             balance: true,
@@ -382,6 +385,9 @@ router.put(
     body('email').optional().isEmail().normalizeEmail().isLength({ max: 255 }),
     body('firstName').optional().trim().isLength({ max: 100 }).escape(),
     body('lastName').optional().trim().isLength({ max: 100 }).escape(),
+    body('bankName').optional().trim().isLength({ max: 100 }).escape(),
+    body('accountHolderName').optional().trim().isLength({ max: 100 }).escape(),
+    body('accountNumber').optional().trim().isLength({ max: 50 }).escape(),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -402,6 +408,9 @@ router.put(
       }
       if (firstName) updateData.firstName = firstName
       if (lastName) updateData.lastName = lastName
+      if (req.body.bankName !== undefined) updateData.bankName = req.body.bankName
+      if (req.body.accountHolderName !== undefined) updateData.accountHolderName = req.body.accountHolderName
+      if (req.body.accountNumber !== undefined) updateData.accountNumber = req.body.accountNumber
       // Preferred currency is managed by admin only now
       // if (preferredCurrency) { ... }
 

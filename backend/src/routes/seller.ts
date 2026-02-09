@@ -524,6 +524,9 @@ router.get('/settings', async (req: AuthRequest, res) => {
         businessName: true,
         businessDescription: true,
         contactEmail: true,
+        bankName: true,
+        accountHolderName: true,
+        accountNumber: true,
       },
     })
 
@@ -531,6 +534,9 @@ router.get('/settings', async (req: AuthRequest, res) => {
       businessName: user?.businessName || '',
       businessDescription: user?.businessDescription || '',
       contactEmail: user?.contactEmail || '',
+      bankName: user?.bankName || '',
+      accountHolderName: user?.accountHolderName || '',
+      accountNumber: user?.accountNumber || '',
     })
   } catch (error) {
     console.error('Get seller settings error:', error)
@@ -543,6 +549,9 @@ router.put('/settings', sanitizeInput, [
   body('businessName').optional().trim().isLength({ max: 200 }),
   body('businessDescription').optional().trim().isLength({ max: 2000 }),
   body('contactEmail').optional({ checkFalsy: true }).isEmail().normalizeEmail().isLength({ max: 255 }),
+  body('bankName').optional().trim().isLength({ max: 100 }).escape(),
+  body('accountHolderName').optional().trim().isLength({ max: 100 }).escape(),
+  body('accountNumber').optional().trim().isLength({ max: 50 }).escape(),
 ], async (req: AuthRequest, res) => {
   try {
     console.log('Seller settings update request:', JSON.stringify(req.body))
@@ -553,7 +562,7 @@ router.put('/settings', sanitizeInput, [
       return res.status(400).json({ errors: errors.array() })
     }
 
-    const { businessName, businessDescription, contactEmail } = req.body
+    const { businessName, businessDescription, contactEmail, bankName, accountHolderName, accountNumber } = req.body
 
     // Handle empty strings as null for optional fields
     const updateData: any = {}
@@ -566,6 +575,15 @@ router.put('/settings', sanitizeInput, [
     if (contactEmail !== undefined) {
       updateData.contactEmail = contactEmail === '' ? null : contactEmail
     }
+    if (bankName !== undefined) {
+      updateData.bankName = bankName === '' ? null : bankName
+    }
+    if (accountHolderName !== undefined) {
+      updateData.accountHolderName = accountHolderName === '' ? null : accountHolderName
+    }
+    if (accountNumber !== undefined) {
+      updateData.accountNumber = accountNumber === '' ? null : accountNumber
+    }
 
     const updated = await prisma.user.update({
       where: { id: req.userId! },
@@ -574,6 +592,9 @@ router.put('/settings', sanitizeInput, [
         businessName: true,
         businessDescription: true,
         contactEmail: true,
+        bankName: true,
+        accountHolderName: true,
+        accountNumber: true,
       },
     })
 

@@ -44,6 +44,22 @@ router.post(
 
       // Use transaction to reserve funds atomically
       const result = await prisma.$transaction(async (tx) => {
+        // 1. Fetch user to check bank details
+        const user = await tx.user.findUnique({
+          where: { id: req.userId! },
+          select: { bankName: true, accountHolderName: true, accountNumber: true }
+        })
+
+        if (!user?.bankName || !user?.accountNumber || !user?.accountHolderName) {
+          throw new Error('Please complete your bank details in Settings before withdrawing.')
+        }
+
+        const bankSnapshot = JSON.stringify({
+          bankName: user.bankName,
+          accountHolderName: user.accountHolderName,
+          accountNumber: user.accountNumber
+        })
+
         // Check wallet balance
         const wallet = await tx.wallet.findUnique({
           where: { userId: req.userId! },
@@ -82,6 +98,7 @@ router.post(
             userId: req.userId!,
             amount: withdrawalAmount,
             status: 'pending',
+            bankSnapshot
           },
         })
 

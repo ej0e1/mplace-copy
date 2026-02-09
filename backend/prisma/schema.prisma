@@ -68,6 +68,12 @@ model User {
   businessDescription String?   @map("business_description")
   contactEmail        String?   @map("contact_email")
   preferredCurrency   String?   @default("USD") @map("preferred_currency")
+
+  // Bank details for withdrawals
+  bankName            String?   @map("bank_name")
+  accountHolderName   String?   @map("account_holder_name")
+  accountNumber       String?   @map("account_number")
+
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -308,6 +314,7 @@ model Withdrawal {
   amount        Decimal          @db.Decimal(10, 2)
   status        WithdrawalStatus @default(pending)
   stripePayoutId String?         @map("stripe_payout_id")
+  bankSnapshot  String?         @map("bank_snapshot") // JSON snapshot of bank details at time of request
   reason        String?
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")

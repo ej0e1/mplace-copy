@@ -1130,6 +1130,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 // Withdrawals Tab Component
 function WithdrawalsTab() {
   const snackbar = useSnackbar()
+  const { user } = useAuthStore()
   const { confirmAction } = useConfirm()
   const { adminDefault, getAdminSymbol, convertPrice } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
@@ -1153,8 +1154,26 @@ function WithdrawalsTab() {
     }
   }
 
-  const handleRequest = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleRequest = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+
+    // 1. Check if bank details exist
+    if (!user?.bankName || !user?.accountNumber || !user?.accountHolderName) {
+      snackbar.error('Please complete your bank details in Settings before withdrawing.')
+      return
+    }
+
+    // 2. Confirmation
+    const result = await confirmAction({
+      title: 'Confirm Withdrawal',
+      description: `You are about to withdraw ${convertPrice(Number(amount))} to your ${user.bankName} account (${maskAccountNumber(user.accountNumber)}). Is this correct?`,
+      confirmText: 'Confirm Withdrawal',
+      cancelText: 'Cancel',
+      variant: 'info'
+    })
+
+    if (!result.confirmed) return
+
     setLoading(true)
     try {
       await api.post('/withdrawals', { amount: parseFloat(amount) })
@@ -1166,6 +1185,12 @@ function WithdrawalsTab() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const maskAccountNumber = (num: string) => {
+    if (!num) return ''
+    if (num.length <= 4) return num
+    return '**** ' + num.slice(-4)
   }
 
   const handleCancel = async (id: string) => {
@@ -1224,6 +1249,27 @@ function WithdrawalsTab() {
 
       <div className="glass rounded-2xl p-6 border border-card-border">
         <h3 className="text-xl font-semibold mb-4">Request Withdrawal</h3>
+
+        {!user?.bankName || !user?.accountNumber || !user?.accountHolderName ? (
+          <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-6">
+            <p className="text-amber-400 text-sm flex items-center gap-2">
+              <InformationCircleIcon className="w-5 h-5" />
+              Please set up your bank details in Settings before you can withdraw funds.
+            </p>
+          </div>
+        ) : (
+          <div className="p-4 bg-white/5 border border-card-border rounded-xl mb-6">
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Withdrawal Bank</p>
+            <div className="flex justify-between items-center">
+              <div>
+                <p className="font-medium">{user.bankName}</p>
+                <p className="text-sm text-gray-400">{maskAccountNumber(user.accountNumber)}</p>
+              </div>
+              <p className="text-sm text-gray-400">{user.accountHolderName}</p>
+            </div>
+          </div>
+        )}
+
         <p className="text-sm text-gray-400 mb-4">
           When you request a withdrawal, the funds will be reserved from your balance immediately.
           You can cancel pending withdrawals to return the funds to your balance.
@@ -1241,7 +1287,7 @@ function WithdrawalsTab() {
           />
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !user?.bankName}
             className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
           >
             {loading ? 'Requesting...' : 'Request Withdrawal'}
@@ -1582,6 +1628,9 @@ function SettingsTab() {
     email: user?.email || '',
     firstName: user?.firstName || '',
     lastName: user?.lastName || '',
+    bankName: user?.bankName || '',
+    accountHolderName: user?.accountHolderName || '',
+    accountNumber: user?.accountNumber || '',
   })
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -1691,6 +1740,49 @@ function SettingsTab() {
                 onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
               />
+            </div>
+
+            <div className="pt-6 border-t border-card-border/50">
+              <h4 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <BanknotesIcon className="w-5 h-5 text-purple-400" />
+                Withdrawal Bank Details
+              </h4>
+              <p className="text-sm text-gray-400 mb-6">
+                These details will be used for all your withdrawal requests. Ensure they are accurate.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-gray-300">Bank Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Maybank, CIMB, etc."
+                    value={formData.bankName}
+                    onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-gray-300">Account Holder Name</label>
+                  <input
+                    type="text"
+                    placeholder="As shown on bank statement"
+                    value={formData.accountHolderName}
+                    onChange={(e) => setFormData({ ...formData, accountHolderName: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                  />
+                </div>
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium mb-2 text-gray-300">Account Number</label>
+                <input
+                  type="text"
+                  placeholder="Enter full account number"
+                  value={formData.accountNumber}
+                  onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                />
+              </div>
             </div>
             <button
               type="submit"

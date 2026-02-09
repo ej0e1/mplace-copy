@@ -12,6 +12,9 @@ interface User {
   wallet?: {
     balance: number
   }
+  bankName?: string
+  accountHolderName?: string
+  accountNumber?: string
 }
 
 interface AuthState {
