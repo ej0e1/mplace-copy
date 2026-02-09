@@ -424,6 +424,9 @@ router.put(
           lastName: true,
           isSeller: true,
           isAdmin: true,
+          bankName: true,
+          accountHolderName: true,
+          accountNumber: true,
         },
       })
 

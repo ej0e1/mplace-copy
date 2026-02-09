@@ -1874,7 +1874,7 @@ function WithdrawalsTab() {
 
 function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<void> }) {
   const snackbar = useSnackbar()
-  const { user } = useAuthStore()
+  const { user, updateUser } = useAuthStore()
   const [loading, setLoading] = useState(true)
   const [settings, setSettings] = useState({
     businessName: '',
@@ -1923,6 +1923,11 @@ function SettingsTab({ onSettingsUpdate }: { onSettingsUpdate?: () => Promise<vo
         accountHolderName: res.data.accountHolderName || '',
         accountNumber: res.data.accountNumber || '',
       })
+
+      // Sync with global auth state
+      if (updateUser) {
+        updateUser(res.data)
+      }
 
       snackbar.success('Settings saved!')
 
