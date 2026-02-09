@@ -27,6 +27,8 @@ import productKeyRoutes from './routes/productKeys'
 import sellerApplicationRoutes from './routes/sellerApplications'
 import webhookRoutes from './routes/webhook'
 import configRoutes from './routes/config'
+import toyyibpayRoutes from './routes/toyyibpay'
+import toyyibpayCallbackRoutes from './routes/toyyibpayCallback'
 
 dotenv.config()
 
@@ -59,9 +61,10 @@ app.use((req, res, next) => {
   next()
 })
 
-// 4. Webhook Route (MUST be before Helmet, JSON parser, and Rate Limiters)
-// It needs raw body for signature verification and shouldn't be rate limited
+// 4. Webhook Routes (MUST be before Helmet, JSON parser, and Rate Limiters)
+// They need raw/urlencoded body for signature verification and shouldn't be rate limited
 app.use('/api/stripe/webhook', webhookRoutes)
+app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 
 // 5. Security Headers (Helmet)
 app.use(helmet({
@@ -128,6 +131,7 @@ app.use('/api/exchange', exchangeRateRoutes)
 app.use('/api', productKeyRoutes)
 app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
+app.use('/api/toyyibpay', toyyibpayRoutes)
 
 
 // 404 handler

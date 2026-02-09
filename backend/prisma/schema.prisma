@@ -221,6 +221,8 @@ model Order {
   sellerAmount  Decimal     @map("seller_amount") @db.Decimal(10, 2)
   paymentMethod String?     @map("payment_method")
   stripePaymentId String?   @map("stripe_payment_id")
+  toyyibpayBillCode String? @map("toyyibpay_bill_code")
+  toyyibpayRefNo    String? @map("toyyibpay_ref_no")
   deliveredAt   DateTime?   @map("delivered_at")
   deliveryContent String?   @map("delivery_content")
   cancelReason  String?     @map("cancel_reason")
@@ -269,6 +271,7 @@ model Transaction {
   amount      Decimal         @db.Decimal(10, 2)
   description String?
   stripePaymentId String?     @map("stripe_payment_id")
+  toyyibpayBillCode String?   @map("toyyibpay_bill_code")
   createdAt   DateTime        @default(now()) @map("created_at")
 
   user    User    @relation(fields: [userId], references: [id])

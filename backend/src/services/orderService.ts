@@ -19,13 +19,17 @@ export const orderService = {
         items,
         paymentMethod,
         stripePaymentId,
+        toyyibpayBillCode,
+        toyyibpayRefNo,
         tx, // Optional transaction client, if already in a transaction
     }: {
         firstName?: string,
         buyerId: string
         items: CreateOrderItemInput[]
-        paymentMethod: 'stripe' | 'wallet'
+        paymentMethod: 'stripe' | 'wallet' | 'toyyibpay'
         stripePaymentId?: string
+        toyyibpayBillCode?: string
+        toyyibpayRefNo?: string
         tx?: any // PrismaTransactionClient
     }) {
         // Helper to run in provided transaction or new one
@@ -130,6 +134,8 @@ export const orderService = {
                         sellerAmount: sellerSellerAmount,
                         paymentMethod,
                         stripePaymentId,
+                        toyyibpayBillCode,
+                        toyyibpayRefNo,
                         status: orderStatus,
                         deliveredAt, // Set immediately for AUTO
                         items: {

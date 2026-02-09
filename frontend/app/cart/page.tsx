@@ -15,7 +15,8 @@ import {
   WalletIcon,
   CheckCircleIcon,
   ClipboardDocumentIcon,
-  XMarkIcon
+  XMarkIcon,
+  BanknotesIcon
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
@@ -52,7 +53,7 @@ export default function CartPage() {
   const [validatedItems, setValidatedItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [pageLoading, setPageLoading] = useState(true)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe'>('wallet')
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe' | 'toyyibpay'>('wallet')
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -98,12 +99,30 @@ export default function CartPage() {
     </div>
   )
 
-  // Handle canceled Stripe payment
+  // Handle canceled Stripe payment or ToyyibPay return
   useEffect(() => {
     const canceled = searchParams.get('canceled')
+    const toyyibpayReturn = searchParams.get('toyyibpay')
+    const toyyibpayStatus = searchParams.get('status_id')
+
     if (canceled === 'true') {
       setErrorMessage('Payment was cancelled. Your cart items are still available.')
       router.replace('/cart')
+    }
+
+    // Handle ToyyibPay return
+    if (toyyibpayReturn === 'return') {
+      if (toyyibpayStatus === '1') {
+        // Payment successful - redirect to library to see order
+        // Note: Order completion happens via callback, not return URL
+        router.replace('/dashboard?tab=library&payment=success')
+      } else if (toyyibpayStatus === '3') {
+        setErrorMessage('Payment failed. Please try again.')
+        router.replace('/cart')
+      } else {
+        // Pending or unknown - just clear params
+        router.replace('/cart')
+      }
     }
   }, [searchParams])
 
@@ -218,7 +237,7 @@ export default function CartPage() {
         })
 
         clearCart()
-      } else {
+      } else if (paymentMethod === 'stripe') {
         const total = getTotal()
         const stripe = await stripePromise
         if (!stripe) {
@@ -242,6 +261,25 @@ export default function CartPage() {
 
         if (error) {
           snackbar.error(error.message || 'Payment failed')
+        }
+      } else if (paymentMethod === 'toyyibpay') {
+        // ToyyibPay checkout
+        const res = await api.post('/toyyibpay/create-bill', {
+          orderData: {
+            items: items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+          },
+        })
+
+        if (res.data.paymentUrl) {
+          // Clear cart before redirect (order will be created on callback)
+          clearCart()
+          // Redirect to ToyyibPay payment page
+          window.location.href = res.data.paymentUrl
+        } else {
+          snackbar.error('Failed to create payment')
         }
       }
     } catch (error: any) {
@@ -619,6 +657,17 @@ export default function CartPage() {
                       />
                       <CreditCardIcon className="w-5 h-5" />
                       <span>Stripe (Card)</span>
+                    </label>
+                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                      <input
+                        type="radio"
+                        value="toyyibpay"
+                        checked={paymentMethod === 'toyyibpay'}
+                        onChange={(e) => setPaymentMethod(e.target.value as 'toyyibpay')}
+                        className="w-4 h-4"
+                      />
+                      <BanknotesIcon className="w-5 h-5" />
+                      <span>ToyyibPay (FPX / Card)</span>
                     </label>
                   </div>
                 </div>
