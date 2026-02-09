@@ -1262,8 +1262,8 @@ function WithdrawalsTab() {
             <div className="absolute top-0 right-0 p-4 opacity-10">
               <BanknotesIcon className="w-16 h-16 text-purple-400" />
             </div>
-            <p className="text-[10px] font-bold text-purple-400 uppercase tracking-[0.2em] mb-3">Target Account</p>
-            <div className="flex justify-between items-end relative z-10">
+            <p className="text-[10px] font-bold text-purple-400 uppercase tracking-[0.2em] mb-3">Bank Details</p>
+            <div className="flex gap-12 items-end relative z-10">
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
