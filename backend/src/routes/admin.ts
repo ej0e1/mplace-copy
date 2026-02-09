@@ -639,4 +639,141 @@ router.get('/products', async (req: AuthRequest, res) => {
   }
 })
 
+
+// Get dashboard data (Unified endpoint)
+router.get('/dashboard-data', async (req: AuthRequest, res) => {
+  try {
+    const today = new Date()
+    const last7Days = new Date(today)
+    last7Days.setDate(today.getDate() - 7)
+
+    // Parallel fetch for all data
+    const [
+      usersCount,
+      revenueCount,
+      ordersCount,
+      productsCount,
+      pendingWithdrawalsCount,
+      pendingSellerAppsCount,
+      escalatedDisputesCount,
+      recentUsers,
+      recentOrders,
+      recentSellerApps,
+      recentWithdrawals,
+      dailyStats
+    ] = await Promise.all([
+      // 1. Basic Stats
+      prisma.user.count(),
+      prisma.order.aggregate({ _sum: { platformFee: true } }),
+      prisma.order.count(),
+      prisma.product.count({ where: { isActive: true, isDeleted: false } }),
+
+      // 2. Pending Actions
+      prisma.withdrawal.count({ where: { status: 'pending' } }),
+      prisma.sellerApplication.count({ where: { status: 'pending' } }),
+      prisma.dispute.count({ where: { status: 'escalated' } }),
+
+      // 3. Recent Activity Sources
+      prisma.user.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, firstName: true, lastName: true, createdAt: true }
+      }),
+      prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: { buyer: { select: { firstName: true, lastName: true } } }
+      }),
+      prisma.sellerApplication.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: { user: { select: { firstName: true, lastName: true } } }
+      }),
+      prisma.withdrawal.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: { user: { select: { firstName: true, lastName: true } } }
+      }),
+
+      // 4. Chart Data (Last 7 Days)
+      prisma.order.findMany({
+        where: { createdAt: { gte: last7Days } },
+        select: { createdAt: true, platformFee: true }
+      })
+    ])
+
+    // Process Recent Activity
+    const activities = [
+      ...recentUsers.map(u => ({
+        type: 'user',
+        title: 'New User Registered',
+        description: `${u.firstName} ${u.lastName} joined the platform.`,
+        date: u.createdAt,
+        id: u.id
+      })),
+      ...recentOrders.map(o => ({
+        type: 'order',
+        title: 'New Order Placed',
+        description: `Order #${o.id.slice(0, 8)} by ${o.buyer.firstName} ${o.buyer.lastName}`,
+        date: o.createdAt,
+        id: o.id
+      })),
+      ...recentSellerApps.map(s => ({
+        type: 'seller_app',
+        title: 'New Seller Application',
+        description: `${s.user.firstName} ${s.user.lastName} applied to be a seller.`,
+        date: s.createdAt,
+        id: s.id
+      })),
+      ...recentWithdrawals.map(w => ({
+        type: 'withdrawal',
+        title: 'New Withdrawal Request',
+        description: `${w.user.firstName} ${w.user.lastName} requested withdrawal.`,
+        date: w.createdAt,
+        id: w.id
+      }))
+    ]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 10)
+
+    // Process Chart Data
+    const chartData = []
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today)
+      d.setDate(d.getDate() - i)
+      const dateStr = d.toISOString().split('T')[0] // YYYY-MM-DD
+
+      const dayOrders = dailyStats.filter(s =>
+        s.createdAt.toISOString().startsWith(dateStr)
+      )
+
+      chartData.push({
+        date: d.toLocaleDateString('en-US', { weekday: 'short' }), // Mon, Tue
+        revenue: dayOrders.reduce((sum, o) => sum + (Number(o.platformFee) || 0), 0),
+        orders: dayOrders.length
+      })
+    }
+
+    res.json({
+      stats: {
+        totalUsers: usersCount,
+        totalRevenue: revenueCount._sum.platformFee || 0,
+        totalOrders: ordersCount,
+        activeProducts: productsCount
+      },
+      pendingActions: {
+        withdrawals: pendingWithdrawalsCount,
+        sellerApps: pendingSellerAppsCount,
+        disputes: escalatedDisputesCount
+      },
+      recentActivity: activities,
+      charts: chartData
+    })
+
+  } catch (error) {
+    console.error('Get dashboard data error:', error)
+    res.status(500).json({ error: 'Failed to fetch dashboard data' })
+  }
+})
+
 export default router
