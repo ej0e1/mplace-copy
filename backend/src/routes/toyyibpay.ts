@@ -103,7 +103,7 @@ router.post(
                 billExternalReferenceNo: externalRef,
                 billTo: `${user.firstName} ${user.lastName}`,
                 billEmail: user.email,
-                billPhone: '', // Optional
+                billPhone: '0000000000', // ToyyibPay requires a phone number
                 billSplitPayment: '0',
                 billSplitPaymentArgs: '',
                 billPaymentChannel: '2', // Both FPX & Credit Card
@@ -113,6 +113,8 @@ router.post(
             })
 
             // Create bill via ToyyibPay API
+            console.log(`Sending request to ToyyibPay: ${TOYYIBPAY_API_URL}/createBill`)
+
             const response = await fetch(`${TOYYIBPAY_API_URL}/createBill`, {
                 method: 'POST',
                 headers: {
@@ -121,11 +123,21 @@ router.post(
                 body: billData.toString(),
             })
 
-            const result = await response.json()
+            const text = await response.text()
+            console.log('ToyyibPay raw response:', text)
 
-            if (!result || !result[0]?.BillCode) {
-                console.error('ToyyibPay bill creation failed:', result)
-                return res.status(500).json({ error: 'Failed to create payment bill' })
+            let result
+            try {
+                result = JSON.parse(text)
+            } catch (e) {
+                console.error('Failed to parse ToyyibPay response as JSON:', text)
+                return res.status(500).json({ error: 'Invalid response from payment gateway', details: text })
+            }
+
+            if (!Array.isArray(result) || !result[0]?.BillCode) {
+                console.error('ToyyibPay bill creation failed. Data:', result)
+                const errorMsg = result.msg || (typeof result === 'string' ? result : 'Unknown API error')
+                return res.status(500).json({ error: `Payment gateway error: ${errorMsg}` })
             }
 
             const billCode = result[0].BillCode

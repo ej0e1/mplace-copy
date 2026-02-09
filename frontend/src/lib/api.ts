@@ -48,6 +48,10 @@ api.interceptors.response.use(
     // Don't expose sensitive error information
     if (error.response?.status >= 500) {
       console.error('Server error:', error)
+      // For debugging integration, let's pass the real error if provided
+      if (error.response?.data?.error) {
+        return Promise.reject(error)
+      }
       return Promise.reject(new Error('Server error. Please try again later.'))
     }
     return Promise.reject(error)
