@@ -400,7 +400,7 @@ router.post('/order-items/:id/deliver', async (req: AuthRequest, res) => {
             walletId: sellerWallet.id,
             type: 'sale',
             amount: itemSellerAmount,
-            description: `Manual delivery: ${item.product.title} (Order #${order.id.slice(0, 8)})`,
+            description: `Manual delivery: ${item.product?.title || 'Unknown Product'} (Order #${order.id.slice(0, 8)})`,
             orderId: order.id,
           },
         })
@@ -473,7 +473,7 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
               walletId: sellerWallet.id,
               type: 'sale',
               amount: itemSellerAmount,
-              description: `Legacy order delivery: ${item.product.title}`,
+              description: `Legacy order delivery: ${item.product?.title || 'Unknown Product'}`,
               orderId: order.id
             }
           })
