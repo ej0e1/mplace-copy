@@ -78,10 +78,10 @@ router.get('/buyer', async (req: AuthRequest, res) => {
         status: order.status,
         createdAt: order.createdAt,
         items: order.items.map((item) => ({
-          productTitle: item.product.title,
+          productTitle: item.product?.title || 'Unknown Product',
           quantity: item.quantity,
         })),
-        seller: `${order.seller.firstName} ${order.seller.lastName}`,
+        seller: order.seller ? `${order.seller.firstName} ${order.seller.lastName}` : 'Unknown Seller',
       })),
     })
   } catch (error) {
