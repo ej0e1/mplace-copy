@@ -1,0 +1,212 @@
+import express from 'express'
+import { prisma } from '../utils/prisma'
+import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth'
+import { body, validationResult } from 'express-validator'
+import { sanitizeInput } from '../middleware/security'
+import { encrypt, decrypt, maskSecret } from '../utils/encryption'
+
+const router = express.Router()
+
+// Default gateway definitions
+const DEFAULT_GATEWAYS = [
+    { gatewayName: 'stripe', displayName: 'Stripe' },
+    { gatewayName: 'toyyibpay', displayName: 'ToyyibPay' },
+    { gatewayName: 'fiuu', displayName: 'Fiuu' },
+]
+
+// Credential field definitions per gateway
+const GATEWAY_CREDENTIAL_FIELDS: Record<string, { key: string; label: string; secret: boolean }[]> = {
+    stripe: [
+        { key: 'publishableKey', label: 'Publishable Key', secret: false },
+        { key: 'secretKey', label: 'Secret Key', secret: true },
+    ],
+    toyyibpay: [
+        { key: 'secretKey', label: 'User Secret Key', secret: true },
+        { key: 'categoryCode', label: 'Category Code', secret: false },
+    ],
+    fiuu: [
+        { key: 'merchantId', label: 'Merchant ID', secret: false },
+        { key: 'verifyKey', label: 'Verify Key', secret: true },
+        { key: 'secretKey', label: 'Secret Key', secret: true },
+    ],
+}
+
+// Helper: ensure all 3 gateways exist in DB
+async function ensureGatewayRows() {
+    for (const gw of DEFAULT_GATEWAYS) {
+        await prisma.paymentGatewayConfig.upsert({
+            where: { gatewayName: gw.gatewayName },
+            update: {},
+            create: {
+                gatewayName: gw.gatewayName,
+                displayName: gw.displayName,
+                enabled: false,
+                environment: 'sandbox',
+            },
+        })
+    }
+}
+
+// Helper: mask credentials for API response
+function maskCredentials(gatewayName: string, encryptedCreds: string | null): Record<string, string> {
+    const fields = GATEWAY_CREDENTIAL_FIELDS[gatewayName] || []
+    const result: Record<string, string> = {}
+
+    if (!encryptedCreds) {
+        for (const field of fields) {
+            result[field.key] = ''
+        }
+        return result
+    }
+
+    try {
+        const decrypted = JSON.parse(decrypt(encryptedCreds))
+        for (const field of fields) {
+            const value = decrypted[field.key] || ''
+            result[field.key] = field.secret && value ? maskSecret(value) : value
+        }
+    } catch {
+        for (const field of fields) {
+            result[field.key] = ''
+        }
+    }
+
+    return result
+}
+
+// ─── PUBLIC: Get enabled gateways (for checkout) ────────────────────────────
+
+router.get('/enabled', async (req, res) => {
+    try {
+        const gateways = await prisma.paymentGatewayConfig.findMany({
+            where: { enabled: true },
+            select: {
+                gatewayName: true,
+                displayName: true,
+            },
+        })
+
+        res.json(gateways)
+    } catch (error) {
+        console.error('Get enabled gateways error:', error)
+        res.status(500).json({ error: 'Failed to fetch enabled gateways' })
+    }
+})
+
+// ─── ADMIN: List all gateways with masked credentials ───────────────────────
+
+router.get('/', authenticate, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+        await ensureGatewayRows()
+
+        const gateways = await prisma.paymentGatewayConfig.findMany({
+            orderBy: { createdAt: 'asc' },
+        })
+
+        const result = gateways.map((gw) => ({
+            id: gw.id,
+            gatewayName: gw.gatewayName,
+            displayName: gw.displayName,
+            enabled: gw.enabled,
+            environment: gw.environment,
+            credentials: maskCredentials(gw.gatewayName, gw.credentials),
+            credentialFields: GATEWAY_CREDENTIAL_FIELDS[gw.gatewayName] || [],
+        }))
+
+        res.json(result)
+    } catch (error) {
+        console.error('Get gateways error:', error)
+        res.status(500).json({ error: 'Failed to fetch gateways' })
+    }
+})
+
+// ─── ADMIN: Update a gateway ────────────────────────────────────────────────
+
+router.put(
+    '/:name',
+    authenticate,
+    requireAdmin,
+    sanitizeInput,
+    [
+        body('enabled').optional().isBoolean(),
+        body('environment').optional().isIn(['sandbox', 'production']),
+        body('credentials').optional().isObject(),
+    ],
+    async (req: AuthRequest, res) => {
+        try {
+            const errors = validationResult(req)
+            if (!errors.isEmpty()) {
+                return res.status(400).json({ errors: errors.array() })
+            }
+
+            const { name } = req.params
+            const validNames = DEFAULT_GATEWAYS.map((g) => g.gatewayName)
+            if (!validNames.includes(name)) {
+                return res.status(400).json({ error: 'Invalid gateway name' })
+            }
+
+            const existing = await prisma.paymentGatewayConfig.findUnique({
+                where: { gatewayName: name },
+            })
+
+            if (!existing) {
+                return res.status(404).json({ error: 'Gateway not found' })
+            }
+
+            const updateData: any = {}
+
+            if (req.body.enabled !== undefined) {
+                updateData.enabled = req.body.enabled
+            }
+
+            if (req.body.environment !== undefined) {
+                updateData.environment = req.body.environment
+            }
+
+            if (req.body.credentials) {
+                // Merge new credentials with existing ones
+                // Only update fields that have non-empty values and aren't masked
+                let existingCreds: Record<string, string> = {}
+                if (existing.credentials) {
+                    try {
+                        existingCreds = JSON.parse(decrypt(existing.credentials))
+                    } catch {
+                        existingCreds = {}
+                    }
+                }
+
+                const newCreds = req.body.credentials
+                const fields = GATEWAY_CREDENTIAL_FIELDS[name] || []
+
+                for (const field of fields) {
+                    const newValue = newCreds[field.key]
+                    if (newValue !== undefined && newValue !== '' && !newValue.startsWith('****')) {
+                        existingCreds[field.key] = newValue
+                    }
+                }
+
+                updateData.credentials = encrypt(JSON.stringify(existingCreds))
+            }
+
+            const updated = await prisma.paymentGatewayConfig.update({
+                where: { gatewayName: name },
+                data: updateData,
+            })
+
+            res.json({
+                id: updated.id,
+                gatewayName: updated.gatewayName,
+                displayName: updated.displayName,
+                enabled: updated.enabled,
+                environment: updated.environment,
+                credentials: maskCredentials(updated.gatewayName, updated.credentials),
+                credentialFields: GATEWAY_CREDENTIAL_FIELDS[name] || [],
+            })
+        } catch (error) {
+            console.error('Update gateway error:', error)
+            res.status(500).json({ error: 'Failed to update gateway' })
+        }
+    }
+)
+
+export default router

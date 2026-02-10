@@ -418,3 +418,16 @@ model SellerApplication {
   @@index([status])
   @@index([userId])
 }
+
+model PaymentGatewayConfig {
+  id            String   @id @default(cuid())
+  gatewayName   String   @unique @map("gateway_name")
+  displayName   String   @map("display_name")
+  enabled       Boolean  @default(false)
+  environment   String   @default("sandbox")
+  credentials   String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("payment_gateway_configs")
+}

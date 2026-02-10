@@ -31,6 +31,7 @@ import toyyibpayRoutes from './routes/toyyibpay'
 import toyyibpayCallbackRoutes from './routes/toyyibpayCallback'
 import fiuuRoutes from './routes/fiuu'
 import fiuuCallbackRoutes from './routes/fiuuCallback'
+import paymentGatewayRoutes from './routes/paymentGateways'
 
 dotenv.config()
 
@@ -135,6 +136,7 @@ app.use('/api/toyyibpay', toyyibpayRoutes)
 app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 app.use('/api/fiuu', fiuuRoutes)
 app.use('/api/fiuu-callback', fiuuCallbackRoutes)
+app.use('/api/payment-gateways', paymentGatewayRoutes)
 
 // 404 handler
 app.use((req, res) => {

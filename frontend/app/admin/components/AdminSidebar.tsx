@@ -12,6 +12,7 @@ import {
     BanknotesIcon,
     InformationCircleIcon,
     CubeIcon,
+    CreditCardIcon,
     Cog6ToothIcon,
     XMarkIcon,
 } from '@heroicons/react/24/outline'
@@ -32,6 +33,7 @@ const navItems = [
     { href: '/admin/withdrawals', label: 'Withdrawals', icon: BanknotesIcon, badgeKey: 'withdrawals' },
     { href: '/admin/disputes', label: 'Disputes', icon: InformationCircleIcon, badgeKey: 'disputes' },
     { href: '/admin/products', label: 'Products', icon: CubeIcon },
+    { href: '/admin/payment-gateways', label: 'Payment Gateways', icon: CreditCardIcon },
     { href: '/admin/config', label: 'Config', icon: Cog6ToothIcon },
 ]
 

@@ -57,6 +57,7 @@ export default function CartPage() {
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [enabledGateways, setEnabledGateways] = useState<string[]>([])
 
   // Skeleton Components
   const CartItemSkeleton = () => (
@@ -146,6 +147,22 @@ export default function CartPage() {
     }
   }, [user, isHydrated, router])
 
+  const fetchEnabledGateways = async () => {
+    try {
+      const res = await api.get('/payment-gateways/enabled')
+      const names = res.data.map((gw: any) => gw.gatewayName)
+      setEnabledGateways(names)
+      // If currently selected method is no longer available, fallback to wallet
+      if (['stripe', 'toyyibpay', 'fiuu'].includes(paymentMethod) && !names.includes(paymentMethod)) {
+        setPaymentMethod('wallet')
+      }
+    } catch (error) {
+      console.error('Failed to fetch enabled gateways:', error)
+      // Fallback: show all gateways if the endpoint fails
+      setEnabledGateways(['stripe', 'toyyibpay', 'fiuu'])
+    }
+  }
+
   useEffect(() => {
     const initializePage = async () => {
       if (user) {
@@ -155,6 +172,7 @@ export default function CartPage() {
           await Promise.all([
             fetchWallet(),
             validateCart(),
+            fetchEnabledGateways(),
             minLoading
           ])
         } finally {
@@ -698,39 +716,45 @@ export default function CartPage() {
                         Wallet {!canUseWallet && '(Insufficient balance)'}
                       </span>
                     </label>
-                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
-                      <input
-                        type="radio"
-                        value="stripe"
-                        checked={paymentMethod === 'stripe'}
-                        onChange={(e) => setPaymentMethod(e.target.value as 'stripe')}
-                        className="w-4 h-4"
-                      />
-                      <CreditCardIcon className="w-5 h-5" />
-                      <span>Stripe (Card)</span>
-                    </label>
-                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
-                      <input
-                        type="radio"
-                        value="toyyibpay"
-                        checked={paymentMethod === 'toyyibpay'}
-                        onChange={(e) => setPaymentMethod(e.target.value as 'toyyibpay')}
-                        className="w-4 h-4"
-                      />
-                      <BanknotesIcon className="w-5 h-5" />
-                      <span>ToyyibPay (FPX / Card)</span>
-                    </label>
-                    <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
-                      <input
-                        type="radio"
-                        value="fiuu"
-                        checked={paymentMethod === 'fiuu'}
-                        onChange={(e) => setPaymentMethod(e.target.value as 'fiuu')}
-                        className="w-4 h-4"
-                      />
-                      <BanknotesIcon className="w-5 h-5" />
-                      <span>Fiuu (Razer Merchant Services)</span>
-                    </label>
+                    {enabledGateways.includes('stripe') && (
+                      <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                        <input
+                          type="radio"
+                          value="stripe"
+                          checked={paymentMethod === 'stripe'}
+                          onChange={(e) => setPaymentMethod(e.target.value as 'stripe')}
+                          className="w-4 h-4"
+                        />
+                        <CreditCardIcon className="w-5 h-5" />
+                        <span>Stripe (Card)</span>
+                      </label>
+                    )}
+                    {enabledGateways.includes('toyyibpay') && (
+                      <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                        <input
+                          type="radio"
+                          value="toyyibpay"
+                          checked={paymentMethod === 'toyyibpay'}
+                          onChange={(e) => setPaymentMethod(e.target.value as 'toyyibpay')}
+                          className="w-4 h-4"
+                        />
+                        <BanknotesIcon className="w-5 h-5" />
+                        <span>ToyyibPay (FPX)</span>
+                      </label>
+                    )}
+                    {enabledGateways.includes('fiuu') && (
+                      <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                        <input
+                          type="radio"
+                          value="fiuu"
+                          checked={paymentMethod === 'fiuu'}
+                          onChange={(e) => setPaymentMethod(e.target.value as 'fiuu')}
+                          className="w-4 h-4"
+                        />
+                        <BanknotesIcon className="w-5 h-5" />
+                        <span>Fiuu (Boost / DuitNow / E-wallets)</span>
+                      </label>
+                    )}
                   </div>
                 </div>
 

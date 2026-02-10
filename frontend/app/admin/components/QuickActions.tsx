@@ -1,12 +1,12 @@
 import Link from 'next/link'
-import { PlusCircleIcon, UserPlusIcon, Cog6ToothIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
+import { CreditCardIcon, UserPlusIcon, Cog6ToothIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 
 export default function QuickActions() {
     const actions = [
         {
-            title: 'Add New Product',
-            href: '/admin/products',
-            icon: <PlusCircleIcon className="w-5 h-5 text-purple-400" />,
+            title: 'Payment Gateways',
+            href: '/admin/payment-gateways',
+            icon: <CreditCardIcon className="w-5 h-5 text-purple-400" />,
             color: 'hover:bg-purple-500/10 hover:border-purple-500/30',
         },
         {
