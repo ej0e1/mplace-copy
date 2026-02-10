@@ -20,12 +20,14 @@ const getFiuuConfig = (): FiuuConfig => {
 
 /**
  * Generate Signature for Payment Request
- * formula: amount + orderid + merchant_id + verify_key
+ * formula: SHA256(amount + merchant_id + orderid + verify_key)
  */
 export const generateSignature = (amount: string, orderId: string): string => {
     const { merchantId, verifyKey } = getFiuuConfig()
-    const rawString = `${amount}${merchantId}${orderId}${verifyKey}`
-    return crypto.createHash('md5').update(rawString).digest('hex')
+    // Ensure amount is string with 2 decimal places if passed as number string
+    const formattedAmount = parseFloat(amount).toFixed(2)
+    const rawString = `${formattedAmount}${merchantId}${orderId}${verifyKey}`
+    return crypto.createHash('sha256').update(rawString).digest('hex')
 }
 
 /**

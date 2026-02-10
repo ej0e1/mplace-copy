@@ -52,22 +52,25 @@ router.post('/initiate', async (req, res) => {
         ).toFixed(2)
 
         // 2. Generate Signature
-        const signature = generateSignature(totalAmount, fiuuRefNo)
+        // Ensure amount is formatted to 2 decimal places strictly
+        const formattedAmount = parseFloat(totalAmount).toFixed(2)
+        const signature = generateSignature(formattedAmount, fiuuRefNo)
 
-        // 3. Construct Payment Params
+        // 3. Construct Payment Params (Strict Fiuu Naming)
+        // detailed fields: https://github.com/RazerMS/RMS-API-Specification
         const paymentParams = {
-            merchantId: process.env.FIUU_MERCHANT_ID,
-            amount: totalAmount,
-            orderId: fiuuRefNo,
-            billName: `Order ${fiuuRefNo}`,
-            billEmail: 'buyer@example.com', // In real app, fetch user email
-            billMobile: '0123456789', // In real app, fetch user mobile
-            billDesc: `Payment for ${createdOrders.length} orders`,
+            merchant_id: process.env.FIUU_MERCHANT_ID,
+            orderid: fiuuRefNo,
+            amount: formattedAmount,
+            bill_name: `Order ${fiuuRefNo}`,
+            bill_email: 'buyer@example.com', // In real app, fetch user email
+            bill_mobile: '0123456789', // In real app, fetch user mobile
+            bill_desc: `Payment for ${createdOrders.length} orders`,
             country: 'MY',
             vcode: signature,
             currency: 'MYR', // Or USD depending on config
             returnurl: `${process.env.FRONTEND_URL}/cart?fiuu=return`,
-            callbackurl: `${process.env.FRONTEND_URL}/api/fiuu-callback` // Note: backend URL via proxy or direct
+            callbackurl: `${process.env.FRONTEND_URL}/api/fiuu-callback`
         }
 
         // Return parameters to frontend to submit via form or redirect
