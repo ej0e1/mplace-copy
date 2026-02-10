@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/client'
+import { PrismaClient, Prisma } from '../generated/client'
 
 /**
  * Assigns digital keys to an order item atomically using row locking.
@@ -12,7 +12,7 @@ import { PrismaClient, Prisma } from '@prisma/client'
  * @throws Error if insufficient keys available
  */
 export async function assignKeysToOrderItem(
-  tx: Prisma.TransactionClient,
+  tx: any,
   productId: string,
   quantity: number,
   orderItemId: string
@@ -20,9 +20,9 @@ export async function assignKeysToOrderItem(
   // Use row-level locking to prevent race conditions
   // MySQL/Prisma doesn't support SELECT FOR UPDATE directly in findMany,
   // so we'll use a different approach with transactions and unique constraints
-  
+
   const assignedKeys: string[] = []
-  
+
   // Use raw SQL with FOR UPDATE to ensure atomic key assignment
   // This prevents race conditions in concurrent checkout scenarios
   // Validate inputs to prevent injection
@@ -38,7 +38,7 @@ export async function assignKeysToOrderItem(
 
   for (let i = 0; i < quantity; i++) {
     // Find and lock an available key using parameterized raw SQL (safe from injection)
-    const result = await tx.$queryRaw<Array<{ id: string; key_value: string }>>`
+    const result = await tx.$queryRaw`
       SELECT id, key_value 
       FROM product_keys 
       WHERE product_id = ${productId} 
@@ -46,7 +46,7 @@ export async function assignKeysToOrderItem(
       ORDER BY created_at ASC 
       LIMIT 1 
       FOR UPDATE
-    `
+    ` as Array<{ id: string; key_value: string }>
 
     if (!result || result.length === 0) {
       // Rollback: not enough keys available
@@ -84,7 +84,7 @@ export async function assignKeysToOrderItem(
  * @returns true if enough keys are available
  */
 export async function validateKeyAvailability(
-  tx: Prisma.TransactionClient,
+  tx: any,
   productId: string,
   quantity: number
 ): Promise<boolean> {

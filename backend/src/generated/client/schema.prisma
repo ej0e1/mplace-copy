@@ -1,0 +1,421 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  output        = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  pending
+  processing
+  pending_delivery
+  completed
+  cancelled
+  refunded
+  cancelled_refunded
+}
+
+enum DeliveryType {
+  AUTO
+  MANUAL
+}
+
+enum TransactionType {
+  deposit
+  withdrawal
+  purchase
+  sale
+  refund
+  payout
+  fee
+  referral_bonus
+}
+
+enum DisputeStatus {
+  open
+  seller_responded
+  awaiting_buyer_confirmation
+  escalated
+  resolved_by_seller
+  resolved_by_admin
+}
+
+enum WithdrawalStatus {
+  pending
+  processing
+  completed
+  rejected
+}
+
+model User {
+  id                  String  @id @default(cuid())
+  email               String  @unique
+  password            String
+  firstName           String  @map("first_name")
+  lastName            String  @map("last_name")
+  isSeller            Boolean @default(false) @map("is_seller")
+  isAdmin             Boolean @default(false) @map("is_admin")
+  isBanned            Boolean @default(false) @map("is_banned")
+  banReason           String? @map("ban_reason")
+  isReviewed          Boolean @default(false) @map("is_reviewed") // For admin "New User" notifications
+  referralCode        String? @unique @map("referral_code")
+  referredBy          String? @map("referred_by")
+  businessName        String? @map("business_name")
+  businessDescription String? @map("business_description")
+  contactEmail        String? @map("contact_email")
+  preferredCurrency   String? @default("USD") @map("preferred_currency")
+
+  // Bank details for withdrawals
+  bankName          String? @map("bank_name")
+  accountHolderName String? @map("account_holder_name")
+  accountNumber     String? @map("account_number")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Auth fields
+  resetPasswordToken      String?   @map("reset_password_token")
+  resetPasswordExpires    DateTime? @map("reset_password_expires")
+  acceptedTermsVersion    String?   @map("accepted_terms_version")
+  acceptedPrivacyVersion  String?   @map("accepted_privacy_version")
+  acceptedTermsAt         DateTime? @map("accepted_terms_at")
+  acceptedPrivacyAt       DateTime? @map("accepted_privacy_at")
+  acceptedMarketingEmails Boolean   @default(false) @map("accepted_marketing_emails")
+
+  wallet            Wallet?
+  cart              Cart?
+  products          Product[]
+  orders            Order[]            @relation("buyer_orders")
+  sales             Order[]            @relation("seller_orders")
+  transactions      Transaction[]
+  payouts           Payout[]
+  withdrawals       Withdrawal[]
+  disputes          Dispute[]          @relation("buyer_disputes")
+  sellerDisputes    Dispute[]          @relation("seller_disputes")
+  disputeMessages   DisputeMessage[]
+  referrals         User[]             @relation("UserReferrals")
+  referrer          User?              @relation("UserReferrals", fields: [referredBy], references: [id])
+  sellerApplication SellerApplication?
+
+  @@index([email])
+  @@index([referralCode])
+  @@map("users")
+}
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@index([userId])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String   @map("cart_id")
+  productId String   @map("product_id")
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  balance   Decimal  @default(0) @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@map("wallets")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@index([slug])
+  @@map("categories")
+}
+
+model Product {
+  id            String       @id @default(cuid())
+  title         String
+  description   String?
+  price         Decimal      @db.Decimal(10, 2)
+  stock         Int          @default(0)
+  warrantyHours Int          @default(24) @map("warranty_hours") // Warranty duration in hours
+  imageUrl      String?      @map("image_url")
+  region        String?      @default("Global")
+  deliveryText  String?      @map("delivery_text")
+  regionText    String?      @map("region_text")
+  deliveryType  DeliveryType @default(AUTO) @map("delivery_type")
+  manualStock   Int          @default(0) @map("manual_stock")
+  categoryId    String       @map("category_id")
+  sellerId      String       @map("seller_id")
+  isActive      Boolean      @default(true) @map("is_active")
+  isDeleted     Boolean      @default(false) @map("is_deleted")
+  deletedAt     DateTime?    @map("deleted_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  category   Category     @relation(fields: [categoryId], references: [id])
+  seller     User         @relation(fields: [sellerId], references: [id])
+  orderItems OrderItem[]
+  cartItems  CartItem[]
+  keys       ProductKey[]
+
+  @@index([categoryId])
+  @@index([sellerId])
+  @@index([isActive])
+  @@index([isDeleted])
+  @@map("products")
+}
+
+model ProductKey {
+  id          String    @id @default(cuid())
+  productId   String    @map("product_id")
+  keyValue    String    @map("key_value") @db.VarChar(1000)
+  status      String    @default("available")
+  soldAt      DateTime? @map("sold_at")
+  orderItemId String?   @map("order_item_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, keyValue])
+  @@index([productId, status])
+  @@index([orderItemId])
+  @@map("product_keys")
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  buyerId           String      @map("buyer_id")
+  sellerId          String      @map("seller_id")
+  status            OrderStatus @default(pending)
+  isViewedByAdmin   Boolean     @default(false) @map("is_viewed_by_admin") // For admin "New Order" notifications
+  totalAmount       Decimal     @map("total_amount") @db.Decimal(10, 2)
+  platformFee       Decimal     @map("platform_fee") @db.Decimal(10, 2)
+  sellerAmount      Decimal     @map("seller_amount") @db.Decimal(10, 2)
+  paymentMethod     String?     @map("payment_method")
+  stripePaymentId   String?     @map("stripe_payment_id")
+  toyyibpayBillCode String?     @map("toyyibpay_bill_code")
+  toyyibpayRefNo    String?     @map("toyyibpay_ref_no")
+  fiuuRefNo         String?     @map("fiuu_ref_no")
+  fiuuTransactionId String?     @map("fiuu_transaction_id")
+  deliveredAt       DateTime?   @map("delivered_at")
+  deliveryContent   String?     @map("delivery_content")
+  cancelReason      String?     @map("cancel_reason")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  buyer        User          @relation("buyer_orders", fields: [buyerId], references: [id])
+  seller       User          @relation("seller_orders", fields: [sellerId], references: [id])
+  items        OrderItem[]
+  transactions Transaction[]
+  disputes     Dispute[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String   @map("order_id")
+  productId       String   @map("product_id")
+  quantity        Int
+  price           Decimal  @db.Decimal(10, 2)
+  warrantyHours   Int      @default(24) @map("warranty_hours")
+  deliveryContent String?  @map("delivery_content")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  order    Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product  Product      @relation(fields: [productId], references: [id])
+  keys     ProductKey[]
+  disputes Dispute[]
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Transaction {
+  id                String          @id @default(cuid())
+  userId            String          @map("user_id")
+  walletId          String          @map("wallet_id")
+  orderId           String?         @map("order_id")
+  type              TransactionType
+  amount            Decimal         @db.Decimal(10, 2)
+  description       String?
+  stripePaymentId   String?         @map("stripe_payment_id")
+  toyyibpayBillCode String?         @map("toyyibpay_bill_code")
+  fiuuRefNo         String?         @map("fiuu_ref_no")
+  fiuuTransactionId String?         @map("fiuu_transaction_id")
+  createdAt         DateTime        @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id])
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  order  Order? @relation(fields: [orderId], references: [id])
+
+  @@index([userId])
+  @@index([walletId])
+  @@index([orderId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model Payout {
+  id             String   @id @default(cuid())
+  sellerId       String   @map("seller_id")
+  amount         Decimal  @db.Decimal(10, 2)
+  status         String   @default("pending")
+  stripePayoutId String?  @map("stripe_payout_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  seller User @relation(fields: [sellerId], references: [id])
+
+  @@index([sellerId])
+  @@index([status])
+  @@map("payouts")
+}
+
+model Withdrawal {
+  id             String           @id @default(cuid())
+  userId         String           @map("user_id")
+  amount         Decimal          @db.Decimal(10, 2)
+  status         WithdrawalStatus @default(pending)
+  stripePayoutId String?          @map("stripe_payout_id")
+  bankSnapshot   String?          @map("bank_snapshot") // JSON snapshot of bank details at time of request
+  reason         String?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("withdrawals")
+}
+
+model Dispute {
+  id               String        @id @default(cuid())
+  orderId          String        @map("order_id")
+  orderItemId      String?       @map("order_item_id")
+  buyerId          String        @map("buyer_id")
+  sellerId         String        @map("seller_id")
+  reason           String
+  status           DisputeStatus @default(open)
+  resolution       String?
+  sellerResolvedAt DateTime?     @map("seller_resolved_at")
+  resolvedBy       String?       @map("resolved_by")
+  resolvedAt       DateTime?     @map("resolved_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  order     Order            @relation(fields: [orderId], references: [id])
+  orderItem OrderItem?       @relation(fields: [orderItemId], references: [id])
+  buyer     User             @relation("buyer_disputes", fields: [buyerId], references: [id])
+  seller    User             @relation("seller_disputes", fields: [sellerId], references: [id])
+  messages  DisputeMessage[]
+
+  @@index([orderId])
+  @@index([orderItemId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("disputes")
+}
+
+model DisputeMessage {
+  id         String   @id @default(cuid())
+  disputeId  String   @map("dispute_id")
+  userId     String   @map("user_id")
+  content    String
+  isInternal Boolean  @default(false) @map("is_internal") // For admin notes
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([disputeId])
+  @@index([userId])
+  @@map("dispute_messages")
+}
+
+model PlatformConfig {
+  id              String  @id @default(cuid())
+  platformFee     Decimal @default(5) @map("platform_fee") @db.Decimal(5, 2)
+  referralBonus   Decimal @default(5) @map("referral_bonus") @db.Decimal(5, 2)
+  defaultCurrency String  @default("USD") @map("default_currency")
+
+  // Legal Content
+  termsContent     String?   @map("terms_content") // PostgreSQL defaults to text for String without @db.VarChar
+  privacyContent   String?   @map("privacy_content")
+  termsVersion     String    @default("1.0") @map("terms_version")
+  privacyVersion   String    @default("1.0") @map("privacy_version")
+  termsUpdatedAt   DateTime? @map("terms_updated_at")
+  privacyUpdatedAt DateTime? @map("privacy_updated_at")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_config")
+}
+
+enum SellerApplicationStatus {
+  pending
+  approved
+  rejected
+}
+
+model SellerApplication {
+  id                  String                  @id @default(cuid())
+  userId              String                  @unique @map("user_id")
+  status              SellerApplicationStatus @default(pending)
+  businessName        String?                 @map("business_name")
+  businessDescription String?                 @map("business_description")
+  reason              String?
+  submittedAt         DateTime                @default(now()) @map("submitted_at")
+  reviewedAt          DateTime?               @map("reviewed_at")
+  reviewedBy          String?                 @map("reviewed_by")
+  createdAt           DateTime                @default(now()) @map("created_at")
+  updatedAt           DateTime                @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([userId])
+  @@map("seller_applications")
+}

@@ -1,7 +1,7 @@
 generator client {
   provider = "prisma-client-js"
   binaryTargets = ["native", "debian-openssl-3.0.x"]
-  // Updated for Railway deployment
+  output   = "../src/generated/client"
 }
 
 datasource db {
@@ -229,6 +229,8 @@ model Order {
   stripePaymentId String?   @map("stripe_payment_id")
   toyyibpayBillCode String? @map("toyyibpay_bill_code")
   toyyibpayRefNo    String? @map("toyyibpay_ref_no")
+  fiuuRefNo         String? @map("fiuu_ref_no")
+  fiuuTransactionId String? @map("fiuu_transaction_id")
   deliveredAt   DateTime?   @map("delivered_at")
   deliveryContent String?   @map("delivery_content")
   cancelReason  String?     @map("cancel_reason")
@@ -278,6 +280,8 @@ model Transaction {
   description String?
   stripePaymentId String?     @map("stripe_payment_id")
   toyyibpayBillCode String?   @map("toyyibpay_bill_code")
+  fiuuRefNo         String?   @map("fiuu_ref_no")
+  fiuuTransactionId String?   @map("fiuu_transaction_id")
   createdAt   DateTime        @default(now()) @map("created_at")
 
   user    User    @relation(fields: [userId], references: [id])

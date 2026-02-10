@@ -29,6 +29,8 @@ import webhookRoutes from './routes/webhook'
 import configRoutes from './routes/config'
 import toyyibpayRoutes from './routes/toyyibpay'
 import toyyibpayCallbackRoutes from './routes/toyyibpayCallback'
+import fiuuRoutes from './routes/fiuu'
+import fiuuCallbackRoutes from './routes/fiuuCallback'
 
 dotenv.config()
 
@@ -131,6 +133,8 @@ app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 app.use('/api/toyyibpay', toyyibpayRoutes)
 app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
+app.use('/api/fiuu', fiuuRoutes)
+app.use('/api/fiuu-callback', fiuuCallbackRoutes)
 
 // 404 handler
 app.use((req, res) => {

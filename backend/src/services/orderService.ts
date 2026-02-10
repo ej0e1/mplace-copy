@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient } from '../generated/client'
 import { assignKeysToOrderItem } from '../utils/keyAssignment'
 
 // Shared type for order items input
@@ -292,11 +292,13 @@ export const orderService = {
         items,
         paymentMethod,
         toyyibpayBillCode,
+        fiuuRefNo,
     }: {
         buyerId: string
         items: CreateOrderItemInput[]
-        paymentMethod: 'toyyibpay'
-        toyyibpayBillCode: string
+        paymentMethod: 'toyyibpay' | 'fiuu'
+        toyyibpayBillCode?: string
+        fiuuRefNo?: string
     }) {
         const { prisma } = await import('../utils/prisma')
 
@@ -371,6 +373,7 @@ export const orderService = {
                         sellerAmount: sellerSellerAmount,
                         paymentMethod,
                         toyyibpayBillCode,
+                        fiuuRefNo,
                         status: 'pending', // Explicitly pending
                         items: {
                             create: sellerItems.map((item: any) => ({
@@ -506,6 +509,156 @@ export const orderService = {
                                 description: `Sale from order ${order.id}`,
                                 orderId: order.id,
                                 toyyibpayBillCode
+                            },
+                        })
+                    }
+
+                    // Referral Bonus
+                    const buyer = await tx.user.findUnique({
+                        where: { id: order.buyerId },
+                        select: { referredBy: true },
+                    })
+
+                    if (buyer?.referredBy) {
+                        const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
+                        if (referrerWallet) {
+                            const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
+                            const referralBonus = (Number(order.sellerAmount) * referralBonusPercent) / 100
+
+                            await tx.wallet.update({
+                                where: { userId: buyer.referredBy },
+                                data: { balance: { increment: referralBonus } },
+                            })
+                            await tx.transaction.create({
+                                data: {
+                                    userId: buyer.referredBy,
+                                    walletId: referrerWallet.id,
+                                    type: 'referral_bonus',
+                                    amount: referralBonus,
+                                    description: `Referral bonus from order ${order.id}`,
+                                    orderId: order.id,
+                                },
+                            })
+                        }
+                    }
+                }
+            }
+
+            return { success: true, count: orders.length }
+        })
+    },
+
+    /**
+     * Finalize Fiuu orders (called after successful IPN callback)
+     */
+    async finalizeFiuuOrder(fiuuRefNo: string, fiuuTransactionId: string) {
+        const { prisma } = await import('../utils/prisma')
+
+        return prisma.$transaction(async (tx) => {
+            // Find all pending orders with this Fiuu Ref No
+            const orders = await tx.order.findMany({
+                where: {
+                    fiuuRefNo,
+                    status: 'pending'
+                },
+                include: { items: { include: { product: true } } }
+            })
+
+            if (orders.length === 0) {
+                // Determine if they were already processed
+                const completedOrders = await tx.order.count({
+                    where: { fiuuRefNo, status: { in: ['processing', 'completed', 'pending_delivery'] } }
+                })
+                if (completedOrders > 0) return { alreadyProcessed: true }
+                throw new Error(`No pending orders found for Fiuu Ref ${fiuuRefNo}`)
+            }
+
+            const platformConfig = await tx.platformConfig.findFirst()
+
+            for (const order of orders) {
+                let hasManualDelivery = false
+
+                // 1. Process Items (Stock & Keys)
+                for (const orderItem of order.items) {
+                    const product = orderItem.product
+
+                    if (product.deliveryType === 'MANUAL') {
+                        hasManualDelivery = true
+                        // Decrement manual stock
+                        await tx.product.update({
+                            where: { id: product.id },
+                            data: {
+                                stock: { decrement: orderItem.quantity },
+                                manualStock: { decrement: orderItem.quantity }
+                            }
+                        })
+                    } else {
+                        // AUTO Delivery - Check keys again
+                        const availableKeys = await tx.productKey.count({
+                            where: { productId: product.id, status: 'available' }
+                        })
+
+                        if (availableKeys >= orderItem.quantity) {
+                            // Assign keys
+                            await assignKeysToOrderItem(
+                                tx,
+                                product.id,
+                                orderItem.quantity,
+                                orderItem.id
+                            )
+                            // Sync stock
+                            const remainingKeys = await tx.productKey.count({
+                                where: { productId: product.id, status: 'available' }
+                            })
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: remainingKeys }
+                            })
+                        } else {
+                            // OUT OF STOCK fallback
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        }
+                    }
+                }
+
+                // 2. Determing Final Status
+                const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
+                const deliveredAt = finalStatus === 'completed' ? new Date() : null
+
+                // 3. Update Order
+                await tx.order.update({
+                    where: { id: order.id },
+                    data: {
+                        status: finalStatus,
+                        fiuuTransactionId,
+                        deliveredAt
+                    }
+                })
+
+                // 4. Wallet Transfers (If Completed)
+                if (finalStatus === 'completed') {
+                    // Credit Seller
+                    const sellerWallet = await tx.wallet.findUnique({
+                        where: { userId: order.sellerId },
+                    })
+                    if (sellerWallet) {
+                        await tx.wallet.update({
+                            where: { userId: order.sellerId },
+                            data: { balance: { increment: order.sellerAmount } },
+                        })
+                        await tx.transaction.create({
+                            data: {
+                                userId: order.sellerId,
+                                walletId: sellerWallet.id,
+                                type: 'sale',
+                                amount: order.sellerAmount,
+                                description: `Sale from order ${order.id}`,
+                                orderId: order.id,
+                                fiuuRefNo,
+                                fiuuTransactionId
                             },
                         })
                     }
