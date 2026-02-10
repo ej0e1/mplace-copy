@@ -104,7 +104,7 @@ router.post('/initiate', async (req, res) => {
             vcode: signature,
             currency: platformCurrency,
             returnurl: `${backendUrl}/api/fiuu/return`,
-            callbackurl: `${backendUrl}/api/fiuu/callback`
+            callbackurl: `${backendUrl}/api/fiuu-callback`
         }
 
         // Debug logging (remove in production)
