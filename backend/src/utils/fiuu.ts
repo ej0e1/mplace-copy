@@ -76,25 +76,45 @@ export const verifyFiuuCallbackSignature = (payload: {
     const candidates: string[] = []
 
     if (payload.nbcb === '1') {
-        // NBCB mode: core + nbcb + KEY
-        candidates.push(coreFields + payload.nbcb + verifyKey)   // NBCB + verify_key
-        candidates.push(coreFields + payload.nbcb + secretKey)   // NBCB + secret_key
+        const nbcb = payload.nbcb
+        // 1. NBCB at end (Standard + nbcb + KEY)
+        candidates.push(coreFields + nbcb + verifyKey)   // Variant 1
+        candidates.push(coreFields + nbcb + secretKey)   // Variant 2
+
+        // 5. NBCB before currency (tranID + ... + amount + nbcb + currency + KEY)
+        // Rebuild core without currency
+        const noCurr = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}`
+        candidates.push(noCurr + nbcb + payload.currency + verifyKey) // Variant 5
+        candidates.push(noCurr + nbcb + payload.currency + secretKey) // Variant 6
+
+        // 6. NBCB before KEY (no currency)
+        candidates.push(noCurr + nbcb + verifyKey) // Variant 7
+        candidates.push(noCurr + nbcb + secretKey) // Variant 8
+
+        // 7. Amount first (Init style) + nbcb
+        const amountFirst = `${payload.amount}${payload.domain}${payload.orderid}${payload.status}`
+        candidates.push(amountFirst + nbcb + verifyKey) // Variant 9
+        candidates.push(amountFirst + nbcb + secretKey) // Variant 10
     }
+
     // Always also test without nbcb (fallback)
-    candidates.push(coreFields + verifyKey)   // Standard + verify_key
-    candidates.push(coreFields + secretKey)   // Standard + secret_key
+    candidates.push(coreFields + verifyKey)   // Variant 3 (now 11)
+    candidates.push(coreFields + secretKey)   // Variant 4 (now 12)
 
     // Compute all hashes and check for match
     for (let i = 0; i < candidates.length; i++) {
         const hash = crypto.createHash('md5').update(candidates[i]).digest('hex')
-        console.log(`[Fiuu Sig] Variant ${i + 1}: ${hash}`)
+        // console.log(`[Fiuu Sig] Variant ${i + 1}: ${hash}`) // Reduce noise, only log match or debugging if needed
         if (hash === payload.skey) {
             console.log(`[Fiuu Sig] MATCH on variant ${i + 1}`)
             return true
         }
     }
 
+    // Log failures
     console.log(`[Fiuu Sig] Received skey: ${payload.skey}`)
-    console.log(`[Fiuu Sig] No variant matched`)
+    console.log(`[Fiuu Sig] Failed candidates:`)
+    candidates.forEach((c, i) => console.log(` V${i + 1}: ${crypto.createHash('md5').update(c).digest('hex')}`))
+
     return false
 }
