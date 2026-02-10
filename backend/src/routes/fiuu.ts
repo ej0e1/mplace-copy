@@ -6,6 +6,24 @@ import { convertCurrency } from '../utils/exchangeRates'
 
 const router = express.Router()
 
+// Handle Fiuu Callbacks (Frontend Redirect)
+// Fiuu POSTs to this URL when payment is complete.
+// We then redirect the user to the frontend.
+router.all('/return', (req, res) => {
+    console.log('[Fiuu] Return Callback received:', req.method, req.body, req.query)
+
+    // Check status if available (Fiuu sends 'status' param: '00' = success)
+    const status = req.body.status || req.query.status
+    const isSuccess = status === '00'
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000'
+    const redirectUrl = `${frontendUrl}/cart?fiuu=return&status=${status || 'unknown'}`
+
+    console.log('[Fiuu] Redirecting to:', redirectUrl)
+    return res.redirect(redirectUrl)
+})
+
+
 /**
  * Initiate Fiuu Payment
  * POST /api/fiuu/initiate
@@ -85,7 +103,7 @@ router.post('/initiate', async (req, res) => {
             country: 'MY',
             vcode: signature,
             currency: platformCurrency,
-            returnurl: `${process.env.FRONTEND_URL}/cart?fiuu=return`,
+            returnurl: `${backendUrl}/api/fiuu/return`,
             callbackurl: `${backendUrl}/api/fiuu/callback`
         }
 
