@@ -75,7 +75,7 @@ router.post('/initiate', async (req, res) => {
             // Fiuu often uses https://pay.merchant.razer.com/RMS/pay/{MerchantID}/index.php
             // Let's provide the raw params for the frontend to build the form.
             params: paymentParams,
-            actionUrl: 'https://pay.merchant.razer.com/RMS/pay/' // Production URL
+            actionUrl: `https://pay.merchant.razer.com/RMS/pay/${process.env.FIUU_MERCHANT_ID}/index.php` // Production URL with Merchant ID
         })
 
     } catch (error: any) {
