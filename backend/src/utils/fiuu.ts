@@ -63,7 +63,7 @@ export const verifyFiuuCallbackSignature = (payload: {
     // 2. Standard Secret Key
     candidates.push(coreFields + secretKey)
 
-    if (payload.nbcb === '1') {
+    if (payload.nbcb) {
         const nbcb = payload.nbcb
         // 3. NBCB + Verify Key
         candidates.push(coreFields + nbcb + verifyKey)
@@ -130,6 +130,7 @@ export const verifyFiuuRequery = async (
         const data = response.data
         if (typeof data === 'string') {
             if (data.includes('StatCode=00')) return true
+            if (data.includes('StatCode: 00')) return true
             if (data.trim() === '00') return true
         }
 
