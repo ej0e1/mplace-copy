@@ -2,6 +2,7 @@ import express from 'express'
 import { orderService } from '../services/orderService'
 import { generateSignature } from '../utils/fiuu'
 import { prisma } from '../utils/prisma'
+import { convertCurrency } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -45,16 +46,23 @@ router.post('/initiate', async (req, res) => {
             return res.status(500).json({ error: 'Failed to create pending orders' })
         }
 
-        // Calculate total amount from created orders
-        const totalAmount = createdOrders.reduce(
+        // Calculate total amount from created orders (this is in USD - base storage currency)
+        const totalAmountUSD = createdOrders.reduce(
             (sum, order) => sum + Number(order.totalAmount),
             0
-        ).toFixed(2)
+        )
+
+        // Get platform currency from config
+        const config = await prisma.platformConfig.findFirst()
+        const platformCurrency = config?.defaultCurrency?.toUpperCase() || 'MYR'
+
+        // Convert USD to platform currency (e.g. MYR) for Fiuu
+        const totalInPlatformCurrency = await convertCurrency(totalAmountUSD, 'USD', platformCurrency)
 
         // 2. Generate vcode (Verification Code)
         // FIUU STRICT SPEC: vcode = md5(amount + merchantID + orderid + verifykey)
         // Amount MUST be string with exactly 2 decimal places (e.g. "12.00")
-        const formattedAmount = parseFloat(totalAmount).toFixed(2)
+        const formattedAmount = totalInPlatformCurrency.toFixed(2)
         const merchantId = process.env.FIUU_MERCHANT_ID!
         const signature = generateSignature(formattedAmount, fiuuRefNo)
 
@@ -76,7 +84,7 @@ router.post('/initiate', async (req, res) => {
             bill_desc: `Payment for ${createdOrders.length} order`,  // Avoid special chars per Fiuu WAF rules
             country: 'MY',
             vcode: signature,
-            currency: 'MYR',
+            currency: platformCurrency,
             returnurl: `${process.env.FRONTEND_URL}/cart?fiuu=return`,
             callbackurl: `${backendUrl}/api/fiuu/callback`
         }
