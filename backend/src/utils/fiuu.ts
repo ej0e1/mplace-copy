@@ -118,7 +118,11 @@ export const verifyFiuuRequery = async (
         console.log(`[Fiuu ReQuery] Checking status for ${tranID}...`)
 
         const response = await axios.get(url)
-        console.log(`[Fiuu ReQuery] Response:`, response.data)
+        const responseHelper = (data: any) => {
+            if (typeof data === 'string') return data.substring(0, 200)
+            return JSON.stringify(data).substring(0, 200)
+        }
+        console.log(`[Fiuu ReQuery] Response:`, responseHelper(response.data))
 
         // Response format usually: "StatCode=00&StatName=captured&..."
         // Or "00"
