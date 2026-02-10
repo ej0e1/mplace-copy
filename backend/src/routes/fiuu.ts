@@ -72,12 +72,10 @@ router.post('/initiate', async (req, res) => {
 
         // Return parameters to frontend to submit via form or redirect
         res.json({
-            paymentUrl: 'https://sandbox.merchant.razer.com/RMS/pay/YOUR_MERCHANT_ID/index.php', // Check specific URL
-            // Actually, usually we POST to a URL. 
-            // Fiuu often uses https://pay.merchant.razer.com/RMS/pay/{MerchantID}/ or similar.
+            // Fiuu often uses https://pay.merchant.razer.com/RMS/pay/{MerchantID}/index.php
             // Let's provide the raw params for the frontend to build the form.
             params: paymentParams,
-            actionUrl: 'https://sandbox.merchant.razer.com/RMS/pay/index.php' // Sandbox URL
+            actionUrl: `https://sandbox.merchant.razer.com/RMS/pay/${process.env.FIUU_MERCHANT_ID}/index.php` // Sandbox URL with Merchant ID
         })
 
     } catch (error: any) {
