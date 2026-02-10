@@ -1,22 +1,25 @@
 import express from 'express'
-import { verifySignature } from '../utils/fiuu'
+import { verifyFiuuCallbackSignature } from '../utils/fiuu'
 import { orderService } from '../services/orderService'
 
 const router = express.Router()
 
-// Fiuu sends data as x-www-form-urlencoded usually.
+// Fiuu sends data as x-www-form-urlencoded
 router.use(express.urlencoded({ extended: true }))
 
 /**
  * Fiuu IPN Callback
- * POST /api/fiuu/callback
+ * POST /api/fiuu-callback
+ * 
+ * IMPORTANT:
+ * - ALWAYS return HTTP 200 (Fiuu retries on non-200)
+ * - Do NOT redirect
+ * - Must be idempotent (ignore duplicate callbacks)
  */
 router.post('/', async (req, res) => {
     try {
         console.log('--- Fiuu Callback Received ---')
-        console.log('Headers:', JSON.stringify(req.headers, null, 2))
         console.log('Body:', JSON.stringify(req.body, null, 2))
-        console.log('Query:', JSON.stringify(req.query, null, 2))
 
         const {
             tranID,
@@ -27,54 +30,59 @@ router.post('/', async (req, res) => {
             currency,
             appcode,
             paydate,
-            skey, // The signature key from Fiuu
+            skey,
             error_code,
             error_desc,
             channel
         } = req.body
 
-        // 1. Verify Signature
-        const isValid = verifySignature(
+        // 1. Verify Signature using official Fiuu formula:
+        //    MD5(tranID + orderid + status + domain + amount + currency + verify_key)
+        const isValid = verifyFiuuCallbackSignature({
             tranID,
             orderid,
             status,
+            domain,
             amount,
-            skey,
-            currency
-        )
-
-        console.log(`Fiuu Signature Verification: ${isValid ? 'VALID' : 'INVALID'}`)
-        console.log(`Signature inputs: tranID=${tranID}, orderid=${orderid}, status=${status}, amount=${amount}, skey=${skey}`)
+            currency,
+            skey
+        })
 
         if (!isValid) {
-            console.error('Fiuu Callback: Invalid Signature')
-            return res.status(400).send('CBTOKEN: INVALID_SIG')
+            console.error('[Fiuu Callback] Invalid Signature - rejecting')
+            // Still return 200 to prevent Fiuu from retrying
+            return res.status(200).send('CBTOKEN: INVALID_SIG')
         }
 
-        // 2. Check Status
+        console.log(`[Fiuu Callback] Signature VALID. Status: ${status}`)
+
+        // 2. Check Status - '00' = success
         if (status !== '00') {
-            console.log(`Fiuu Payment Failed: ${status} - ${error_desc}`)
-            return res.send('CBTOKEN: OK')
+            console.log(`[Fiuu Callback] Payment not successful: status=${status}, error=${error_desc}`)
+            // TODO: Optionally mark order as failed here
+            return res.status(200).send('CBTOKEN: OK')
         }
 
-        // 3. Finalize Order
+        // 3. Finalize Order (idempotent - handles duplicates)
         try {
-            console.log(`Attempting to finalize order: ${orderid}`)
+            console.log(`[Fiuu Callback] Finalizing order: ${orderid}, tranID: ${tranID}`)
             const result = await orderService.finalizeFiuuOrder(orderid, tranID)
-            console.log(`Fiuu Order Finalized: ${orderid}`, result)
+            console.log(`[Fiuu Callback] Order finalized successfully:`, result)
         } catch (error: any) {
-            console.error('Fiuu Finalization Error:', error)
             if (error.message && error.message.includes('already processed')) {
-                console.log('Fiuu Order already processed')
+                console.log(`[Fiuu Callback] Order ${orderid} already processed (idempotent)`)
+            } else {
+                console.error('[Fiuu Callback] Finalization error:', error)
             }
         }
 
-        // 4. Acknowledge
-        res.send('CBTOKEN: OK')
+        // 4. Always acknowledge
+        return res.status(200).send('CBTOKEN: OK')
 
     } catch (error: any) {
-        console.error('Fiuu Callback Unexpected Error:', error)
-        res.status(500).send('Error')
+        console.error('[Fiuu Callback] Unexpected error:', error)
+        // Still return 200 to prevent Fiuu from retrying
+        return res.status(200).send('CBTOKEN: ERROR')
     }
 })
 
