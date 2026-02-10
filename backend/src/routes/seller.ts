@@ -406,6 +406,38 @@ router.post('/order-items/:id/deliver', async (req: AuthRequest, res) => {
         })
       }
 
+      // 4. Credit referral bonus when the entire order is now completed
+      if (allManualDelivered && order.status !== 'completed') {
+        const buyer = await tx.user.findUnique({
+          where: { id: order.buyerId },
+          select: { referredBy: true },
+        })
+
+        if (buyer?.referredBy) {
+          const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
+          if (referrerWallet) {
+            const platformConfig = await tx.platformConfig.findFirst()
+            const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
+            const referralBonus = (Number(order.totalAmount) * referralBonusPercent) / 100
+
+            await tx.wallet.update({
+              where: { userId: buyer.referredBy },
+              data: { balance: { increment: referralBonus } },
+            })
+            await tx.transaction.create({
+              data: {
+                userId: buyer.referredBy,
+                walletId: referrerWallet.id,
+                type: 'referral_bonus',
+                amount: referralBonus,
+                description: `Referral bonus from order #${order.id.slice(0, 8)}`,
+                orderId: order.id,
+              },
+            })
+          }
+        }
+      }
+
       return { updatedItem, finalOrder }
     })
 
@@ -489,6 +521,36 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
         },
         include: { items: { include: { product: true } }, buyer: true }
       })
+
+      // Credit referral bonus on order completion
+      const buyer = await tx.user.findUnique({
+        where: { id: order.buyerId },
+        select: { referredBy: true },
+      })
+
+      if (buyer?.referredBy) {
+        const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
+        if (referrerWallet) {
+          const platformConfig = await tx.platformConfig.findFirst()
+          const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
+          const referralBonus = (Number(order.totalAmount) * referralBonusPercent) / 100
+
+          await tx.wallet.update({
+            where: { userId: buyer.referredBy },
+            data: { balance: { increment: referralBonus } },
+          })
+          await tx.transaction.create({
+            data: {
+              userId: buyer.referredBy,
+              walletId: referrerWallet.id,
+              type: 'referral_bonus',
+              amount: referralBonus,
+              description: `Referral bonus from order #${order.id.slice(0, 8)}`,
+              orderId: order.id,
+            },
+          })
+        }
+      }
 
       return updatedOrder
     })

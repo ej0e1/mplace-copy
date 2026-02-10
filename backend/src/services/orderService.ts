@@ -242,7 +242,7 @@ export const orderService = {
                         const referrerWallet = await prisma.wallet.findUnique({ where: { userId: buyer.referredBy } })
                         if (referrerWallet) {
                             const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
-                            const referralBonus = (sellerSellerAmount * referralBonusPercent) / 100
+                            const referralBonus = (sellerTotal * referralBonusPercent) / 100
                             await prisma.wallet.update({
                                 where: { userId: buyer.referredBy },
                                 data: { balance: { increment: referralBonus } },
@@ -523,7 +523,7 @@ export const orderService = {
                         const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
                         if (referrerWallet) {
                             const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
-                            const referralBonus = (Number(order.sellerAmount) * referralBonusPercent) / 100
+                            const referralBonus = (Number(order.totalAmount) * referralBonusPercent) / 100
 
                             await tx.wallet.update({
                                 where: { userId: buyer.referredBy },
@@ -673,7 +673,7 @@ export const orderService = {
                         const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
                         if (referrerWallet) {
                             const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
-                            const referralBonus = (Number(order.sellerAmount) * referralBonusPercent) / 100
+                            const referralBonus = (Number(order.totalAmount) * referralBonusPercent) / 100
 
                             await tx.wallet.update({
                                 where: { userId: buyer.referredBy },
