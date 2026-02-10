@@ -61,6 +61,11 @@ export const verifySignature = (
 ): boolean => {
     const { merchantId, verifyKey, secretKey } = getFiuuConfig()
 
+    // Masked logging for debugging keys without exposing them
+    console.log(`[Fiuu Sig Verify] MerchantId: ${merchantId}`)
+    console.log(`[Fiuu Sig Verify] VerifyKey (prefix): ${verifyKey.substring(0, 4)}...`)
+    console.log(`[Fiuu Sig Verify] SecretKey (prefix): ${secretKey ? secretKey.substring(0, 4) + '...' : 'MISSING'}`)
+
     // We try multiple common formula variations because Fiuu/RMS documentation varies 
     // and older/newer accounts might use different schemes.
 
@@ -81,17 +86,23 @@ export const verifySignature = (
     const raw4 = `${transId}${orderId}${status}${merchantId}${amount}${verifyKey}`
     const sig4 = crypto.createHash('md5').update(raw4).digest('hex')
 
+    // Formula 5: Standard IPN with Verify Key at end (Some docs say v_skey uses Verify Key)
+    const raw5 = `${transId}${orderId}${status}${merchantId}${amount}${currency}${verifyKey}`
+    const sig5 = crypto.createHash('md5').update(raw5).digest('hex')
+
     // Debug logging to help identify which one matches
-    console.log(`[Fiuu Sig Verify] Received: ${receivedSignature}`)
-    console.log(`[Fiuu Sig Verify] Try 1 (VerifyKey, Amount first): ${sig1}`)
-    console.log(`[Fiuu Sig Verify] Try 2 (SecretKey, TranID first, +curr): ${sig2}`)
-    console.log(`[Fiuu Sig Verify] Try 3 (SecretKey, TranID first, no curr): ${sig3}`)
-    console.log(`[Fiuu Sig Verify] Try 4 (VerifyKey, TranID first): ${sig4}`)
+    console.log(`[Fiuu Sig Verify] Target: ${receivedSignature}`)
+    console.log(`[Fiuu Sig Verify] Try 1 (vkey, amt first): ${sig1}`)
+    console.log(`[Fiuu Sig Verify] Try 2 (skey, tran first, +curr): ${sig2}`)
+    console.log(`[Fiuu Sig Verify] Try 3 (skey, tran first, -curr): ${sig3}`)
+    console.log(`[Fiuu Sig Verify] Try 4 (vkey, tran first, -curr): ${sig4}`)
+    console.log(`[Fiuu Sig Verify] Try 5 (vkey, tran first, +curr): ${sig5}`)
 
     if (sig1 === receivedSignature) return true
     if (sig2 === receivedSignature) return true
     if (sig3 === receivedSignature) return true
     if (sig4 === receivedSignature) return true
+    if (sig5 === receivedSignature) return true
 
     return false
 }
