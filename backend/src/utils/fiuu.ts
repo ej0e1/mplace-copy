@@ -113,7 +113,7 @@ export const verifyFiuuRequery = async (
         const raw = `${tranID}${domain}${verifyKey}${amount}`
         const skey = crypto.createHash('md5').update(raw).digest('hex')
 
-        const url = `https://www.fiuu.com/MOLPay/q_by_tid.php?amount=${amount}&txID=${tranID}&domain=${domain}&skey=${skey}`
+        const url = `https://www.onlinepayment.com.my/MOLPay/q_by_tid.php?amount=${amount}&txID=${tranID}&domain=${domain}&skey=${skey}`
 
         console.log(`[Fiuu ReQuery] Checking status for ${tranID}...`)
 
