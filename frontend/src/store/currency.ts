@@ -71,32 +71,14 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
       // This should usually be fast as it's our own API
       const configRes = await api.get('/config/public')
       const adminCurrency = configRes.data?.defaultCurrency || 'USD'
+      const serverRates = configRes.data?.exchangeRates || {}
 
-      // Set initial state with config immediately
-      // This allows the app to render with the correct currency symbol even if rates are pending
+      // Set initial state with config and rates from server
       set({
         currency: adminCurrency,
         adminDefault: adminCurrency,
-        // Don't set isInitialized to true yet if you want to wait for rates, 
-        // BUT for UX it's better to show content with 1:1 rates than nothing.
-        // We'll set it to true to unblock the UI.
+        rates: Object.keys(serverRates).length > 0 ? serverRates : FALLBACK_RATES,
         isInitialized: true
-      })
-
-      // 2. Fetch rates (Non-critical, potentially slow, external API)
-      // We don't await this to block the UI, but we trigger the update
-      // We use a short timeout (2s) to fail fast if the external API is hanging
-      getExchangeRates(2000).then((rates) => {
-        if (Object.keys(rates).length > 0) {
-          set({ rates })
-        } else {
-          // If API returns empty/fails, use hardcoded fallbacks
-          console.warn('Exchange rates unavailable, using hardcoded fallbacks')
-          set({ rates: FALLBACK_RATES })
-        }
-      }).catch((err) => {
-        console.warn('Exchange rate background fetch failed:', err)
-        set({ rates: FALLBACK_RATES })
       })
 
     } catch (error) {

@@ -1,5 +1,6 @@
 import express from 'express'
 import { prisma } from '../utils/prisma'
+import { getExchangeRates } from '../utils/exchangeRates'
 
 const router = express.Router()
 
@@ -23,6 +24,7 @@ router.get('/public', async (req, res) => {
       privacyContent: config.privacyContent || 'Privacy Policy not configured.',
       termsVersion: config.termsVersion,
       privacyVersion: config.privacyVersion,
+      exchangeRates: await getExchangeRates(),
     })
   } catch (error) {
     console.error('Get public config error:', error)

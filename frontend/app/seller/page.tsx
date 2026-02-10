@@ -449,15 +449,15 @@ function ListingsTab() {
         title: formData.title,
         price: parseFloat(formData.price), // Raw display-currency amount; backend normalizes to USD
         categoryId: formData.categoryId,
+        description: formData.description || null,
+        imageUrl: formData.imageUrl || null, // Allow clearing image by sending null
+        region: formData.region || 'Global',
+        deliveryText: formData.deliveryText || null,
+        regionText: formData.regionText || null,
+        deliveryType: formData.deliveryType,
+        manualStock: formData.deliveryType === 'MANUAL' ? formData.manualStock : 0,
+        warrantyHours: formData.warrantyHours,
       }
-      if (formData.description) payload.description = formData.description
-      if (formData.imageUrl) payload.imageUrl = formData.imageUrl
-      if (formData.region) payload.region = formData.region
-      if (formData.deliveryText) payload.deliveryText = formData.deliveryText
-      if (formData.regionText) payload.regionText = formData.regionText
-      payload.deliveryType = formData.deliveryType
-      payload.manualStock = formData.deliveryType === 'MANUAL' ? formData.manualStock : 0
-      payload.warrantyHours = formData.warrantyHours
 
       if (editing) {
         await api.put(`/products/${editing.id}`, payload)
