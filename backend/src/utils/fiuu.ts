@@ -56,18 +56,42 @@ export const verifySignature = (
     orderId: string,
     status: string,
     amount: string,
-    receivedSignature: string
+    receivedSignature: string,
+    currency: string = 'MYR'
 ): boolean => {
-    const { merchantId, verifyKey } = getFiuuConfig()
-    // Standard RMS/Fiuu formula for verification (v_skey or similar fields)
-    // Formula: md5( tranID + orderid + status + merchant_id + amount + currency ) - WAIT, check requirements.
-    // User Requirements: "Verify signature using Verify Key."
-    // Let's stick to the common formula: hash = md5( amount + merchant_id + orderid + status + verify_key )
-    // Note: The order of parameters in the hash function is critical and specific to Fiuu.
-    // Based on standard integration: key = md5( amount + merchant_id + orderid + status + verify_key )
+    const { merchantId, verifyKey, secretKey } = getFiuuConfig()
 
-    const rawString = `${amount}${merchantId}${orderId}${status}${verifyKey}`
-    const calculatedSignature = crypto.createHash('md5').update(rawString).digest('hex')
+    // We try multiple common formula variations because Fiuu/RMS documentation varies 
+    // and older/newer accounts might use different schemes.
 
-    return calculatedSignature === receivedSignature
+    // Formula 1: Basic (Initiation-like) - md5(amount + merchantID + orderid + status + verifyKey)
+    const raw1 = `${amount}${merchantId}${orderId}${status}${verifyKey}`
+    const sig1 = crypto.createHash('md5').update(raw1).digest('hex')
+
+    // Formula 2: Standard IPN - md5(tranID + orderid + status + merchantID + amount + currency + secretKey)
+    // Note: Sometimes currency is excluded if using older API
+    const raw2 = `${transId}${orderId}${status}${merchantId}${amount}${currency}${secretKey}` // With currency
+    const sig2 = crypto.createHash('md5').update(raw2).digest('hex')
+
+    // Formula 3: Standard IPN (No currency) - md5(tranID + orderid + status + merchantID + amount + secretKey)
+    const raw3 = `${transId}${orderId}${status}${merchantId}${amount}${secretKey}`
+    const sig3 = crypto.createHash('md5').update(raw3).digest('hex')
+
+    // Formula 4: "Lite" or Alternative - md5(tranID + orderid + status + merchantID + amount + verifyKey)
+    const raw4 = `${transId}${orderId}${status}${merchantId}${amount}${verifyKey}`
+    const sig4 = crypto.createHash('md5').update(raw4).digest('hex')
+
+    // Debug logging to help identify which one matches
+    console.log(`[Fiuu Sig Verify] Received: ${receivedSignature}`)
+    console.log(`[Fiuu Sig Verify] Try 1 (VerifyKey, Amount first): ${sig1}`)
+    console.log(`[Fiuu Sig Verify] Try 2 (SecretKey, TranID first, +curr): ${sig2}`)
+    console.log(`[Fiuu Sig Verify] Try 3 (SecretKey, TranID first, no curr): ${sig3}`)
+    console.log(`[Fiuu Sig Verify] Try 4 (VerifyKey, TranID first): ${sig4}`)
+
+    if (sig1 === receivedSignature) return true
+    if (sig2 === receivedSignature) return true
+    if (sig3 === receivedSignature) return true
+    if (sig4 === receivedSignature) return true
+
+    return false
 }

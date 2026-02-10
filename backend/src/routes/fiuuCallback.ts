@@ -14,7 +14,9 @@ router.use(express.urlencoded({ extended: true }))
 router.post('/', async (req, res) => {
     try {
         console.log('--- Fiuu Callback Received ---')
-        console.log('Body:', req.body)
+        console.log('Headers:', JSON.stringify(req.headers, null, 2))
+        console.log('Body:', JSON.stringify(req.body, null, 2))
+        console.log('Query:', JSON.stringify(req.query, null, 2))
 
         const {
             tranID,
@@ -37,33 +39,33 @@ router.post('/', async (req, res) => {
             orderid,
             status,
             amount,
-            skey
+            skey,
+            currency
         )
+
+        console.log(`Fiuu Signature Verification: ${isValid ? 'VALID' : 'INVALID'}`)
+        console.log(`Signature inputs: tranID=${tranID}, orderid=${orderid}, status=${status}, amount=${amount}, skey=${skey}`)
 
         if (!isValid) {
             console.error('Fiuu Callback: Invalid Signature')
-            return res.status(400).send('CBTOKEN: INVALID_SIG') // Return simplified error or ignore
+            return res.status(400).send('CBTOKEN: INVALID_SIG')
         }
 
         // 2. Check Status
-        if (status !== '00') { // '00' is typically success in Fiuu/RMS
+        if (status !== '00') {
             console.log(`Fiuu Payment Failed: ${status} - ${error_desc}`)
-            // We can update order to failed/cancelled if we want, or just ignore.
-            return res.send('CBTOKEN: OK') // Acknowledge receipt even if failed payment
+            return res.send('CBTOKEN: OK')
         }
 
         // 3. Finalize Order
         try {
+            console.log(`Attempting to finalize order: ${orderid}`)
             const result = await orderService.finalizeFiuuOrder(orderid, tranID)
             console.log(`Fiuu Order Finalized: ${orderid}`, result)
         } catch (error: any) {
+            console.error('Fiuu Finalization Error:', error)
             if (error.message && error.message.includes('already processed')) {
                 console.log('Fiuu Order already processed')
-            } else {
-                console.error('Fiuu Finalization Error:', error)
-                // If it's a server error, we might want Fiuu to retry? 
-                // Usually sending anything other than 'CBTOKEN: OK' triggers retry ?
-                // Check docs. Assuming 'CBTOKEN: OK' is the ack.
             }
         }
 
