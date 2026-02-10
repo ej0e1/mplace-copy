@@ -24,9 +24,9 @@ router.post('/initiate', async (req, res) => {
             return res.status(400).json({ error: 'Buyer ID required' })
         }
 
-        // 1. Create Pending Orders
-        // We generate a unique Ref No for this transaction
-        const fiuuRefNo = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+        // FIUU STRICT SPEC: orderid must be ALPHANUMERIC only (no hyphens, no special chars)
+        // Max 32 characters
+        const fiuuRefNo = `ORD${Date.now()}${Math.floor(Math.random() * 1000)}`
 
         // Fiuu requires a float/double amount.
         // We need to calculate total amount first from the items to generate signature.
