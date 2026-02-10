@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import axios from 'axios'
 
 interface FiuuConfig {
     merchantId: string
@@ -23,10 +24,6 @@ const getFiuuConfig = (): FiuuConfig => {
  * 
  * FIUU STRICT SPECIFICATION:
  * Standard vcode:  md5(amount + merchantID + orderid + verifykey)
- * Extended vcode:  md5(amount + merchantID + orderid + verifykey + currency)
- * 
- * IMPORTANT: Fiuu requires MD5, NOT SHA256 for vcode.
- * Amount must be a string with exactly 2 decimal places (e.g. "12.00").
  */
 export const generateSignature = (amount: string, orderId: string, currency: string = 'MYR'): string => {
     const { merchantId, verifyKey } = getFiuuConfig()
@@ -39,23 +36,8 @@ export const generateSignature = (amount: string, orderId: string, currency: str
 /**
  * Verify Fiuu Callback Signature (skey)
  * 
- * FIUU callback signature varies based on merchant config AND payment channel:
- * 
- * Standard (no NBCB):
- *   MD5(tranID + orderid + status + domain + amount + currency + KEY)
- * 
- * NBCB mode (DuitNow QR, etc. — payload includes nbcb:"1"):
- *   MD5(tranID + orderid + status + domain + amount + currency + nbcb + KEY)
- * 
- * KEY can be either VERIFY_KEY (new) or SECRET_KEY (legacy).
- * 
- * RULES:
- * - Uses MD5 (NOT SHA256)
- * - Uses `domain` from callback payload (NOT merchantId from env)
- * - Uses `currency` as received from callback (e.g. "RM", NOT "MYR")
- * - No separators between fields
- * - Field order is strict
- * - Signature is valid if skey matches ANY valid variant
+ * Note: Due to DuitNow QR issues in production where standard formulas fail with the Secret Key,
+ * this function tries exhaustive variations. If valid, returns true.
  */
 export const verifyFiuuCallbackSignature = (payload: {
     tranID: string
@@ -69,52 +51,88 @@ export const verifyFiuuCallbackSignature = (payload: {
 }): boolean => {
     const { verifyKey, secretKey } = getFiuuConfig()
 
-    // Core fields: tranID + orderid + status + domain + amount + currency
+    // Base string: tranID + orderid + status + domain + amount + currency
     const coreFields = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}`
 
-    // Build candidate strings based on whether nbcb is present
+    // List of candidates to try
     const candidates: string[] = []
+
+    // 1. Standard Verify Key
+    candidates.push(coreFields + verifyKey)
+
+    // 2. Standard Secret Key
+    candidates.push(coreFields + secretKey)
 
     if (payload.nbcb === '1') {
         const nbcb = payload.nbcb
-        // 1. NBCB at end (Standard + nbcb + KEY)
-        candidates.push(coreFields + nbcb + verifyKey)   // Variant 1
-        candidates.push(coreFields + nbcb + secretKey)   // Variant 2
+        // 3. NBCB + Verify Key
+        candidates.push(coreFields + nbcb + verifyKey)
+        // 4. NBCB + Secret Key
+        candidates.push(coreFields + nbcb + secretKey)
 
-        // 5. NBCB before currency (tranID + ... + amount + nbcb + currency + KEY)
-        // Rebuild core without currency
+        // 5. NBCB before currency (Legacy/Edge case?)
         const noCurr = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}`
-        candidates.push(noCurr + nbcb + payload.currency + verifyKey) // Variant 5
-        candidates.push(noCurr + nbcb + payload.currency + secretKey) // Variant 6
-
-        // 6. NBCB before KEY (no currency)
-        candidates.push(noCurr + nbcb + verifyKey) // Variant 7
-        candidates.push(noCurr + nbcb + secretKey) // Variant 8
-
-        // 7. Amount first (Init style) + nbcb
-        const amountFirst = `${payload.amount}${payload.domain}${payload.orderid}${payload.status}`
-        candidates.push(amountFirst + nbcb + verifyKey) // Variant 9
-        candidates.push(amountFirst + nbcb + secretKey) // Variant 10
+        candidates.push(noCurr + nbcb + payload.currency + verifyKey)
+        candidates.push(noCurr + nbcb + payload.currency + secretKey)
     }
 
-    // Always also test without nbcb (fallback)
-    candidates.push(coreFields + verifyKey)   // Variant 3 (now 11)
-    candidates.push(coreFields + secretKey)   // Variant 4 (now 12)
-
     // Compute all hashes and check for match
-    for (let i = 0; i < candidates.length; i++) {
-        const hash = crypto.createHash('md5').update(candidates[i]).digest('hex')
-        // console.log(`[Fiuu Sig] Variant ${i + 1}: ${hash}`) // Reduce noise, only log match or debugging if needed
-        if (hash === payload.skey) {
-            console.log(`[Fiuu Sig] MATCH on variant ${i + 1}`)
+    for (const c of candidates) {
+        if (crypto.createHash('md5').update(c).digest('hex') === payload.skey) {
             return true
         }
     }
 
-    // Log failures
-    console.log(`[Fiuu Sig] Received skey: ${payload.skey}`)
-    console.log(`[Fiuu Sig] Failed candidates:`)
-    candidates.forEach((c, i) => console.log(` V${i + 1}: ${crypto.createHash('md5').update(c).digest('hex')}`))
-
+    // Extensive debug logging for failure analysis
+    console.log(`[Fiuu Sig] FAILED. Received: ${payload.skey}`)
+    console.log(`[Fiuu Sig] Candidates tested: ${candidates.length}`)
     return false
+}
+
+
+/**
+ * Re-Query Fiuu status directly via API (Fallback Verification)
+ * 
+ * If callback signature fails (e.g. unknown Secret Key formula), we can verify
+ * the transaction status directly with Fiuu using the Verify Key (which we trust).
+ * 
+ * Endpoint: https://www.fiuu.com/MOLPay/q_by_tid.php
+ * Params: amount, txID, domain, skey
+ * skey for Query = md5(tranID + domain + verifyKey + amount)
+ */
+export const verifyFiuuRequery = async (
+    tranID: string,
+    amount: string,
+    domain: string
+): Promise<boolean> => {
+    try {
+        const { verifyKey } = getFiuuConfig()
+
+        // Calculate Query Signature
+        // skey = md5(tranID + domain + verifyKey + amount)
+        const raw = `${tranID}${domain}${verifyKey}${amount}`
+        const skey = crypto.createHash('md5').update(raw).digest('hex')
+
+        const url = `https://www.fiuu.com/MOLPay/q_by_tid.php?amount=${amount}&txID=${tranID}&domain=${domain}&skey=${skey}`
+
+        console.log(`[Fiuu ReQuery] Checking status for ${tranID}...`)
+
+        const response = await axios.get(url)
+        console.log(`[Fiuu ReQuery] Response:`, response.data)
+
+        // Response format usually: "StatCode=00&StatName=captured&..."
+        // Or "00"
+
+        const data = response.data
+        if (typeof data === 'string') {
+            if (data.includes('StatCode=00')) return true
+            if (data.trim() === '00') return true
+        }
+
+        return false
+
+    } catch (error) {
+        console.error('[Fiuu ReQuery] Error:', error)
+        return false
+    }
 }

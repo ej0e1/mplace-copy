@@ -39,7 +39,7 @@ router.post('/', async (req, res) => {
 
         // 1. Verify Signature using official Fiuu formula:
         //    MD5(tranID + orderid + status + domain + amount + currency + [nbcb] + KEY)
-        const isValid = verifyFiuuCallbackSignature({
+        let isValid = verifyFiuuCallbackSignature({
             tranID,
             orderid,
             status,
@@ -49,6 +49,26 @@ router.post('/', async (req, res) => {
             skey,
             nbcb
         })
+
+        // FALLBACK: If signature fails but status is '00' (Success), verify via API (Re-Query)
+        // This handles cases where Secret Key logic is mismatched for specific channels (e.g. DuitNow QR)
+        if (!isValid && status === '00') {
+            console.warn(`[Fiuu Callback] Signature Verification FAILED. Attempting Re-Query Fallback...`)
+            try {
+                const { verifyFiuuRequery } = require('../utils/fiuu') // Dynamic import to avoid circular dep if any
+                // Verify directly with Fiuu API using Verify Key (Trusted)
+                const isVerifiedOnServer = await verifyFiuuRequery(tranID, amount, domain)
+
+                if (isVerifiedOnServer) {
+                    console.log(`[Fiuu Callback] Re-Query Verified Successfully! Treating as VALID.`)
+                    isValid = true
+                } else {
+                    console.error(`[Fiuu Callback] Re-Query FAILED. Rejection confirmed.`)
+                }
+            } catch (err) {
+                console.error(`[Fiuu Callback] Re-Query Error:`, err)
+            }
+        }
 
         if (!isValid) {
             console.error('[Fiuu Callback] Invalid Signature - rejecting')
