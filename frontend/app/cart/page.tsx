@@ -128,8 +128,14 @@ export default function CartPage() {
 
     // Handle Fiuu return
     if (fiuuReturn === 'return') {
-      // Assume success or processing for now
-      router.replace('/dashboard?tab=library&payment=success')
+      const status = searchParams.get('status')
+      // Fiuu status '00' means success
+      if (status === '00') {
+        router.replace('/dashboard?tab=library&payment=success')
+      } else {
+        setErrorMessage(`Payment failed or cancelled. (Status code: ${status || 'unknown'})`)
+        router.replace('/cart')
+      }
     }
   }, [searchParams])
 
