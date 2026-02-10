@@ -28,7 +28,7 @@ router.get('/buyer', async (req: AuthRequest, res) => {
 
     const totalPurchases = completedOrders.length
     const totalSpent = completedOrders.reduce(
-      (sum, order) => sum + Number(order.totalAmount),
+      (sum, order) => sum + Number(order.totalAmount?.toString() || '0'),
       0
     )
 
@@ -39,7 +39,7 @@ router.get('/buyer', async (req: AuthRequest, res) => {
       (order) => new Date(order.createdAt) >= startOfMonth
     )
     const monthlySpent = monthlyOrders.reduce(
-      (sum, order) => sum + Number(order.totalAmount),
+      (sum, order) => sum + Number(order.totalAmount?.toString() || '0'),
       0
     )
 
@@ -74,7 +74,7 @@ router.get('/buyer', async (req: AuthRequest, res) => {
       monthlySpent,
       recentActivity: recentOrders.map((order) => ({
         id: order.id,
-        amount: Number(order.totalAmount),
+        amount: Number(order.totalAmount?.toString() || '0'),
         status: order.status,
         createdAt: order.createdAt,
         items: order.items.map((item) => ({
@@ -84,9 +84,12 @@ router.get('/buyer', async (req: AuthRequest, res) => {
         seller: order.seller ? `${order.seller.firstName} ${order.seller.lastName}` : 'Unknown Seller',
       })),
     })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Get buyer dashboard error:', error)
-    res.status(500).json({ error: 'Failed to fetch dashboard data' })
+    // Enhanced error logging to help debug on server side
+    if (error.code) console.error('Error Code:', error.code)
+    if (error.meta) console.error('Error Meta:', error.meta)
+    res.status(500).json({ error: 'Failed to fetch dashboard data', details: error.message })
   }
 })
 

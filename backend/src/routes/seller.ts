@@ -135,7 +135,7 @@ router.get('/dashboard', async (req: AuthRequest, res) => {
     })
 
     const totalRevenue = completedOrders.reduce(
-      (sum, order) => sum + Number(order.sellerAmount),
+      (sum, order) => sum + Number(order.sellerAmount?.toString() || '0'),
       0
     )
 
@@ -148,7 +148,7 @@ router.get('/dashboard', async (req: AuthRequest, res) => {
     })
 
     const moneyOnHold = pendingOrders.reduce(
-      (sum, order) => sum + Number(order.sellerAmount),
+      (sum, order) => sum + Number(order.sellerAmount?.toString() || '0'),
       0
     )
 
