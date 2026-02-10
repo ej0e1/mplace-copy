@@ -51,34 +51,45 @@ router.post('/initiate', async (req, res) => {
             0
         ).toFixed(2)
 
-        // 2. Generate Signature
-        // Ensure amount is formatted to 2 decimal places strictly
+        // 2. Generate vcode (Verification Code)
+        // FIUU STRICT SPEC: vcode = md5(amount + merchantID + orderid + verifykey)
+        // Amount MUST be string with exactly 2 decimal places (e.g. "12.00")
         const formattedAmount = parseFloat(totalAmount).toFixed(2)
+        const merchantId = process.env.FIUU_MERCHANT_ID!
         const signature = generateSignature(formattedAmount, fiuuRefNo)
 
-        // 3. Construct Payment Params (Strict Fiuu Naming)
-        // detailed fields: https://github.com/RazerMS/RMS-API-Specification
-        const paymentParams = {
-            merchant_id: process.env.FIUU_MERCHANT_ID,
+        // Construct the backend callback URL
+        // IMPORTANT: callbackurl MUST point to the backend server, NOT the frontend
+        const backendUrl = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace(':3000', ':5000') || process.env.FRONTEND_URL
+
+        // 3. Construct Payment Params
+        // FIUU STRICT NAMING: All parameter names MUST match exact Fiuu field names.
+        // Using camelCase (e.g. merchantId, orderId) will cause "payment info format is not correct" error.
+        // Reference: Fiuu API Specification for Merchant (Hosted Payment Page)
+        const paymentParams: Record<string, string> = {
+            merchant_id: merchantId,
             orderid: fiuuRefNo,
             amount: formattedAmount,
             bill_name: `Order ${fiuuRefNo}`,
-            bill_email: 'buyer@example.com', // In real app, fetch user email
-            bill_mobile: '0123456789', // In real app, fetch user mobile
-            bill_desc: `Payment for ${createdOrders.length} orders`,
+            bill_email: 'buyer@example.com', // TODO: fetch real buyer email
+            bill_mobile: '0123456789',        // TODO: fetch real buyer mobile
+            bill_desc: `Payment for ${createdOrders.length} order`,  // Avoid special chars per Fiuu WAF rules
             country: 'MY',
             vcode: signature,
-            currency: 'MYR', // Or USD depending on config
+            currency: 'MYR',
             returnurl: `${process.env.FRONTEND_URL}/cart?fiuu=return`,
-            callbackurl: `${process.env.FRONTEND_URL}/api/fiuu-callback`
+            callbackurl: `${backendUrl}/api/fiuu/callback`
         }
 
-        // Return parameters to frontend to submit via form or redirect
+        // Debug logging (remove in production)
+        console.log('[Fiuu] Payment params:', JSON.stringify(paymentParams, null, 2))
+        console.log('[Fiuu] vcode raw input:', `${formattedAmount}${merchantId}${fiuuRefNo}[VERIFY_KEY]`)
+
+        // Return parameters to frontend to submit via hidden POST form
+        // IMPORTANT: Fiuu requires HTTP POST via HTML form, NOT GET redirect
         res.json({
-            // Fiuu often uses https://pay.merchant.razer.com/RMS/pay/{MerchantID}/index.php
-            // Let's provide the raw params for the frontend to build the form.
             params: paymentParams,
-            actionUrl: `https://pay.merchant.razer.com/RMS/pay/${process.env.FIUU_MERCHANT_ID}/index.php` // Production URL with Merchant ID
+            actionUrl: `https://pay.merchant.razer.com/RMS/pay/${merchantId}/index.php`
         })
 
     } catch (error: any) {

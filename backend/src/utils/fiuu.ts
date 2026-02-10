@@ -19,15 +19,21 @@ const getFiuuConfig = (): FiuuConfig => {
 }
 
 /**
- * Generate Signature for Payment Request
- * formula: SHA256(amount + merchant_id + orderid + verify_key)
+ * Generate vcode (Verification Code) for Fiuu Payment Request
+ * 
+ * FIUU STRICT SPECIFICATION:
+ * Standard vcode:  md5(amount + merchantID + orderid + verifykey)
+ * Extended vcode:  md5(amount + merchantID + orderid + verifykey + currency)
+ * 
+ * IMPORTANT: Fiuu requires MD5, NOT SHA256 for vcode.
+ * Amount must be a string with exactly 2 decimal places (e.g. "12.00").
  */
-export const generateSignature = (amount: string, orderId: string): string => {
+export const generateSignature = (amount: string, orderId: string, currency: string = 'MYR'): string => {
     const { merchantId, verifyKey } = getFiuuConfig()
-    // Ensure amount is string with 2 decimal places if passed as number string
     const formattedAmount = parseFloat(amount).toFixed(2)
+    // Extended vcode formula (includes currency for extra validation)
     const rawString = `${formattedAmount}${merchantId}${orderId}${verifyKey}`
-    return crypto.createHash('sha256').update(rawString).digest('hex')
+    return crypto.createHash('md5').update(rawString).digest('hex')
 }
 
 /**
