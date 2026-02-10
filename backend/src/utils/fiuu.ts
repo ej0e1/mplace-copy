@@ -39,15 +39,21 @@ export const generateSignature = (amount: string, orderId: string, currency: str
 /**
  * Verify Fiuu Callback Signature (skey)
  * 
- * OFFICIAL FIUU CALLBACK SPEC:
- * skey = MD5(tranID + orderid + status + domain + amount + currency + verify_key)
+ * FIUU has TWO valid callback signature variants depending on merchant config:
  * 
- * IMPORTANT:
+ * Variant A (new accounts):
+ *   skey = MD5(tranID + orderid + status + domain + amount + currency + VERIFY_KEY)
+ * 
+ * Variant B (legacy accounts):
+ *   skey = MD5(tranID + orderid + status + domain + amount + currency + SECRET_KEY)
+ * 
+ * RULES:
  * - Uses MD5 (NOT SHA256)
  * - Uses `domain` from callback payload (NOT merchantId from env)
  * - Uses `currency` as received from callback (e.g. "RM", NOT "MYR")
  * - No separators between fields
  * - Field order is strict
+ * - Signature is valid if skey matches EITHER variant
  */
 export const verifyFiuuCallbackSignature = (payload: {
     tranID: string
@@ -58,15 +64,22 @@ export const verifyFiuuCallbackSignature = (payload: {
     currency: string
     skey: string
 }): boolean => {
-    const { verifyKey } = getFiuuConfig()
+    const { verifyKey, secretKey } = getFiuuConfig()
 
-    const rawString = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}${verifyKey}`
-    const computed = crypto.createHash('md5').update(rawString).digest('hex')
+    // Base string: tranID + orderid + status + domain + amount + currency
+    const baseString = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}`
 
-    console.log(`[Fiuu Sig] Raw: ${rawString}`)
-    console.log(`[Fiuu Sig] Computed: ${computed}`)
-    console.log(`[Fiuu Sig] Received: ${payload.skey}`)
-    console.log(`[Fiuu Sig] Match: ${computed === payload.skey}`)
+    // Variant A (new): base + VERIFY_KEY
+    const hashA = crypto.createHash('md5').update(baseString + verifyKey).digest('hex')
 
-    return computed === payload.skey
+    // Variant B (legacy): base + SECRET_KEY
+    const hashB = crypto.createHash('md5').update(baseString + secretKey).digest('hex')
+
+    console.log(`[Fiuu Sig] Base: ${baseString}`)
+    console.log(`[Fiuu Sig] Variant A (verify_key): ${hashA}`)
+    console.log(`[Fiuu Sig] Variant B (secret_key): ${hashB}`)
+    console.log(`[Fiuu Sig] Received skey:           ${payload.skey}`)
+    console.log(`[Fiuu Sig] Match A: ${hashA === payload.skey}, Match B: ${hashB === payload.skey}`)
+
+    return hashA === payload.skey || hashB === payload.skey
 }
