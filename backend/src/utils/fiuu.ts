@@ -39,13 +39,15 @@ export const generateSignature = (amount: string, orderId: string, currency: str
 /**
  * Verify Fiuu Callback Signature (skey)
  * 
- * FIUU has TWO valid callback signature variants depending on merchant config:
+ * FIUU callback signature varies based on merchant config AND payment channel:
  * 
- * Variant A (new accounts):
- *   skey = MD5(tranID + orderid + status + domain + amount + currency + VERIFY_KEY)
+ * Standard (no NBCB):
+ *   MD5(tranID + orderid + status + domain + amount + currency + KEY)
  * 
- * Variant B (legacy accounts):
- *   skey = MD5(tranID + orderid + status + domain + amount + currency + SECRET_KEY)
+ * NBCB mode (DuitNow QR, etc. — payload includes nbcb:"1"):
+ *   MD5(tranID + orderid + status + domain + amount + currency + nbcb + KEY)
+ * 
+ * KEY can be either VERIFY_KEY (new) or SECRET_KEY (legacy).
  * 
  * RULES:
  * - Uses MD5 (NOT SHA256)
@@ -53,7 +55,7 @@ export const generateSignature = (amount: string, orderId: string, currency: str
  * - Uses `currency` as received from callback (e.g. "RM", NOT "MYR")
  * - No separators between fields
  * - Field order is strict
- * - Signature is valid if skey matches EITHER variant
+ * - Signature is valid if skey matches ANY valid variant
  */
 export const verifyFiuuCallbackSignature = (payload: {
     tranID: string
@@ -63,23 +65,36 @@ export const verifyFiuuCallbackSignature = (payload: {
     amount: string
     currency: string
     skey: string
+    nbcb?: string
 }): boolean => {
     const { verifyKey, secretKey } = getFiuuConfig()
 
-    // Base string: tranID + orderid + status + domain + amount + currency
-    const baseString = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}`
+    // Core fields: tranID + orderid + status + domain + amount + currency
+    const coreFields = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}`
 
-    // Variant A (new): base + VERIFY_KEY
-    const hashA = crypto.createHash('md5').update(baseString + verifyKey).digest('hex')
+    // Build candidate strings based on whether nbcb is present
+    const candidates: string[] = []
 
-    // Variant B (legacy): base + SECRET_KEY
-    const hashB = crypto.createHash('md5').update(baseString + secretKey).digest('hex')
+    if (payload.nbcb === '1') {
+        // NBCB mode: core + nbcb + KEY
+        candidates.push(coreFields + payload.nbcb + verifyKey)   // NBCB + verify_key
+        candidates.push(coreFields + payload.nbcb + secretKey)   // NBCB + secret_key
+    }
+    // Always also test without nbcb (fallback)
+    candidates.push(coreFields + verifyKey)   // Standard + verify_key
+    candidates.push(coreFields + secretKey)   // Standard + secret_key
 
-    console.log(`[Fiuu Sig] Base: ${baseString}`)
-    console.log(`[Fiuu Sig] Variant A (verify_key): ${hashA}`)
-    console.log(`[Fiuu Sig] Variant B (secret_key): ${hashB}`)
-    console.log(`[Fiuu Sig] Received skey:           ${payload.skey}`)
-    console.log(`[Fiuu Sig] Match A: ${hashA === payload.skey}, Match B: ${hashB === payload.skey}`)
+    // Compute all hashes and check for match
+    for (let i = 0; i < candidates.length; i++) {
+        const hash = crypto.createHash('md5').update(candidates[i]).digest('hex')
+        console.log(`[Fiuu Sig] Variant ${i + 1}: ${hash}`)
+        if (hash === payload.skey) {
+            console.log(`[Fiuu Sig] MATCH on variant ${i + 1}`)
+            return true
+        }
+    }
 
-    return hashA === payload.skey || hashB === payload.skey
+    console.log(`[Fiuu Sig] Received skey: ${payload.skey}`)
+    console.log(`[Fiuu Sig] No variant matched`)
+    return false
 }

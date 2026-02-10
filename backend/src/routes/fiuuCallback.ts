@@ -33,11 +33,12 @@ router.post('/', async (req, res) => {
             skey,
             error_code,
             error_desc,
-            channel
+            channel,
+            nbcb
         } = req.body
 
         // 1. Verify Signature using official Fiuu formula:
-        //    MD5(tranID + orderid + status + domain + amount + currency + verify_key)
+        //    MD5(tranID + orderid + status + domain + amount + currency + [nbcb] + KEY)
         const isValid = verifyFiuuCallbackSignature({
             tranID,
             orderid,
@@ -45,7 +46,8 @@ router.post('/', async (req, res) => {
             domain,
             amount,
             currency,
-            skey
+            skey,
+            nbcb
         })
 
         if (!isValid) {
