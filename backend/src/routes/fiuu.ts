@@ -67,7 +67,7 @@ router.post('/initiate', async (req, res) => {
             vcode: signature,
             currency: 'MYR', // Or USD depending on config
             returnurl: `${process.env.FRONTEND_URL}/cart?fiuu=return`,
-            callbackurl: `${process.env.FRONTEND_URL}/api/fiuu/callback` // Note: backend URL via proxy or direct
+            callbackurl: `${process.env.FRONTEND_URL}/api/fiuu-callback` // Note: backend URL via proxy or direct
         }
 
         // Return parameters to frontend to submit via form or redirect
