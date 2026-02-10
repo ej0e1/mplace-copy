@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '../generated/client'
+import { PrismaClient, Prisma } from '@prisma/client'
 
 /**
  * Assigns digital keys to an order item atomically using row locking.
