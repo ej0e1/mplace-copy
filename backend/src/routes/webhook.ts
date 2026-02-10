@@ -3,12 +3,15 @@ import Stripe from 'stripe'
 import { prisma } from '../utils/prisma'
 import { orderService } from '../services/orderService'
 import { normalizeToUSD, fromSmallestUnit } from '../utils/exchangeRates'
+import { getGatewayCredentials } from '../utils/gatewayCredentials'
 
 const router = express.Router()
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-    apiVersion: '2023-10-16',
-})
+async function getStripeClient(): Promise<Stripe> {
+    const creds = await getGatewayCredentials('stripe')
+    const secretKey = creds.secretKey || process.env.STRIPE_SECRET_KEY || ''
+    return new Stripe(secretKey, { apiVersion: '2023-10-16' })
+}
 
 // Stripe webhook (no rate limiting or sanitization - Stripe handles security)
 // This route MUST be mounted before global express.json() middleware
@@ -18,7 +21,8 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
     let event: Stripe.Event
 
     try {
-        event = stripe.webhooks.constructEvent(
+        const stripeClient = await getStripeClient()
+        event = stripeClient.webhooks.constructEvent(
             req.body,
             sig,
             process.env.STRIPE_WEBHOOK_SECRET!

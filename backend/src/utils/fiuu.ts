@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import axios from 'axios'
+import { getGatewayCredentials } from './gatewayCredentials'
 
 interface FiuuConfig {
     merchantId: string
@@ -7,13 +8,15 @@ interface FiuuConfig {
     secretKey: string
 }
 
-const getFiuuConfig = (): FiuuConfig => {
-    const merchantId = process.env.FIUU_MERCHANT_ID
-    const verifyKey = process.env.FIUU_VERIFY_KEY
-    const secretKey = process.env.FIUU_SECRET_KEY
+const getFiuuConfig = async (): Promise<FiuuConfig> => {
+    const creds = await getGatewayCredentials('fiuu')
+
+    const merchantId = creds.merchantId || process.env.FIUU_MERCHANT_ID || ''
+    const verifyKey = creds.verifyKey || process.env.FIUU_VERIFY_KEY || ''
+    const secretKey = creds.secretKey || process.env.FIUU_SECRET_KEY || ''
 
     if (!merchantId || !verifyKey || !secretKey) {
-        throw new Error('Missing Fiuu configuration. Please check FIUU_MERCHANT_ID, FIUU_VERIFY_KEY, and FIUU_SECRET_KEY in .env')
+        throw new Error('Missing Fiuu configuration. Please check FIUU_MERCHANT_ID, FIUU_VERIFY_KEY, and FIUU_SECRET_KEY in .env or admin panel')
     }
 
     return { merchantId, verifyKey, secretKey }
@@ -25,8 +28,8 @@ const getFiuuConfig = (): FiuuConfig => {
  * FIUU STRICT SPECIFICATION:
  * Standard vcode:  md5(amount + merchantID + orderid + verifykey)
  */
-export const generateSignature = (amount: string, orderId: string, currency: string = 'MYR'): string => {
-    const { merchantId, verifyKey } = getFiuuConfig()
+export const generateSignature = async (amount: string, orderId: string, currency: string = 'MYR'): Promise<string> => {
+    const { merchantId, verifyKey } = await getFiuuConfig()
     const formattedAmount = parseFloat(amount).toFixed(2)
     // Extended vcode formula (includes currency for extra validation)
     const rawString = `${formattedAmount}${merchantId}${orderId}${verifyKey}`
@@ -39,7 +42,7 @@ export const generateSignature = (amount: string, orderId: string, currency: str
  * Note: Due to DuitNow QR issues in production where standard formulas fail with the Secret Key,
  * this function tries exhaustive variations. If valid, returns true.
  */
-export const verifyFiuuCallbackSignature = (payload: {
+export const verifyFiuuCallbackSignature = async (payload: {
     tranID: string
     orderid: string
     status: string
@@ -48,8 +51,8 @@ export const verifyFiuuCallbackSignature = (payload: {
     currency: string
     skey: string
     nbcb?: string
-}): boolean => {
-    const { verifyKey, secretKey } = getFiuuConfig()
+}): Promise<boolean> => {
+    const { verifyKey, secretKey } = await getFiuuConfig()
 
     // Base string: tranID + orderid + status + domain + amount + currency
     const coreFields = `${payload.tranID}${payload.orderid}${payload.status}${payload.domain}${payload.amount}${payload.currency}`
@@ -106,7 +109,7 @@ export const verifyFiuuRequery = async (
     domain: string
 ): Promise<boolean> => {
     try {
-        const { verifyKey } = getFiuuConfig()
+        const { verifyKey } = await getFiuuConfig()
 
         // Calculate Query Signature
         // skey = md5(tranID + domain + verifyKey + amount)

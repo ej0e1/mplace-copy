@@ -7,12 +7,15 @@ import { sanitizeInput } from '../middleware/security'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
 import { orderService } from '../services/orderService'
 import { convertForStripe, normalizeToUSD, toSmallestUnit, fromSmallestUnit } from '../utils/exchangeRates'
+import { getGatewayCredentials } from '../utils/gatewayCredentials'
 
 const router = express.Router()
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2023-10-16',
-})
+async function getStripeClient(): Promise<Stripe> {
+  const creds = await getGatewayCredentials('stripe')
+  const secretKey = creds.secretKey || process.env.STRIPE_SECRET_KEY || ''
+  return new Stripe(secretKey, { apiVersion: '2023-10-16' })
+}
 
 // Create checkout session for adding funds
 router.post(
@@ -35,7 +38,8 @@ router.post(
       // Amount from frontend is in platform (display) currency
       const amountInSmallestUnit = toSmallestUnit(parseFloat(amount), platformCurrency)
 
-      const session = await stripe.checkout.sessions.create({
+      const stripeClient = await getStripeClient()
+      const session = await stripeClient.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: [
           {
@@ -108,7 +112,8 @@ router.post(
       // Convert USD total to platform currency for Stripe
       const amountInCents = await convertForStripe(totalUSD, platformCurrency)
 
-      const session = await stripe.checkout.sessions.create({
+      const stripeClient = await getStripeClient()
+      const session = await stripeClient.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: [
           {

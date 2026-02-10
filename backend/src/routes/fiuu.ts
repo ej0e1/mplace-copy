@@ -3,6 +3,7 @@ import { orderService } from '../services/orderService'
 import { generateSignature } from '../utils/fiuu'
 import { prisma } from '../utils/prisma'
 import { convertCurrency } from '../utils/exchangeRates'
+import { getGatewayCredentials } from '../utils/gatewayCredentials'
 
 const router = express.Router()
 
@@ -81,8 +82,9 @@ router.post('/initiate', async (req, res) => {
         // FIUU STRICT SPEC: vcode = md5(amount + merchantID + orderid + verifykey)
         // Amount MUST be string with exactly 2 decimal places (e.g. "12.00")
         const formattedAmount = totalInPlatformCurrency.toFixed(2)
-        const merchantId = process.env.FIUU_MERCHANT_ID!
-        const signature = generateSignature(formattedAmount, fiuuRefNo)
+        const fiuuCreds = await getGatewayCredentials('fiuu')
+        const merchantId = fiuuCreds.merchantId || process.env.FIUU_MERCHANT_ID || ''
+        const signature = await generateSignature(formattedAmount, fiuuRefNo)
 
         // Construct the backend callback URL
         // IMPORTANT: callbackurl MUST point to the backend server, NOT the frontend

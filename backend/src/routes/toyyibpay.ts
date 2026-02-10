@@ -4,19 +4,9 @@ import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { orderService } from '../services/orderService'
+import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
 
 const router = express.Router()
-
-// ToyyibPay API configuration
-const TOYYIBPAY_SECRET_KEY = process.env.TOYYIBPAY_SECRET_KEY || ''
-const TOYYIBPAY_CATEGORY_CODE = process.env.TOYYIBPAY_CATEGORY_CODE || ''
-const TOYYIBPAY_SANDBOX = process.env.TOYYIBPAY_SANDBOX === 'true'
-const TOYYIBPAY_API_URL = TOYYIBPAY_SANDBOX
-    ? 'https://dev.toyyibpay.com/index.php/api'
-    : 'https://toyyibpay.com/index.php/api'
-const TOYYIBPAY_PAYMENT_URL = TOYYIBPAY_SANDBOX
-    ? 'https://dev.toyyibpay.com'
-    : 'https://toyyibpay.com'
 
 // Simple USD to MYR conversion (in production, use real exchange rate API)
 // ToyyibPay amounts are in MYR cents
@@ -49,7 +39,22 @@ router.post(
                 return res.status(400).json({ errors: errors.array() })
             }
 
-            if (!TOYYIBPAY_SECRET_KEY || !TOYYIBPAY_CATEGORY_CODE) {
+            // Resolve credentials from DB first, env fallback
+            const creds = await getGatewayCredentials('toyyibpay')
+            const toyyibpaySecretKey = creds.secretKey || ''
+            const toyyibpayCategoryCode = creds.categoryCode || ''
+
+            // Resolve environment (sandbox/production) from DB
+            const environment = await getGatewayEnvironment('toyyibpay')
+            const isSandbox = environment === 'sandbox'
+            const apiUrl = isSandbox
+                ? 'https://dev.toyyibpay.com/index.php/api'
+                : 'https://toyyibpay.com/index.php/api'
+            const paymentUrl = isSandbox
+                ? 'https://dev.toyyibpay.com'
+                : 'https://toyyibpay.com'
+
+            if (!toyyibpaySecretKey || !toyyibpayCategoryCode) {
                 return res.status(500).json({ error: 'ToyyibPay not configured' })
             }
 
@@ -91,8 +96,8 @@ router.post(
 
             // Prepare ToyyibPay bill data
             const billData = new URLSearchParams({
-                userSecretKey: TOYYIBPAY_SECRET_KEY,
-                categoryCode: TOYYIBPAY_CATEGORY_CODE,
+                userSecretKey: toyyibpaySecretKey,
+                categoryCode: toyyibpayCategoryCode,
                 billName: 'Marketplace Purchase',
                 billDescription: `Order with ${items.length} item(s)`,
                 billPriceSetting: '1', // Fixed amount
@@ -113,9 +118,9 @@ router.post(
             })
 
             // Create bill via ToyyibPay API
-            console.log(`Sending request to ToyyibPay: ${TOYYIBPAY_API_URL}/createBill`)
+            console.log(`Sending request to ToyyibPay: ${apiUrl}/createBill`)
 
-            const response = await fetch(`${TOYYIBPAY_API_URL}/createBill`, {
+            const response = await fetch(`${apiUrl}/createBill`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
@@ -181,7 +186,7 @@ router.post(
             // Return payment URL
             res.json({
                 billCode,
-                paymentUrl: `${TOYYIBPAY_PAYMENT_URL}/${billCode}`,
+                paymentUrl: `${paymentUrl}/${billCode}`,
                 externalRef,
             })
 
