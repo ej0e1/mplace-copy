@@ -374,7 +374,7 @@ function ListingsTab() {
     regionText: '',
     deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
     manualStock: 0,
-    warrantyHours: 24,
+    warrantyDays: 1,
   })
 
 
@@ -456,7 +456,7 @@ function ListingsTab() {
         regionText: formData.regionText || null,
         deliveryType: formData.deliveryType,
         manualStock: formData.deliveryType === 'MANUAL' ? formData.manualStock : 0,
-        warrantyHours: formData.warrantyHours,
+        warrantyHours: (formData.warrantyDays || 0) * 24,
       }
 
       if (editing) {
@@ -485,7 +485,7 @@ function ListingsTab() {
       regionText: '',
       deliveryType: 'AUTO',
       manualStock: 0,
-      warrantyHours: 24,
+      warrantyDays: 1,
     })
   }
 
@@ -510,7 +510,7 @@ function ListingsTab() {
       regionText: product.regionText || '',
       deliveryType: product.deliveryType || 'AUTO',
       manualStock: product.manualStock || 0,
-      warrantyHours: product.warrantyHours || 24,
+      warrantyDays: Math.floor((product.warrantyHours || 0) / 24),
     })
     setShowForm(true)
   }
@@ -693,16 +693,25 @@ function ListingsTab() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">
-                Warranty Duration (Hours)
+                Warranty Duration (Days)
               </label>
-              <input
-                type="number"
-                min="0"
-                value={formData.warrantyHours}
-                onChange={(e) => setFormData({ ...formData, warrantyHours: parseInt(e.target.value) })}
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              />
-              <p className="text-xs text-gray-500 mt-1">Default is 24 hours. Set 0 for no warranty.</p>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={formData.warrantyDays}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value)
+                    setFormData({ ...formData, warrantyDays: isNaN(val) ? 0 : val })
+                  }}
+                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white pr-16"
+                />
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm pointer-events-none">
+                  days
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Default is 1 day. Set to 0 for no warranty.</p>
             </div>
             <div className="glass rounded-xl p-4 border border-card-border bg-purple-900/10">
               <p className="text-sm text-gray-400">
