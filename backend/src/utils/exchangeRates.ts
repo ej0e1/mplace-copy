@@ -127,6 +127,7 @@ export async function normalizeToUSD(amount: number, fromCurrency: string): Prom
     console.warn(`Exchange rate for ${fromCurrency} not found, using raw amount`)
     return amount
   }
+  // Return precise float. DB Decimal(16, 8) will handle the storage precision.
   return amount / rate
 }
 

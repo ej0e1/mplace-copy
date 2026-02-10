@@ -138,7 +138,7 @@ model CartItem {
 model Wallet {
   id        String   @id @default(cuid())
   userId    String   @unique @map("user_id")
-  balance   Decimal  @default(0) @db.Decimal(10, 2)
+  balance   Decimal  @default(0) @db.Decimal(16, 8)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -167,7 +167,7 @@ model Product {
   id          String    @id @default(cuid())
   title       String
   description String?
-  price       Decimal   @db.Decimal(10, 2)
+  price       Decimal   @db.Decimal(16, 8)
   stock       Int       @default(0)
   warrantyHours Int     @default(24) @map("warranty_hours") // Warranty duration in hours
   imageUrl    String?   @map("image_url")
@@ -221,9 +221,9 @@ model Order {
   sellerId      String      @map("seller_id")
   status        OrderStatus @default(pending)
   isViewedByAdmin Boolean   @default(false) @map("is_viewed_by_admin") // For admin "New Order" notifications
-  totalAmount   Decimal     @map("total_amount") @db.Decimal(10, 2)
-  platformFee   Decimal     @map("platform_fee") @db.Decimal(10, 2)
-  sellerAmount  Decimal     @map("seller_amount") @db.Decimal(10, 2)
+  totalAmount   Decimal     @map("total_amount") @db.Decimal(16, 8)
+  platformFee   Decimal     @map("platform_fee") @db.Decimal(16, 8)
+  sellerAmount  Decimal     @map("seller_amount") @db.Decimal(16, 8)
   paymentMethod String?     @map("payment_method")
   stripePaymentId String?   @map("stripe_payment_id")
   toyyibpayBillCode String? @map("toyyibpay_bill_code")
@@ -254,7 +254,7 @@ model OrderItem {
   orderId   String   @map("order_id")
   productId String   @map("product_id")
   quantity  Int
-  price     Decimal  @db.Decimal(10, 2)
+  price     Decimal  @db.Decimal(16, 8)
   warrantyHours Int     @default(24) @map("warranty_hours")
   deliveryContent String? @map("delivery_content")
   createdAt DateTime @default(now()) @map("created_at")
@@ -275,7 +275,7 @@ model Transaction {
   walletId    String          @map("wallet_id")
   orderId     String?         @map("order_id")
   type        TransactionType
-  amount      Decimal         @db.Decimal(10, 2)
+  amount      Decimal         @db.Decimal(16, 8)
   description String?
   stripePaymentId String?     @map("stripe_payment_id")
   toyyibpayBillCode String?   @map("toyyibpay_bill_code")
@@ -298,7 +298,7 @@ model Transaction {
 model Payout {
   id            String   @id @default(cuid())
   sellerId      String   @map("seller_id")
-  amount        Decimal  @db.Decimal(10, 2)
+  amount        Decimal  @db.Decimal(16, 8)
   status        String   @default("pending")
   stripePayoutId String? @map("stripe_payout_id")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -314,7 +314,7 @@ model Payout {
 model Withdrawal {
   id            String           @id @default(cuid())
   userId        String           @map("user_id")
-  amount        Decimal          @db.Decimal(10, 2)
+  amount        Decimal          @db.Decimal(16, 8)
   status        WithdrawalStatus @default(pending)
   stripePayoutId String?         @map("stripe_payout_id")
   bankSnapshot  String?         @map("bank_snapshot") // JSON snapshot of bank details at time of request
