@@ -28,19 +28,18 @@ export function middleware(request: NextRequest) {
     // Redirect logic removed to prevent race conditions with client-side auth state
     // Auth checks will be handled at the page level for a smoother experience
 
-    // Fix for "Missing 'origin' header" error with Server Actions behind Cloudflare/Railway
-    // Server Actions require an Origin header for CSRF protection. 
-    // Proxies sometimes strip it, so we manually set it from the Host or X-Forwarded-Host.
     const requestHeaders = new Headers(request.headers)
-    const origin = requestHeaders.get('origin')
 
-    if (!origin) {
-        // Use 'x-forwarded-host' if available (behind proxy), otherwise 'host'
-        const host = requestHeaders.get('x-forwarded-host') || requestHeaders.get('host')
-        const protocol = requestHeaders.get('x-forwarded-proto') || 'https'
-
-        if (host) {
-            requestHeaders.set('origin', `${protocol}://${host}`)
+    // Fix for "Missing 'origin' header" error with Server Actions behind Cloudflare/Railway
+    // ONLY apply this if it's actually a Server Action request (has next-action header)
+    if (requestHeaders.has('next-action')) {
+        const origin = requestHeaders.get('origin')
+        if (!origin) {
+            const host = requestHeaders.get('x-forwarded-host') || requestHeaders.get('host')
+            const protocol = requestHeaders.get('x-forwarded-proto') || 'https'
+            if (host) {
+                requestHeaders.set('origin', `${protocol}://${host}`)
+            }
         }
     }
 

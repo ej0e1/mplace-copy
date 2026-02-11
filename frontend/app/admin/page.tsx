@@ -18,7 +18,7 @@ import PendingActions from './components/PendingActions'
 import SystemHealth from './components/SystemHealth'
 import QuickActions from './components/QuickActions'
 
-export const dynamic = 'force-dynamic'
+// export const dynamic = 'force-dynamic'
 
 interface DashboardData {
   stats: {

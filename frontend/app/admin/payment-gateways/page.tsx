@@ -11,7 +11,7 @@ import {
     EyeSlashIcon,
 } from '@heroicons/react/24/outline'
 
-export const dynamic = 'force-dynamic'
+// export const dynamic = 'force-dynamic'
 
 interface CredentialField {
     key: string
@@ -172,8 +172,8 @@ export default function PaymentGatewaysPage() {
                         <div
                             key={gw.gatewayName}
                             className={`glass rounded-2xl border transition-all ${gw.enabled
-                                    ? 'border-purple-500/40 shadow-lg shadow-purple-500/5'
-                                    : 'border-card-border opacity-80'
+                                ? 'border-purple-500/40 shadow-lg shadow-purple-500/5'
+                                : 'border-card-border opacity-80'
                                 }`}
                         >
                             {/* Card Header */}
@@ -219,10 +219,10 @@ export default function PaymentGatewaysPage() {
                                                 key={env}
                                                 onClick={() => handleEnvironmentChange(gw.gatewayName, env)}
                                                 className={`px-4 py-2 rounded-lg text-sm font-medium border transition-all capitalize ${gw.environment === env
-                                                        ? env === 'production'
-                                                            ? 'bg-red-500/20 border-red-500/40 text-red-400'
-                                                            : 'bg-purple-500/20 border-purple-500/40 text-purple-400'
-                                                        : 'bg-white/5 border-card-border text-gray-400 hover:border-gray-500'
+                                                    ? env === 'production'
+                                                        ? 'bg-red-500/20 border-red-500/40 text-red-400'
+                                                        : 'bg-purple-500/20 border-purple-500/40 text-purple-400'
+                                                    : 'bg-white/5 border-card-border text-gray-400 hover:border-gray-500'
                                                     }`}
                                             >
                                                 {env === 'production' && '🔴 '}
@@ -292,8 +292,8 @@ export default function PaymentGatewaysPage() {
                                         onClick={() => handleSaveCredentials(gw.gatewayName)}
                                         disabled={saving === gw.gatewayName || !isEdited}
                                         className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${isEdited
-                                                ? 'bg-purple-600 hover:bg-purple-700 text-white'
-                                                : 'bg-white/5 text-gray-500 cursor-not-allowed'
+                                            ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                                            : 'bg-white/5 text-gray-500 cursor-not-allowed'
                                             }`}
                                     >
                                         {saving === gw.gatewayName ? 'Saving...' : 'Save Credentials'}

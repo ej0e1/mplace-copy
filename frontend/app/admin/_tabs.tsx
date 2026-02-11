@@ -15,8 +15,8 @@ function getTimeAgo(date: Date | string) {
   return 'just now';
 }
 
-// Force dynamic rendering to prevent caching of admin panel data (security critical)
-export const dynamic = 'force-dynamic'
+// Force dynamic rendering - this should be in a server component (page.tsx) or ignored in 'use client'
+// export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import axios from 'axios'
@@ -503,6 +503,7 @@ export function UsersTab() {
                     </span>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => handleToggleSeller(user.id, user.isSeller)}
                       className={`px-3 sm:px-4 py-2 rounded-lg transition-all text-xs sm:text-sm whitespace-nowrap ${user.isSeller ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30' : 'bg-white/5 hover:bg-white/10 border border-card-border'
                         }`}
@@ -517,6 +518,7 @@ export function UsersTab() {
               {(!user.isAdmin || (user.isAdmin && currentUser && user.id === currentUser.id)) && (
                 <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-purple-900/50">
                   <button
+                    type="button"
                     onClick={() => {
                       setEditingUser(editingUser === user.id ? null : user.id)
                       setEditForm({ email: user.email, password: '', isAdmin: user.isAdmin || false })
@@ -528,6 +530,7 @@ export function UsersTab() {
                   {/* Don't allow admins to ban themselves */}
                   {!(user.isAdmin && currentUser && user.id === currentUser.id) && (
                     <button
+                      type="button"
                       onClick={() => handleBanUser(user.id)}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${user.isBanned
                         ? 'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30'
@@ -585,6 +588,7 @@ export function UsersTab() {
                       </div>
                     )}
                     <button
+                      type="button"
                       onClick={() => handleSaveEdit(user.id)}
                       className="px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg text-sm font-medium transition-all"
                     >
@@ -649,6 +653,7 @@ export function CategoriesTab() {
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold">Categories</h2>
         <button
+          type="button"
           onClick={() => setShowForm(true)}
           className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all"
         >
@@ -721,6 +726,7 @@ export function CategoriesTab() {
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => handleDelete(cat.id)}
                 className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30"
               >
@@ -892,6 +898,7 @@ export function OrdersTab() {
                     <div className="flex items-center gap-3 mb-2">
                       <p className="font-semibold text-lg font-mono">#{order.id}</p>
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation()
                           navigator.clipboard.writeText(order.id)
@@ -1008,6 +1015,7 @@ export function OrdersTab() {
                           <p className="text-xs text-gray-500">Query the gateway directly to verify current status.</p>
                         </div>
                         <button
+                          type="button"
                           onClick={() => handleRecheckPayment(order.id)}
                           disabled={rechecking === order.id}
                           className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg text-xs font-medium transition-all flex items-center gap-2"
@@ -2328,14 +2336,16 @@ export function ProductsTab() {
                 {product.isDeleted ? (
                   <>
                     <button
+                      type="button"
                       onClick={() => handleRestore(product)}
                       className="flex-1 py-2 bg-green-500/10 hover:bg-green-500/20 text-green-500 rounded-lg text-sm font-bold transition-all border border-green-500/20"
                     >
                       Restore
                     </button>
                     <button
+                      type="button"
                       onClick={() => handlePermanentDelete(product)}
-                      className="flex-1 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-lg text-sm font-bold transition-all border border-red-500/20"
+                      className="flex-1 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-lg text-sm font-bold transition-all border border-red-500/30"
                     >
                       Delete Forever
                     </button>
@@ -2343,6 +2353,7 @@ export function ProductsTab() {
                 ) : (
                   <>
                     <button
+                      type="button"
                       onClick={() => handleArchive(product)}
                       className="flex-1 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg text-sm font-bold transition-all border border-card-border"
                     >

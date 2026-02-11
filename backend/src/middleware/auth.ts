@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 
-export type AuthRequest = Request
+export interface AuthRequest extends Request {
+  userId?: string
+  isSeller?: boolean
+  isAdmin?: boolean
+}
 
 
 export const authenticate = (
