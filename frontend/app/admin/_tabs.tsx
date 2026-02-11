@@ -1,5 +1,20 @@
 ﻿'use client'
 
+// Helper for order age
+function getTimeAgo(date: Date | string) {
+  const now = new Date();
+  const past = new Date(date);
+  const diffInMs = now.getTime() - past.getTime();
+  const diffInMins = Math.floor(diffInMs / (1000 * 60));
+  const diffInHours = Math.floor(diffInMins / 60);
+  const diffInDays = Math.floor(diffInHours / 24);
+
+  if (diffInDays > 0) return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+  if (diffInHours > 0) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+  if (diffInMins > 0) return `${diffInMins} min${diffInMins > 1 ? 's' : ''} ago`;
+  return 'just now';
+}
+
 // Force dynamic rendering to prevent caching of admin panel data (security critical)
 export const dynamic = 'force-dynamic'
 
@@ -727,7 +742,10 @@ export function OrdersTab() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [gatewayFilter, setGatewayFilter] = useState('all')
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null)
+  const [rechecking, setRechecking] = useState<string | null>(null)
+  const [recheckResult, setRecheckResult] = useState<any>(null)
 
   useEffect(() => {
     fetchOrders()
@@ -747,6 +765,7 @@ export function OrdersTab() {
   // Filter orders based on search and status
   const filteredOrders = orders.filter((order) => {
     const matchesStatus = statusFilter === 'all' || order.status === statusFilter
+    const matchesGateway = gatewayFilter === 'all' || order.paymentMethod === gatewayFilter
 
     if (!searchQuery.trim()) return matchesStatus
 
@@ -763,11 +782,27 @@ export function OrdersTab() {
       sellerName.includes(query) ||
       sellerEmail.includes(query)
 
-    return matchesStatus && matchesSearch
+    return matchesStatus && matchesGateway && matchesSearch
   })
 
-  // Get unique statuses for filter
+  // Recheck payment status (read only)
+  const handleRecheckPayment = async (orderId: string) => {
+    setRechecking(orderId)
+    setRecheckResult(null)
+    try {
+      const res = await api.get(`/admin/orders/${orderId}/recheck-payment`)
+      setRecheckResult(res.data)
+      snackbar.success('Gateway status fetched')
+    } catch (err: any) {
+      snackbar.error(err.response?.data?.error || 'Recheck failed')
+    } finally {
+      setRechecking(null)
+    }
+  }
+
+  // Get unique statuses and gateways for filter
   const statuses = ['all', ...Array.from(new Set(orders.map(o => o.status)))]
+  const gateways = ['all', 'wallet', 'stripe', 'toyyibpay', 'fiuu']
 
   // Calculate stats
   const totalRevenue = filteredOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
@@ -815,6 +850,17 @@ export function OrdersTab() {
           {statuses.map((status) => (
             <option key={status} value={status} className="bg-gray-900">
               {status === 'all' ? 'All Statuses' : status.charAt(0).toUpperCase() + status.slice(1)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={gatewayFilter}
+          onChange={(e) => setGatewayFilter(e.target.value)}
+          className="px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+        >
+          {gateways.map((gw) => (
+            <option key={gw} value={gw} className="bg-gray-900">
+              {gw === 'all' ? 'All Gateways' : gw.charAt(0).toUpperCase() + gw.slice(1)}
             </option>
           ))}
         </select>
@@ -869,7 +915,7 @@ export function OrdersTab() {
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 mt-2">
-                      {new Date(order.createdAt).toLocaleString()} ΓÇó {order.paymentMethod || 'wallet'}
+                      {new Date(order.createdAt).toLocaleString()} ({getTimeAgo(order.createdAt)}) ΓÇó {order.paymentMethod || 'wallet'}
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
@@ -878,11 +924,12 @@ export function OrdersTab() {
                       Fee: <span className="text-accent-cyan">{convertPrice(Number(order.platformFee || 0))}</span>
                     </p>
                     <span className={`inline-block mt-2 px-3 py-1 rounded-lg text-xs font-medium ${order.status === 'completed' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                      order.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                        order.status === 'refunded' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                          'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                      (order.status === 'pending' && order.paymentMethod !== 'wallet') ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                        order.status === 'pending_delivery' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
+                          order.status === 'refunded' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                            'bg-gray-500/20 text-gray-400 border border-gray-500/30'
                       }`}>
-                      {order.status}
+                      {order.status === 'pending' && order.paymentMethod !== 'wallet' ? 'unpaid' : order.status}
                     </span>
                   </div>
                 </div>
@@ -949,6 +996,50 @@ export function OrdersTab() {
                     <div className="mt-4 p-3 bg-purple-500/10 rounded-lg border border-purple-500/30">
                       <p className="text-xs text-gray-400">Stripe Payment ID</p>
                       <p className="font-mono text-sm text-purple-300 break-all">{order.stripePaymentId}</p>
+                    </div>
+                  )}
+
+                  {/* Audit Actions (Recheck Payment) */}
+                  {order.paymentMethod !== 'wallet' && (
+                    <div className="mt-6 pt-6 border-t border-card-border">
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                          <h5 className="text-sm font-semibold text-gray-300 mb-1">Payment Audit</h5>
+                          <p className="text-xs text-gray-500">Query the gateway directly to verify current status.</p>
+                        </div>
+                        <button
+                          onClick={() => handleRecheckPayment(order.id)}
+                          disabled={rechecking === order.id}
+                          className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg text-xs font-medium transition-all flex items-center gap-2"
+                        >
+                          {rechecking === order.id ? (
+                            <div className="w-3 h-3 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                          ) : (
+                            <ClockIcon className="w-3.5 h-3.5" />
+                          )}
+                          {rechecking === order.id ? 'Checking...' : 'Recheck Payment Status'}
+                        </button>
+                      </div>
+
+                      {recheckResult && rechecking === null && (
+                        <div className="mt-4 p-4 bg-black/20 border border-card-border rounded-xl animate-slide-up">
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Gateway Response:</span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${recheckResult.status === 'succeeded' || recheckResult.status === 'captured' || recheckResult.status === '00'
+                              ? 'bg-green-500/20 text-green-400'
+                              : 'bg-yellow-500/20 text-yellow-400'
+                              }`}>
+                              {recheckResult.status}
+                            </span>
+                          </div>
+                          <pre className="text-[10px] font-mono text-gray-400 overflow-x-auto p-3 bg-black/40 rounded-lg max-h-40 custom-scrollbar">
+                            {JSON.stringify(recheckResult.raw, null, 2)}
+                          </pre>
+                          <p className="mt-3 text-[10px] text-gray-500 italic">
+                            [!NOTE] This is a read-only check. To finalize this order, the system requires an official callback or webhook from the gateway.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1411,9 +1502,9 @@ function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClo
             <div className="flex justify-between items-center mb-2">
               <span className="text-xs text-gray-500 uppercase font-bold">Current Status</span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-bold tracking-tighter ${withdrawal.status === 'pending' ? 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30' :
-                  withdrawal.status === 'processing' ? 'bg-blue-500/20 text-blue-500 border-blue-500/30' :
-                    withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-500 border-green-500/30' :
-                      'bg-red-500/20 text-red-500 border-red-500/30'
+                withdrawal.status === 'processing' ? 'bg-blue-500/20 text-blue-500 border-blue-500/30' :
+                  withdrawal.status === 'completed' ? 'bg-green-500/20 text-green-500 border-green-500/30' :
+                    'bg-red-500/20 text-red-500 border-red-500/30'
                 }`}>
                 {withdrawal.status}
               </span>

@@ -4,6 +4,10 @@ import { prisma } from '../utils/prisma'
 import { authenticate, requireAdmin, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput, strictRateLimiter } from '../middleware/security'
+import Stripe from 'stripe'
+import axios from 'axios'
+import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
+import { verifyFiuuRequery } from '../utils/fiuu'
 
 const router = express.Router()
 
@@ -160,6 +164,77 @@ router.get('/orders', async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Get orders error:', error)
     res.status(500).json({ error: 'Failed to fetch orders' })
+  }
+})
+
+// Recheck payment status (Audit only - read only)
+router.get('/orders/:id/recheck-payment', async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { buyer: true }
+    })
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' })
+    }
+
+    const gateway = order.paymentMethod
+    let gatewayResponse: any = null
+
+    if (gateway === 'stripe' && order.stripePaymentId) {
+      const creds = await getGatewayCredentials('stripe')
+      const stripe = new Stripe(creds.secretKey || process.env.STRIPE_SECRET_KEY || '', {
+        apiVersion: '2023-10-16'
+      })
+      gatewayResponse = await stripe.paymentIntents.retrieve(order.stripePaymentId)
+    } else if (gateway === 'toyyibpay' && order.toyyibpayBillCode) {
+      const creds = await getGatewayCredentials('toyyibpay')
+      const env = await getGatewayEnvironment('toyyibpay')
+      const apiUrl = env === 'sandbox'
+        ? 'https://dev.toyyibpay.com/index.php/api'
+        : 'https://toyyibpay.com/index.php/api'
+
+      const response = await axios.post(`${apiUrl}/getBillTransactions`, new URLSearchParams({
+        userSecretKey: creds.secretKey,
+        billCode: order.toyyibpayBillCode
+      }).toString(), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+      })
+      gatewayResponse = response.data
+    } else if (gateway === 'fiuu' && order.fiuuRefNo) {
+      // Re-query Fiuu
+      const env = await getGatewayEnvironment('fiuu')
+      const domain = env === 'sandbox' ? 'sandbox' : 'pay' // Fiuu usually uses domain for query
+
+      // We use the existing utility
+      const isValid = await verifyFiuuRequery(
+        order.fiuuRefNo,
+        order.totalAmount.toFixed(2),
+        domain
+      )
+
+      gatewayResponse = {
+        requery_success: isValid,
+        message: isValid ? 'Payment verified via Fiuu Requery' : 'Payment NOT verified or still pending at Fiuu',
+        note: 'Fiuu Requery is based on RefNo and Amount.'
+      }
+    } else {
+      return res.status(400).json({ error: 'Order has no gateway tracking ID or uses non-gateway method' })
+    }
+
+    res.json({
+      gateway,
+      status: gatewayResponse?.status || gatewayResponse?.StatCode || (gatewayResponse?.requery_success ? 'captured' : 'pending'),
+      raw: gatewayResponse
+    })
+  } catch (error: any) {
+    console.error('Recheck payment error:', error)
+    res.status(500).json({
+      error: 'Failed to recheck payment with gateway',
+      details: error.message
+    })
   }
 })
 
