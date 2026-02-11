@@ -12,7 +12,13 @@ const nextConfig = {
   },
   experimental: {
     serverActions: {
-      allowedOrigins: ['yonko.my', 'www.yonko.my', 'api.yonko.my', 'localhost:3000'],
+      allowedOrigins: [
+        'yonko.my',
+        'www.yonko.my',
+        'api.yonko.my',
+        'localhost:3000',
+        ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : [])
+      ],
     },
   },
   async headers() {

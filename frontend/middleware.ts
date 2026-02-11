@@ -30,9 +30,9 @@ export function middleware(request: NextRequest) {
 
     const requestHeaders = new Headers(request.headers)
 
-    // Fix for "Missing 'origin' header" error with Server Actions behind Cloudflare/Railway
-    // ONLY apply this if it's actually a Server Action request (has next-action header)
-    if (requestHeaders.has('next-action')) {
+    // Fix for "Missing 'origin' header" error with Server Actions behind Cloudflare/Railway/ngrok
+    // Apply this for POST requests which are used by Server Actions
+    if (request.method === 'POST') {
         const origin = requestHeaders.get('origin')
         if (!origin) {
             const host = requestHeaders.get('x-forwarded-host') || requestHeaders.get('host')
