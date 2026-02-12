@@ -519,7 +519,12 @@ export default function DashboardPage() {
             <p className="text-gray-400 mb-6 text-sm">
               Submit your application to start selling on our marketplace. Your application will be reviewed by our admin team.
             </p>
-            <form onSubmit={handleSubmitSellerApplication} className="space-y-4">
+            <form
+              method="POST"
+              action="/api/seller-applications/apply"
+              onSubmit={handleSubmitSellerApplication}
+              className="space-y-4"
+            >
               <div>
                 <label className="block text-sm font-medium mb-2 text-gray-300">Business Name (Optional)</label>
                 <input
@@ -1723,11 +1728,17 @@ function SettingsTab() {
       <div className="space-y-6">
         <div className="glass rounded-2xl p-6 border border-card-border">
           <h3 className="text-xl font-semibold mb-6">Profile Settings</h3>
-          <form onSubmit={handleProfileUpdate} className="space-y-4">
+          <form
+            method="POST"
+            action="/api/auth/profile"
+            onSubmit={handleProfileUpdate}
+            className="space-y-4"
+          >
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Email</label>
               <input
                 type="email"
+                name="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
@@ -1806,7 +1817,12 @@ function SettingsTab() {
 
         <div className="glass rounded-2xl p-6 border border-card-border">
           <h3 className="text-xl font-semibold mb-6">Change Password</h3>
-          <form onSubmit={handlePasswordChange} className="space-y-4">
+          <form
+            method="POST"
+            action="/api/auth/password"
+            onSubmit={handlePasswordChange}
+            className="space-y-4"
+          >
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Current Password</label>
               <input

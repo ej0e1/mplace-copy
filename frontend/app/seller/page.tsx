@@ -657,7 +657,12 @@ function ListingsTab() {
           <h3 className="text-xl font-semibold mb-6">
             {editing ? 'Edit Product' : 'Create Product'}
           </h3>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            method="POST"
+            action="/api/products"
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Title</label>
               <input
@@ -846,7 +851,12 @@ function ListingsTab() {
               </p>
             </div>
 
-            <form onSubmit={handleKeySubmit} className="space-y-4">
+            <form
+              method="POST"
+              action="/api/products/keys"
+              onSubmit={handleKeySubmit}
+              className="space-y-4"
+            >
               <div
                 className={`relative rounded-lg transition-all ${dragActive ? 'ring-2 ring-purple-500 scale-[1.01]' : ''}`}
                 onDragEnter={handleDrag}

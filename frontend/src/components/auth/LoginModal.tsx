@@ -69,11 +69,17 @@ export default function LoginModal() {
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form
+                method="POST"
+                action="/api/auth/login"
+                onSubmit={handleSubmit}
+                className="space-y-5"
+            >
                 <div>
                     <label className="block text-sm font-medium mb-2 text-gray-300">Email Address</label>
                     <input
                         type="email"
+                        name="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -97,6 +103,7 @@ export default function LoginModal() {
                     </label>
                     <input
                         type="password"
+                        name="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required

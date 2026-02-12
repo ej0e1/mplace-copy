@@ -65,11 +65,17 @@ export default function ResetPasswordModal() {
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+                method="POST"
+                action="/api/auth/forgot-password"
+                onSubmit={handleSubmit}
+                className="space-y-4"
+            >
                 <div>
                     <label className="block text-sm font-medium mb-2 text-gray-300">Email Address</label>
                     <input
                         type="email"
+                        name="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required

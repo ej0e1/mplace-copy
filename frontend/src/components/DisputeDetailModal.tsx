@@ -409,7 +409,12 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                         {/* Message Input */}
                         {canReply && (
                             <div className="p-2 sm:p-4 bg-black/20 border-t border-card-border flex-shrink-0">
-                                <form onSubmit={handleSendMessage} className="flex gap-2">
+                                <form
+                                    method="POST"
+                                    action={`/api/disputes/${disputeId}/message`}
+                                    onSubmit={handleSendMessage}
+                                    className="flex gap-2"
+                                >
                                     <input
                                         type="text"
                                         value={newMessage}

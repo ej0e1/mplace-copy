@@ -95,12 +95,18 @@ export default function RegisterModal() {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-3">
+                <form
+                    method="POST"
+                    action="/api/auth/register"
+                    onSubmit={handleSubmit}
+                    className="space-y-3"
+                >
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="block text-xs font-medium mb-1.5 text-gray-300">First Name</label>
                             <input
                                 type="text"
+                                name="firstName"
                                 value={formData.firstName}
                                 onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                                 required
@@ -112,6 +118,7 @@ export default function RegisterModal() {
                             <label className="block text-xs font-medium mb-1.5 text-gray-300">Last Name</label>
                             <input
                                 type="text"
+                                name="lastName"
                                 value={formData.lastName}
                                 onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                                 required
@@ -125,6 +132,7 @@ export default function RegisterModal() {
                         <label className="block text-xs font-medium mb-1.5 text-gray-300">Email</label>
                         <input
                             type="email"
+                            name="email"
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             required
@@ -137,6 +145,7 @@ export default function RegisterModal() {
                         <label className="block text-xs font-medium mb-1.5 text-gray-300">Password</label>
                         <input
                             type="password"
+                            name="password"
                             value={formData.password}
                             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                             required
@@ -153,6 +162,7 @@ export default function RegisterModal() {
                         </label>
                         <input
                             type="text"
+                            name="referralCode"
                             value={formData.referralCode}
                             onChange={(e) => setFormData({ ...formData, referralCode: e.target.value })}
                             placeholder="Enter referral code"
@@ -164,6 +174,7 @@ export default function RegisterModal() {
                         <div className="flex items-start gap-2">
                             <input
                                 type="checkbox"
+                                name="acceptedTerms"
                                 id="terms"
                                 checked={formData.acceptedTerms}
                                 onChange={(e) => setFormData({ ...formData, acceptedTerms: e.target.checked })}
@@ -176,6 +187,7 @@ export default function RegisterModal() {
                         <div className="flex items-start gap-2">
                             <input
                                 type="checkbox"
+                                name="marketing"
                                 id="marketing"
                                 checked={formData.marketing}
                                 onChange={(e) => setFormData({ ...formData, marketing: e.target.checked })}
