@@ -13,6 +13,18 @@ import type { NextRequest } from 'next/server'
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl
 
+    // Block POST requests to non-API page routes.
+    // External bots, crawlers, payment webhooks, and health checks can send POST
+    // requests to page routes. Next.js 14 treats any POST to a page route as a
+    // Server Action invocation, which fails with "Failed to find Server Action null"
+    // because there is no 'next-action' header. This guard prevents that entirely.
+    if (request.method === 'POST' && !pathname.startsWith('/api/')) {
+        return new NextResponse(
+            JSON.stringify({ error: 'Method not allowed' }),
+            { status: 405, headers: { 'Content-Type': 'application/json' } }
+        )
+    }
+
     // Get authentication token from cookies
     const token = request.cookies.get('token')?.value
     const isAuthenticated = !!token
@@ -25,21 +37,10 @@ export function middleware(request: NextRequest) {
     const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route))
     const isAuthRoute = authRoutes.some(route => pathname.startsWith(route))
 
-    // Redirect logic removed to prevent race conditions with client-side auth state
-    // Auth checks will be handled at the page level for a smoother experience
-
-    const requestHeaders = new Headers(request.headers)
-
-
-    // Create response with cache-control headers and potentially modified request headers
-    const response = NextResponse.next({
-        request: {
-            headers: requestHeaders,
-        },
-    })
+    // Create response with cache-control headers
+    const response = NextResponse.next()
 
     // Add no-cache headers only for protected routes
-    // Public routes can be cached briefly for faster navigation
     if (isProtectedRoute) {
         response.headers.set('Cache-Control', 'no-store, must-revalidate, max-age=0')
         response.headers.set('Pragma', 'no-cache')
