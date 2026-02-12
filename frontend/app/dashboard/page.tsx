@@ -299,6 +299,7 @@ export default function DashboardPage() {
               </Link>
             )}
             <button
+              type="button"
               onClick={() => {
                 clearAuth()
                 router.push('/')
@@ -520,8 +521,6 @@ export default function DashboardPage() {
               Submit your application to start selling on our marketplace. Your application will be reviewed by our admin team.
             </p>
             <form
-              method="POST"
-              action="/api/seller-applications/apply"
               onSubmit={handleSubmitSellerApplication}
               className="space-y-4"
             >
@@ -753,6 +752,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                     </code>
                   </div>
                   <button
+                    type="button"
                     onClick={() => copyToClipboard(item.orderId || '')}
                     className="text-xs text-gray-500 hover:text-white transition-colors"
                     title="Copy full Order ID"
@@ -1729,8 +1729,6 @@ function SettingsTab() {
         <div className="glass rounded-2xl p-6 border border-card-border">
           <h3 className="text-xl font-semibold mb-6">Profile Settings</h3>
           <form
-            method="POST"
-            action="/api/auth/profile"
             onSubmit={handleProfileUpdate}
             className="space-y-4"
           >
@@ -1818,8 +1816,6 @@ function SettingsTab() {
         <div className="glass rounded-2xl p-6 border border-card-border">
           <h3 className="text-xl font-semibold mb-6">Change Password</h3>
           <form
-            method="POST"
-            action="/api/auth/password"
             onSubmit={handlePasswordChange}
             className="space-y-4"
           >

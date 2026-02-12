@@ -70,8 +70,6 @@ export default function LoginModal() {
             )}
 
             <form
-                method="POST"
-                action="/api/auth/login"
                 onSubmit={handleSubmit}
                 className="space-y-5"
             >
@@ -124,7 +122,7 @@ export default function LoginModal() {
             <div className="mt-6 pt-6 border-t border-card-border">
                 <p className="text-center text-gray-400 text-sm">
                     Don't have an account?{' '}
-                    <button onClick={openRegister} className="text-accent-cyan hover:text-accent-cyan/80 font-medium">
+                    <button type="button" onClick={openRegister} className="text-accent-cyan hover:text-accent-cyan/80 font-medium">
                         Sign up
                     </button>
                 </p>

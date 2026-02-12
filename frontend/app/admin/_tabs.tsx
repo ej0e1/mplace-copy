@@ -1443,7 +1443,7 @@ function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClo
               <p className="text-xs text-gray-500 font-mono tracking-tighter uppercase">{withdrawal.id}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+          <button type="button" onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
             <XMarkIcon className="w-6 h-6" />
           </button>
         </div>
@@ -1477,6 +1477,7 @@ function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClo
                 <div className="flex justify-between items-center">
                   <p className="font-medium text-lg text-white uppercase tracking-wide">{bankInfo.accountHolderName || 'N/A'}</p>
                   <button
+                    type="button"
                     onClick={() => copyToClipboard(bankInfo.accountHolderName, 'Holder name')}
                     className="p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-purple-500/20 text-purple-400 rounded hover:bg-purple-500/30"
                   >
@@ -1490,6 +1491,7 @@ function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClo
                 <div className="flex justify-between items-center">
                   <p className="font-mono text-xl text-white tracking-[0.2em]">{bankInfo.accountNumber || 'N/A'}</p>
                   <button
+                    type="button"
                     onClick={() => copyToClipboard(bankInfo.accountNumber, 'Account number')}
                     className="p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-purple-500/20 text-purple-400 rounded hover:bg-purple-500/30"
                   >
@@ -1570,6 +1572,7 @@ function WithdrawalDetailModal({ withdrawal, onClose }: { withdrawal: any, onClo
 
           {withdrawal.status !== 'pending' && withdrawal.status !== 'processing' && (
             <button
+              type="button"
               onClick={onClose}
               className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-gray-300 border border-card-border rounded-xl font-bold transition-all"
             >
@@ -1731,6 +1734,7 @@ export function DisputesTab() {
                   <div className="flex items-center gap-2 mb-2">
                     <p className="font-semibold text-lg font-mono">Order #{dispute.orderId}</p>
                     <button
+                      type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(dispute.orderId)
                         snackbar.copied('Order ID')
@@ -1781,6 +1785,7 @@ export function DisputesTab() {
               {/* View Details Button */}
               <div className="mt-4 flex justify-end">
                 <button
+                  type="button"
                   onClick={() => setSelectedDisputeId(dispute.id)}
                   className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors"
                 >

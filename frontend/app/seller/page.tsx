@@ -658,8 +658,6 @@ function ListingsTab() {
             {editing ? 'Edit Product' : 'Create Product'}
           </h3>
           <form
-            method="POST"
-            action="/api/products"
             onSubmit={handleSubmit}
             className="space-y-4"
           >
@@ -852,8 +850,6 @@ function ListingsTab() {
             </div>
 
             <form
-              method="POST"
-              action="/api/products/keys"
               onSubmit={handleKeySubmit}
               className="space-y-4"
             >

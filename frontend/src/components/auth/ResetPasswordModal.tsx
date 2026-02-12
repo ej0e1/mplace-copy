@@ -42,6 +42,7 @@ export default function ResetPasswordModal() {
         <Modal isOpen={isResetPasswordOpen} onClose={closeAll}>
             <div className="flex items-center gap-3 mb-2">
                 <button
+                    type="button"
                     onClick={openLogin}
                     className="text-gray-400 hover:text-white transition-colors"
                 >
@@ -66,8 +67,6 @@ export default function ResetPasswordModal() {
             )}
 
             <form
-                method="POST"
-                action="/api/auth/forgot-password"
                 onSubmit={handleSubmit}
                 className="space-y-4"
             >

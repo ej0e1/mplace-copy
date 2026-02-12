@@ -96,8 +96,6 @@ export default function RegisterModal() {
                 )}
 
                 <form
-                    method="POST"
-                    action="/api/auth/register"
                     onSubmit={handleSubmit}
                     className="space-y-3"
                 >
@@ -216,7 +214,7 @@ export default function RegisterModal() {
                 <div className="mt-4 pt-4 border-t border-card-border">
                     <p className="text-center text-gray-400 text-sm">
                         Already have an account?{' '}
-                        <button onClick={openLogin} className="text-accent-cyan hover:text-accent-cyan/80 font-medium">
+                        <button type="button" onClick={openLogin} className="text-accent-cyan hover:text-accent-cyan/80 font-medium">
                             Sign in
                         </button>
                     </p>

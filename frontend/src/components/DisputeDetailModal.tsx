@@ -230,7 +230,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                             Order #{dispute.orderId.slice(0, 8)} • {dispute.order.items[0]?.product.title}
                         </p>
                     </div>
-                    <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+                    <button type="button" onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
                         <XMarkIcon className="w-6 h-6" />
                     </button>
                 </div>
@@ -290,6 +290,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                     <div className="space-y-2 sm:space-y-3">
                                         {canEscalate && (
                                             <button
+                                                type="button"
                                                 onClick={handleEscalate}
                                                 disabled={escalating}
                                                 className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -299,6 +300,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                         )}
                                         {canBuyerConfirm && (
                                             <button
+                                                type="button"
                                                 onClick={handleConfirmResolved}
                                                 disabled={confirming}
                                                 className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -308,6 +310,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                         )}
                                         {canBuyerClose && (
                                             <button
+                                                type="button"
                                                 onClick={handleCloseDispute}
                                                 disabled={closing}
                                                 className="w-full py-2 text-sm sm:text-base bg-gray-600 text-white font-bold rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -317,6 +320,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                         )}
                                         {canSellerResolve && (
                                             <button
+                                                type="button"
                                                 onClick={handleResolveBySeller}
                                                 disabled={sellerResolving}
                                                 className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -347,12 +351,14 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                         />
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <button
+                                                type="button"
                                                 onClick={() => setResolutionAction('refund')}
                                                 className={`px-3 py-2 rounded text-xs font-medium border transition-colors ${resolutionAction === 'refund' ? 'bg-green-600 border-green-500 text-white' : 'bg-green-500/10 border-green-500/30 text-green-400 hover:bg-green-500/20'}`}
                                             >
                                                 Refund Buyer
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => setResolutionAction('reject')}
                                                 className={`px-3 py-2 rounded text-xs font-medium border transition-colors ${resolutionAction === 'reject' ? 'bg-red-600 border-red-500 text-white' : 'bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20'}`}
                                             >
@@ -360,6 +366,7 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                                             </button>
                                         </div>
                                         <button
+                                            type="button"
                                             onClick={() => handleResolve()}
                                             disabled={!resolutionAction || !resolutionText.trim() || resolving}
                                             className="w-full py-2 text-sm sm:text-base bg-white text-black font-bold rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -410,8 +417,6 @@ export default function DisputeDetailModal({ disputeId, onClose }: DisputeDetail
                         {canReply && (
                             <div className="p-2 sm:p-4 bg-black/20 border-t border-card-border flex-shrink-0">
                                 <form
-                                    method="POST"
-                                    action={`/api/disputes/${disputeId}/message`}
                                     onSubmit={handleSendMessage}
                                     className="flex gap-2"
                                 >
