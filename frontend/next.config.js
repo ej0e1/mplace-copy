@@ -11,6 +11,7 @@ const nextConfig = {
     ],
   },
   experimental: {
+    serverActions: false,
   },
   async headers() {
     return [
