@@ -305,8 +305,6 @@ export default function CartPage() {
         })
 
         if (res.data.paymentUrl) {
-          // Clear cart before redirect (order will be created on callback)
-          clearCart()
           // Redirect to ToyyibPay payment page
           window.location.href = res.data.paymentUrl
         } else {
@@ -325,9 +323,6 @@ export default function CartPage() {
 
         const { params, actionUrl } = res.data
         if (params && actionUrl) {
-          // Clear cart
-          clearCart()
-
           // 2. Submit form to Fiuu
           const form = document.createElement('form')
           form.method = 'POST'
