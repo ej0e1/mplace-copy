@@ -32,6 +32,7 @@ import toyyibpayCallbackRoutes from './routes/toyyibpayCallback'
 import fiuuRoutes from './routes/fiuu'
 import fiuuCallbackRoutes from './routes/fiuuCallback'
 import paymentGatewayRoutes from './routes/paymentGateways'
+import announcementRoutes from './routes/announcement'
 
 dotenv.config()
 
@@ -119,6 +120,7 @@ app.use('/api/products', productRoutes)
 app.use('/api/cart', cartRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/wallet', walletRoutes)
+app.use('/api/admin/announcement', announcementRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/categories', categoryRoutes)
 // Webhook route is mounted earlier to bypass JSON parsing

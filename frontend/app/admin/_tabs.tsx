@@ -56,6 +56,7 @@ import { useCategoryStore } from '@/src/store/category'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
 import { AdminStatsSkeleton } from './AdminStatsSkeleton'
+import AnnouncementBarSettings from './components/AnnouncementBarSettings'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -2141,6 +2142,8 @@ export function ConfigTab() {
               Update Config
             </button>
           </form>
+
+          <AnnouncementBarSettings />
         </div>
       )}
     </div>

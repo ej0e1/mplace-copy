@@ -431,3 +431,18 @@ model PaymentGatewayConfig {
 
   @@map("payment_gateway_configs")
 }
+
+model SiteAnnouncement {
+  id              String   @id @default(cuid())
+  enabled         Boolean  @default(true)
+  text            String
+  fontSize        String   @map("font_size")
+  fontWeight      String   @map("font_weight")
+  textColor       String   @map("text_color")
+  backgroundColor String   @map("background_color")
+  icon            String?
+  link            String?
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("site_announcements")
+}

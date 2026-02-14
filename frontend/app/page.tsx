@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { MagnifyingGlassIcon, ShoppingBagIcon, EyeIcon, StarIcon, GiftIcon } from '@heroicons/react/24/outline'
+import { ShoppingBagIcon, EyeIcon, StarIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
+import TopAnnouncementBar from '@/src/components/TopAnnouncementBar'
 import { useCategoryStore } from '@/src/store/category'
 
 import { useSearchStore } from '@/src/store/search'
@@ -155,29 +156,11 @@ export default function MarketplacePage() {
 
   const displayCategories = [ALL_CATEGORY, ...categories]
   const isLowStock = (stock: number) => stock > 0 && stock < 10
-  const [showAnnouncement] = useState(true)
-  const announcementMessage = 'Referral system is live! Earn 50% lifetime share!'
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
       <Navigation />
-
-      {showAnnouncement && (
-        <div className="w-full bg-card/40 backdrop-blur-md relative border-t-0">
-          <div className="flex items-center justify-center gap-3 py-5 text-sm text-gray-300">
-            <GiftIcon className="w-4 h-4 text-gray-400" />
-            <span className="font-medium tracking-wide">{announcementMessage}</span>
-          </div>
-
-          {/* Bottom Separator: Content width double-layer divider */}
-          <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
-            <div className="flex flex-col">
-              <div className="h-[1px] w-full bg-white/[0.08]" />
-              <div className="h-[1px] w-full bg-black/60" />
-            </div>
-          </div>
-        </div>
-      )}
+      <TopAnnouncementBar />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Category Navigation */}

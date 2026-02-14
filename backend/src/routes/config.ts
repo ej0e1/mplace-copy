@@ -7,6 +7,9 @@ const router = express.Router()
 router.get('/public', async (req, res) => {
   try {
     let config = await prisma.platformConfig.findFirst()
+    let announcement = await prisma.siteAnnouncement.findFirst({
+      orderBy: { updatedAt: 'desc' }
+    })
 
     if (!config) {
       config = await prisma.platformConfig.create({
@@ -18,6 +21,21 @@ router.get('/public', async (req, res) => {
       })
     }
 
+    if (!announcement) {
+      announcement = await prisma.siteAnnouncement.create({
+        data: {
+          enabled: true,
+          text: 'Referral system is live! Earn 50% lifetime share!',
+          fontSize: '14px',
+          fontWeight: 'medium',
+          textColor: '#d1d5db',
+          backgroundColor: '#111827',
+          icon: 'Gift',
+          link: null,
+        }
+      })
+    }
+
     res.json({
       defaultCurrency: config.defaultCurrency,
       termsContent: config.termsContent || 'Terms of Service not configured.',
@@ -25,6 +43,7 @@ router.get('/public', async (req, res) => {
       termsVersion: config.termsVersion,
       privacyVersion: config.privacyVersion,
       exchangeRates: await getExchangeRates(),
+      announcement,
     })
   } catch (error) {
     console.error('Get public config error:', error)
