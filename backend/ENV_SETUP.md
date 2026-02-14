@@ -21,6 +21,9 @@ DATABASE_URL="mysql://marketplace_user:your_password@localhost:3306/marketplace"
 JWT_SECRET=your-super-secret-jwt-key-change-this-in-production-min-32-chars
 JWT_EXPIRES_IN=7d
 
+# Encryption Key (used for payment gateway credentials)
+GATEWAY_ENCRYPTION_KEY=your-random-32-char-encryption-key-here
+
 # Server Configuration
 PORT=5000
 NODE_ENV=development
@@ -44,13 +47,13 @@ FRONTEND_URL=http://localhost:3000
    - `your_password` = the MySQL password you set
    - `marketplace` = your database name
 
-2. **JWT_SECRET**: Generate a random string (at least 32 characters)
+3. **GATEWAY_ENCRYPTION_KEY**: Generate a random string (at least 32 characters)
    ```bash
    # You can generate one with:
    openssl rand -base64 32
    ```
 
-3. **Stripe Keys**: Get from your Stripe Dashboard
+4. **Stripe Keys**: Get from your Stripe Dashboard
    - Go to https://dashboard.stripe.com/apikeys
    - Copy your test keys
 
@@ -60,6 +63,7 @@ FRONTEND_URL=http://localhost:3000
 DATABASE_URL="mysql://marketplace_user:MySecurePass123@localhost:3306/marketplace"
 JWT_SECRET=a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6
 JWT_EXPIRES_IN=7d
+GATEWAY_ENCRYPTION_KEY=x1y2z3a4b5c6d7e8f9g0h1i2j3k4l5m6n7o8p9q0
 PORT=5000
 NODE_ENV=development
 STRIPE_SECRET_KEY=sk_test_51AbCdEfGhIjKlMnOpQrStUvWxYz1234567890
