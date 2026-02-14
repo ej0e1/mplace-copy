@@ -5,7 +5,6 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { loadStripe } from '@stripe/stripe-js'
 import { CreditCardIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
@@ -15,6 +14,12 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
+
+interface PublicGateway {
+  key: 'stripe' | 'fiuu' | 'toyyib'
+  label: string
+  enabled: boolean
+}
 
 export default function WalletPage() {
   const snackbar = useSnackbar()
@@ -28,6 +33,8 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState<any>(null)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [gateways, setGateways] = useState<PublicGateway[]>([])
+  const [selectedGateway, setSelectedGateway] = useState<PublicGateway['key'] | ''>('')
 
   useEffect(() => {
     if (!isHydrated) return
@@ -36,6 +43,7 @@ export default function WalletPage() {
       return
     }
     fetchWallet()
+    fetchGateways()
   }, [user, isHydrated, router])
 
   const fetchWallet = async () => {
@@ -47,39 +55,118 @@ export default function WalletPage() {
     }
   }
 
+  const fetchGateways = async () => {
+    try {
+      const res = await api.get('/payment-gateways')
+      const allGateways = Array.isArray(res.data) ? res.data : []
+      const normalized = allGateways
+        .filter((g: any) => ['stripe', 'fiuu', 'toyyib'].includes(g.key))
+        .map((g: any) => ({
+          key: g.key as PublicGateway['key'],
+          label: g.label as string,
+          enabled: Boolean(g.enabled),
+        }))
+
+      setGateways(normalized)
+      const active = normalized.filter((g) => g.enabled)
+      if (active.length === 1) {
+        setSelectedGateway(active[0].key)
+      } else if (!active.find((g) => g.key === selectedGateway)) {
+        setSelectedGateway(active[0]?.key || '')
+      }
+    } catch (error) {
+      console.error('Failed to fetch payment gateways:', error)
+      setGateways([])
+      setSelectedGateway('')
+    }
+  }
+
+  const submitFiuuForm = (params: Record<string, string>, actionUrl: string) => {
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = actionUrl
+    form.style.display = 'none'
+
+    Object.keys(params).forEach((key) => {
+      const input = document.createElement('input')
+      input.type = 'hidden'
+      input.name = key
+      input.value = params[key]
+      form.appendChild(input)
+    })
+
+    document.body.appendChild(form)
+    form.submit()
+  }
+
   const handleAddFunds = async (e: React.FormEvent) => {
     e.preventDefault()
     if (parseFloat(amount) < 1) {
       snackbar.warning(`Minimum amount is ${adminSymbol}1`)
       return
     }
+    if (!selectedGateway) {
+      snackbar.warning('Please select a payment method')
+      return
+    }
 
     setLoading(true)
     try {
-      const res = await api.post('/stripe/create-checkout', {
-        amount: parseFloat(amount),
-      })
+      if (selectedGateway === 'stripe') {
+        const res = await api.post('/wallet/stripe/initiate', {
+          amount: parseFloat(amount),
+        })
 
-      const stripe = await stripePromise
-      if (!stripe) {
-        snackbar.error('Payment system not available')
-        setLoading(false)
+        const stripe = await stripePromise
+        if (!stripe) {
+          snackbar.error('Payment system not available')
+          setLoading(false)
+          return
+        }
+
+        const { error } = await stripe.redirectToCheckout({
+          sessionId: res.data.sessionId,
+        })
+
+        if (error) {
+          snackbar.error(error.message || 'Payment failed')
+        }
         return
       }
 
-      const { error } = await stripe.redirectToCheckout({
-        sessionId: res.data.sessionId,
-      })
+      if (selectedGateway === 'fiuu') {
+        const res = await api.post('/fiuu/initiate', {
+          amount: parseFloat(amount),
+          buyerId: user?.id,
+        })
+        if (res.data?.params && res.data?.actionUrl) {
+          submitFiuuForm(res.data.params, res.data.actionUrl)
+          return
+        }
+        snackbar.error('Failed to initiate Fiuu payment')
+        return
+      }
 
-      if (error) {
-        snackbar.error(error.message || 'Payment failed')
+      if (selectedGateway === 'toyyib') {
+        const res = await api.post('/toyyibpay/create-bill', {
+          amount: parseFloat(amount),
+        })
+        if (res.data?.paymentUrl) {
+          window.location.href = res.data.paymentUrl
+          return
+        }
+        snackbar.error('Failed to initiate ToyyibPay payment')
+        return
       }
     } catch (error: any) {
-      snackbar.error(error.response?.data?.error || 'Failed to create checkout')
+      snackbar.error(error.response?.data?.error || 'Failed to initiate payment')
     } finally {
       setLoading(false)
     }
   }
+
+  const activeGateways = gateways.filter((g) => g.enabled)
+  const selectedGatewayLabel = activeGateways.find((g) => g.key === selectedGateway)?.label || 'Selected Gateway'
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
@@ -114,13 +201,40 @@ export default function WalletPage() {
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
               />
             </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Payment Method</label>
+              {activeGateways.length === 0 ? (
+                <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
+                  No payment methods available. Contact support.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {activeGateways.map((gateway) => (
+                    <label
+                      key={gateway.key}
+                      className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all"
+                    >
+                      <input
+                        type="radio"
+                        name="wallet-gateway"
+                        value={gateway.key}
+                        checked={selectedGateway === gateway.key}
+                        onChange={(e) => setSelectedGateway(e.target.value as PublicGateway['key'])}
+                        className="w-4 h-4"
+                      />
+                      <span>{gateway.label}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || activeGateways.length === 0 || !selectedGateway}
               className="w-full bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 text-black font-semibold py-3 rounded-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <CreditCardIcon className="w-5 h-5" />
-              {loading ? 'Processing...' : 'Add Funds with Stripe'}
+              {loading ? 'Processing...' : `Add Funds with ${selectedGatewayLabel}`}
             </button>
           </form>
         </div>

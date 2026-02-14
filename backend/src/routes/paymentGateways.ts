@@ -31,6 +31,12 @@ const GATEWAY_CREDENTIAL_FIELDS: Record<string, { key: string; label: string; se
     ],
 }
 
+const PUBLIC_KEY_MAP: Record<string, string> = {
+    stripe: 'stripe',
+    fiuu: 'fiuu',
+    toyyibpay: 'toyyib',
+}
+
 // Helper: ensure all 3 gateways exist in DB
 async function ensureGatewayRows() {
     for (const gw of DEFAULT_GATEWAYS) {
@@ -93,9 +99,36 @@ router.get('/enabled', async (req, res) => {
     }
 })
 
+// ─── PUBLIC: Gateway availability for checkout/wallet UIs ───────────────────
+
+router.get('/', async (_req, res) => {
+    try {
+        await ensureGatewayRows()
+        const gateways = await prisma.paymentGatewayConfig.findMany({
+            orderBy: { createdAt: 'asc' },
+            select: {
+                gatewayName: true,
+                displayName: true,
+                enabled: true,
+            },
+        })
+
+        res.json(
+            gateways.map((gw) => ({
+                key: PUBLIC_KEY_MAP[gw.gatewayName] || gw.gatewayName,
+                label: gw.displayName,
+                enabled: gw.enabled,
+            }))
+        )
+    } catch (error) {
+        console.error('Get public gateways error:', error)
+        res.status(500).json({ error: 'Failed to fetch gateways' })
+    }
+})
+
 // ─── ADMIN: List all gateways with masked credentials ───────────────────────
 
-router.get('/', authenticate, requireAdmin, async (req: AuthRequest, res) => {
+router.get('/admin', authenticate, requireAdmin, async (req: AuthRequest, res) => {
     try {
         await ensureGatewayRows()
 

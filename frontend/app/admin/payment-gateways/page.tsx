@@ -57,7 +57,7 @@ export default function PaymentGatewaysPage() {
 
     const fetchGateways = async () => {
         try {
-            const res = await api.get('/payment-gateways')
+            const res = await api.get('/payment-gateways/admin')
             setGateways(res.data)
 
             // Initialize edit state with current masked values
