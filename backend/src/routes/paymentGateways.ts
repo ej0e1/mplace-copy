@@ -37,6 +37,30 @@ const PUBLIC_KEY_MAP: Record<string, string> = {
     toyyibpay: 'toyyib',
 }
 
+function parseStoredCredentials(credentials: string | null): Record<string, string> {
+    if (!credentials) return {}
+
+    try {
+        const decrypted = JSON.parse(decrypt(credentials))
+        if (decrypted && typeof decrypted === 'object') {
+            return decrypted as Record<string, string>
+        }
+    } catch {
+        // ignore and try plain JSON fallback
+    }
+
+    try {
+        const parsed = JSON.parse(credentials)
+        if (parsed && typeof parsed === 'object') {
+            return parsed as Record<string, string>
+        }
+    } catch {
+        // ignore
+    }
+
+    return {}
+}
+
 // Helper: ensure all 3 gateways exist in DB
 async function ensureGatewayRows() {
     for (const gw of DEFAULT_GATEWAYS) {
@@ -65,16 +89,10 @@ function maskCredentials(gatewayName: string, encryptedCreds: string | null): Re
         return result
     }
 
-    try {
-        const decrypted = JSON.parse(decrypt(encryptedCreds))
-        for (const field of fields) {
-            const value = decrypted[field.key] || ''
-            result[field.key] = field.secret && value ? maskSecret(value) : value
-        }
-    } catch {
-        for (const field of fields) {
-            result[field.key] = ''
-        }
+    const decrypted = parseStoredCredentials(encryptedCreds)
+    for (const field of fields) {
+        const value = decrypted[field.key] || ''
+        result[field.key] = field.secret && value ? maskSecret(value) : value
     }
 
     return result
@@ -199,14 +217,7 @@ router.put(
             if (req.body.credentials) {
                 // Merge new credentials with existing ones
                 // Only update fields that have non-empty values and aren't masked
-                let existingCreds: Record<string, string> = {}
-                if (existing.credentials) {
-                    try {
-                        existingCreds = JSON.parse(decrypt(existing.credentials))
-                    } catch {
-                        existingCreds = {}
-                    }
-                }
+                let existingCreds: Record<string, string> = parseStoredCredentials(existing.credentials)
 
                 const newCreds = req.body.credentials
                 const fields = GATEWAY_CREDENTIAL_FIELDS[name] || []

@@ -35,9 +35,20 @@ export async function getGatewayCredentials(
         })
 
         if (config?.credentials) {
-            const decrypted = JSON.parse(decrypt(config.credentials))
+            let decrypted: unknown
+            try {
+                decrypted = JSON.parse(decrypt(config.credentials))
+            } catch {
+                // Backward compatibility: older rows may contain plain JSON.
+                decrypted = JSON.parse(config.credentials)
+            }
+
+            if (!decrypted || typeof decrypted !== 'object') {
+                throw new Error('Invalid credential payload')
+            }
+
             // Only use DB credentials if at least one key has a non-empty value
-            const hasValues = Object.values(decrypted).some(
+            const hasValues = Object.values(decrypted as Record<string, unknown>).some(
                 (v) => typeof v === 'string' && v.length > 0
             )
             if (hasValues) {
@@ -45,7 +56,7 @@ export async function getGatewayCredentials(
             }
         }
     } catch (err) {
-        console.error(`[gatewayCredentials] Failed to read DB credentials for ${gatewayName}, falling back to env`)
+        console.error(`[gatewayCredentials] Failed to read DB credentials for ${gatewayName}, falling back to env`, err)
     }
 
     // Fallback to env vars
