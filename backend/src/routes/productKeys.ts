@@ -306,4 +306,138 @@ router.delete('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
   }
 })
 
+// Bulk delete inventory keys (Seller/Admin)
+router.delete(
+  '/inventory/bulk-delete',
+  authenticate,
+  requireSeller,
+  sanitizeInput,
+  [
+    body('ids').isArray({ min: 1, max: 1000 }),
+    body('ids.*').isString().notEmpty(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { ids } = req.body as { ids: string[] }
+
+      const keysToDelete = await prisma.productKey.findMany({
+        where: {
+          id: { in: ids },
+          product: { sellerId: req.userId! },
+        },
+        select: {
+          id: true,
+          productId: true,
+        },
+      })
+
+      if (keysToDelete.length === 0) {
+        return res.json({ success: true, deleted: 0, message: 'No matching keys found' })
+      }
+
+      const productIds = Array.from(new Set(keysToDelete.map((k) => k.productId)))
+      const deletableIds = keysToDelete.map((k) => k.id)
+
+      const result = await prisma.$transaction(async (tx) => {
+        const deleted = await tx.productKey.deleteMany({
+          where: { id: { in: deletableIds } },
+        })
+
+        for (const productId of productIds) {
+          const availableKeysCount = await tx.productKey.count({
+            where: {
+              productId,
+              status: 'available',
+            },
+          })
+
+          await tx.product.update({
+            where: { id: productId },
+            data: { stock: availableKeysCount },
+          })
+        }
+
+        return deleted
+      })
+
+      res.json({
+        success: true,
+        deleted: result.count,
+        message: `Deleted ${result.count} key(s)`,
+      })
+    } catch (error) {
+      console.error('Bulk delete keys error:', error)
+      res.status(500).json({ error: 'Failed to bulk delete keys' })
+    }
+  }
+)
+
+// Delete all sold keys for a product (Seller/Admin)
+router.delete(
+  '/inventory/delete-sold',
+  authenticate,
+  requireSeller,
+  sanitizeInput,
+  [body('productId').isString().notEmpty()],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { productId } = req.body as { productId: string }
+
+      const product = await prisma.product.findUnique({
+        where: { id: productId },
+        select: { id: true, sellerId: true },
+      })
+
+      if (!product) {
+        return res.status(404).json({ error: 'Product not found' })
+      }
+
+      if (product.sellerId !== req.userId) {
+        return res.status(403).json({ error: 'Not authorized' })
+      }
+
+      const deleted = await prisma.productKey.deleteMany({
+        where: {
+          productId,
+          status: 'sold',
+          product: { sellerId: req.userId! },
+        },
+      })
+
+      // Keep stock synced to available keys (sold deletions won't usually change this,
+      // but this guarantees consistency).
+      const availableKeysCount = await prisma.productKey.count({
+        where: {
+          productId,
+          status: 'available',
+        },
+      })
+
+      await prisma.product.update({
+        where: { id: productId },
+        data: { stock: availableKeysCount },
+      })
+
+      res.json({
+        success: true,
+        deleted: deleted.count,
+        message: `Deleted ${deleted.count} sold key(s)`,
+      })
+    } catch (error) {
+      console.error('Delete sold keys error:', error)
+      res.status(500).json({ error: 'Failed to delete sold keys' })
+    }
+  }
+)
+
 export default router

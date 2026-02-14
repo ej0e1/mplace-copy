@@ -1065,6 +1065,10 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
   const [keys, setKeys] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingKey, setEditingKey] = useState<any>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [filter, setFilter] = useState<'all' | 'available' | 'sold'>('all')
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [deletingSold, setDeletingSold] = useState(false)
 
   // Edit Form
   const [editValue, setEditValue] = useState('')
@@ -1081,6 +1085,7 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
       const res = await api.get(`/products/${product.id}/keys`, { signal })
       if (!signal?.aborted) {
         setKeys(res.data)
+        setSelectedIds((prev) => prev.filter((id) => res.data.some((k: any) => k.id === id)))
       }
     } catch (error) {
       if (!axios.isCancel(error)) {
@@ -1094,6 +1099,26 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
     }
   }
 
+  const filteredItems = keys.filter((item) => {
+    if (filter === 'available') return item.status === 'available'
+    if (filter === 'sold') return item.status === 'sold'
+    return true
+  })
+
+  const allVisibleSelected = filteredItems.length > 0 && filteredItems.every((item) => selectedIds.includes(item.id))
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const handleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !filteredItems.some((item) => item.id === id)))
+      return
+    }
+    const visibleIds = filteredItems.map((item) => item.id)
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])))
+  }
 
   const handleDeleteKey = async (keyId: string) => {
     const result = await confirmAction({
@@ -1111,6 +1136,63 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
       fetchKeys()
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to delete key')
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+
+    const result = await confirmAction({
+      title: 'Delete Selected Keys',
+      description: `Delete ${selectedIds.length} selected key(s)? This cannot be undone.`,
+      confirmText: 'Delete Selected',
+      variant: 'danger'
+    })
+
+    if (!result.confirmed) return
+
+    setBulkDeleting(true)
+    try {
+      const res = await api.delete('/inventory/bulk-delete', {
+        data: { ids: selectedIds }
+      })
+      snackbar.success(res.data?.message || `Deleted ${selectedIds.length} key(s)`)
+      setSelectedIds([])
+      fetchKeys()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete selected keys')
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
+
+  const handleDeleteAllSold = async () => {
+    const soldCount = keys.filter((k) => k.status === 'sold').length
+    if (soldCount === 0) {
+      snackbar.warning('No sold keys to delete')
+      return
+    }
+
+    const result = await confirmAction({
+      title: 'Delete All Sold Keys',
+      description: `Delete all sold keys (${soldCount}) for this product?`,
+      confirmText: 'Delete Sold Keys',
+      variant: 'danger'
+    })
+
+    if (!result.confirmed) return
+
+    setDeletingSold(true)
+    try {
+      const res = await api.delete('/inventory/delete-sold', {
+        data: { productId: product.id }
+      })
+      snackbar.success(res.data?.message || `Deleted ${res.data?.deleted || 0} sold key(s)`)
+      fetchKeys()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete sold keys')
+    } finally {
+      setDeletingSold(false)
     }
   }
 
@@ -1187,61 +1269,124 @@ function ManageKeysModal({ product, onClose, isAdmin }: { product: any, onClose:
             ) : keys.length === 0 ? (
               <div className="text-center py-8 text-gray-500">No keys uploaded yet.</div>
             ) : (
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-white/5 sticky top-0 backdrop-blur-md">
-                  <tr>
-                    <th className="p-3 text-sm font-medium text-gray-400">Value (Masked)</th>
-                    <th className="p-3 text-sm font-medium text-gray-400">Status</th>
-                    <th className="p-3 text-sm font-medium text-gray-400">Added</th>
-                    <th className="p-3 text-sm font-medium text-gray-400 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-800">
-                  {keys.map((key) => (
-                    <tr key={key.id} className="hover:bg-white/5 transition-colors">
-                      <td className="p-3 font-mono text-sm max-w-xs truncate" title={isAdmin ? key.keyValue : 'Masked'}>
-                        {key.keyValue}
-                      </td>
-                      <td className="p-3">
-                        <span className={`px-2 py-1 rounded text-xs font-medium border ${key.status === 'available' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
-                          key.status === 'sold' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                            'bg-gray-500/10 text-gray-400 border-gray-500/20'
-                          }`}>
-                          {key.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-sm text-gray-500">
-                        {new Date(key.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="p-3 text-right">
-                        <div className="flex justify-end gap-2">
-                          {isAdmin && (
-                            <button
-                              onClick={() => startEdit(key)}
-                              className="p-1 text-blue-400 hover:bg-blue-400/10 rounded"
-                              title="Edit (Admin)"
-                            >
-                              <PencilIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                          {/* Delete button: Visible if Admin OR (Seller & Available) */}
-                          {(isAdmin || key.status === 'available') ? (
-                            <button
-                              onClick={() => handleDeleteKey(key.id)}
-                              className="p-1 text-red-400 hover:bg-red-400/10 rounded"
-                              title="Delete"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          ) : (
-                            <span className="p-1 w-6 inline-block"></span> // Placeholder
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <>
+                <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="inline-flex rounded-lg border border-card-border overflow-hidden">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'available', label: 'Available' },
+                      { id: 'sold', label: 'Sold' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilter(tab.id as 'all' | 'available' | 'sold')}
+                        className={`px-3 py-2 text-sm transition-colors ${filter === tab.id
+                          ? 'bg-purple-600/30 text-purple-300'
+                          : 'bg-white/5 text-gray-400 hover:text-white'
+                          }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleBulkDelete}
+                      disabled={selectedIds.length === 0 || bulkDeleting}
+                      className="px-3 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed text-red-400 border border-red-500/30 text-sm"
+                    >
+                      {bulkDeleting ? 'Deleting...' : `Delete Selected (${selectedIds.length})`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteAllSold}
+                      disabled={deletingSold}
+                      className="px-3 py-2 rounded-lg bg-red-600/20 hover:bg-red-600/30 disabled:opacity-50 disabled:cursor-not-allowed text-red-300 border border-red-600/40 text-sm"
+                    >
+                      {deletingSold ? 'Deleting...' : 'Delete All Sold'}
+                    </button>
+                  </div>
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">No items found.</div>
+                ) : (
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-white/5 sticky top-0 backdrop-blur-md">
+                      <tr>
+                        <th className="p-3 text-sm font-medium text-gray-400 w-12">
+                          <input
+                            type="checkbox"
+                            checked={allVisibleSelected}
+                            onChange={handleSelectAllVisible}
+                            className="w-4 h-4 rounded border-card-border bg-black/20"
+                          />
+                        </th>
+                        <th className="p-3 text-sm font-medium text-gray-400">Value (Masked)</th>
+                        <th className="p-3 text-sm font-medium text-gray-400">Status</th>
+                        <th className="p-3 text-sm font-medium text-gray-400">Added</th>
+                        <th className="p-3 text-sm font-medium text-gray-400 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
+                      {filteredItems.map((key) => (
+                        <tr key={key.id} className="hover:bg-white/5 transition-colors">
+                          <td className="p-3">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(key.id)}
+                              onChange={() => toggleSelect(key.id)}
+                              className="w-4 h-4 rounded border-card-border bg-black/20"
+                            />
+                          </td>
+                          <td className="p-3 font-mono text-sm max-w-xs truncate" title={isAdmin ? key.keyValue : 'Masked'}>
+                            {key.keyValue}
+                          </td>
+                          <td className="p-3">
+                            <span className={`px-2 py-1 rounded text-xs font-medium border ${key.status === 'available' ? 'bg-green-500/10 text-green-400 border-green-500/20' :
+                              key.status === 'sold' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                                'bg-gray-500/10 text-gray-400 border-gray-500/20'
+                              }`}>
+                              {key.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-sm text-gray-500">
+                            {new Date(key.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="p-3 text-right">
+                            <div className="flex justify-end gap-2">
+                              {isAdmin && (
+                                <button
+                                  onClick={() => startEdit(key)}
+                                  className="p-1 text-blue-400 hover:bg-blue-400/10 rounded"
+                                  title="Edit (Admin)"
+                                >
+                                  <PencilIcon className="w-4 h-4" />
+                                </button>
+                              )}
+                              {/* Delete button: Visible if Admin OR (Seller & Available) */}
+                              {(isAdmin || key.status === 'available') ? (
+                                <button
+                                  onClick={() => handleDeleteKey(key.id)}
+                                  className="p-1 text-red-400 hover:bg-red-400/10 rounded"
+                                  title="Delete"
+                                >
+                                  <TrashIcon className="w-4 h-4" />
+                                </button>
+                              ) : (
+                                <span className="p-1 w-6 inline-block"></span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </>
             )}
           </div>
         )}
