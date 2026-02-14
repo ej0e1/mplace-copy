@@ -6,6 +6,11 @@ const router = express.Router()
 
 router.get('/public', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+    res.setHeader('Pragma', 'no-cache')
+    res.setHeader('Expires', '0')
+    res.setHeader('Surrogate-Control', 'no-store')
+
     let config = await prisma.platformConfig.findFirst()
     let announcement = await prisma.siteAnnouncement.findFirst({
       orderBy: { updatedAt: 'desc' }

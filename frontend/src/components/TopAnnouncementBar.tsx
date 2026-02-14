@@ -24,7 +24,10 @@ export default function TopAnnouncementBar() {
         const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
         const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
 
-        const adminResponse = await fetch('/api/admin/announcement', { headers })
+        const adminResponse = await fetch('/api/admin/announcement', {
+          headers,
+          cache: 'no-store',
+        })
         if (adminResponse.ok) {
           const data = await adminResponse.json()
           if (mounted) setAnnouncement(data)
@@ -32,7 +35,9 @@ export default function TopAnnouncementBar() {
         }
 
         // Public fallback for non-admin/guest users.
-        const publicResponse = await fetch('/api/config/public')
+        const publicResponse = await fetch('/api/config/public', {
+          cache: 'no-store',
+        })
         if (publicResponse.ok) {
           const data = await publicResponse.json()
           if (mounted) setAnnouncement(data.announcement ?? null)
@@ -53,9 +58,15 @@ export default function TopAnnouncementBar() {
     }
 
     fetchAnnouncement()
+    const onAnnouncementUpdated = () => {
+      setDismissed(false)
+      fetchAnnouncement()
+    }
+    window.addEventListener('announcement:updated', onAnnouncementUpdated)
 
     return () => {
       mounted = false
+      window.removeEventListener('announcement:updated', onAnnouncementUpdated)
     }
   }, [])
 

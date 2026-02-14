@@ -2047,6 +2047,9 @@ export function ConfigTab() {
         privacyContent,
       })
       await fetchPlatformDefault() // Re-fetch currency + rates from backend
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('announcement:updated'))
+      }
       snackbar.success('Configuration saved')
       fetchConfig()
     } catch (error: any) {

@@ -75,6 +75,9 @@ export default function AnnouncementBarSettings() {
       const res = await api.put('/admin/announcement', payload)
       setAnnouncementId(res.data.id)
       setForm(toPayload(res.data))
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('announcement:updated'))
+      }
       snackbar.success('Announcement updated')
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to update announcement')
