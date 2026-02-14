@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { Bars3Icon, ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline'
+import { Bars3Icon, ArrowRightOnRectangleIcon, Squares2X2Icon } from '@heroicons/react/24/outline'
 import { useAuthStore } from '@/src/store/auth'
 import { useRouter } from 'next/navigation'
 
@@ -26,6 +26,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
     const pathname = usePathname()
     const router = useRouter()
     const { user, clearAuth } = useAuthStore()
+    const isAdminUser = user?.isAdmin === true || (user as { role?: string } | null)?.role === 'ADMIN'
 
     const getTitle = () => {
         // Exact match first
@@ -40,6 +41,10 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
     const handleLogout = () => {
         clearAuth()
         router.push('/login')
+    }
+
+    const handleUserView = () => {
+        router.push('/dashboard')
     }
 
     return (
@@ -77,6 +82,17 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
                                 {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
                             </span>
                         </div>
+
+                        {isAdminUser && (
+                            <button
+                                onClick={handleUserView}
+                                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-white/20 hover:bg-white/10 transition-colors text-gray-200 hover:text-white text-xs sm:text-sm"
+                                title="Go to User Dashboard"
+                            >
+                                <Squares2X2Icon className="w-4 h-4" />
+                                <span>User View</span>
+                            </button>
+                        )}
 
                         <button
                             onClick={handleLogout}
