@@ -66,6 +66,62 @@ router.get('/', async (req, res) => {
   }
 })
 
+// Get product reviews (paginated)
+router.get('/:id/reviews', async (req, res) => {
+  try {
+    const productId = req.params.id
+    if (!productId || typeof productId !== 'string' || productId.length > 100) {
+      return res.status(400).json({ error: 'Invalid product ID' })
+    }
+
+    const rawPage = Number(req.query.page || 1)
+    const rawLimit = Number(req.query.limit || 5)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 20) : 5
+    const skip = (page - 1) * limit
+
+    const [total, reviews] = await Promise.all([
+      prisma.productReview.count({
+        where: { productId },
+      }),
+      prisma.productReview.findMany({
+        where: { productId },
+        include: {
+          buyer: {
+            select: {
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ])
+
+    return res.json({
+      reviews: reviews.map((review) => ({
+        id: review.id,
+        rating: review.rating,
+        reviewText: review.reviewText,
+        createdAt: review.createdAt,
+        buyerName: `${review.buyer.firstName} ${review.buyer.lastName}`.trim(),
+        verifiedPurchase: true,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: skip + reviews.length < total,
+      },
+    })
+  } catch (error) {
+    console.error('Get product reviews error:', error)
+    res.status(500).json({ error: 'Failed to fetch product reviews' })
+  }
+})
+
 // Get single product
 router.get('/:id', async (req, res) => {
   try {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -11,6 +11,7 @@ import {
   BuildingStorefrontIcon,
   EyeIcon,
 } from '@heroicons/react/24/outline'
+import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCartStore } from '@/src/store/cart'
@@ -46,6 +47,15 @@ interface Product {
   }
 }
 
+interface ProductReview {
+  id: string
+  rating: number
+  reviewText?: string | null
+  createdAt: string
+  buyerName: string
+  verifiedPurchase: boolean
+}
+
 export default function ProductDetailPage() {
   const snackbar = useSnackbar()
   const router = useRouter()
@@ -59,10 +69,16 @@ export default function ProductDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [addingToCart, setAddingToCart] = useState(false)
+  const [reviews, setReviews] = useState<ProductReview[]>([])
+  const [reviewsPage, setReviewsPage] = useState(1)
+  const [reviewsHasMore, setReviewsHasMore] = useState(false)
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (params.id) {
       fetchProduct()
+      fetchReviews(1, false)
     }
   }, [params.id])
 
@@ -78,6 +94,45 @@ export default function ProductDetailPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const fetchReviews = async (page: number, append: boolean) => {
+    if (!params.id) return
+    setReviewsLoading(true)
+    try {
+      const res = await api.get(`/products/${params.id}/reviews`, {
+        params: { page, limit: 5 },
+      })
+      const incoming = (res.data?.reviews || []) as ProductReview[]
+      const hasMore = Boolean(res.data?.pagination?.hasMore)
+
+      setReviews((prev) => (append ? [...prev, ...incoming] : incoming))
+      setReviewsPage(page)
+      setReviewsHasMore(hasMore)
+    } catch (error) {
+      console.error('Failed to fetch product reviews:', error)
+      if (!append) {
+        setReviews([])
+      }
+    } finally {
+      setReviewsLoading(false)
+    }
+  }
+
+  const handleScrollToReviews = () => {
+    reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const formatRelativeDate = (dateString: string) => {
+    const date = new Date(dateString)
+    const diffMs = Date.now() - date.getTime()
+    const dayMs = 24 * 60 * 60 * 1000
+    const days = Math.floor(diffMs / dayMs)
+
+    if (days <= 0) return 'Today'
+    if (days === 1) return '1 day ago'
+    if (days < 30) return `${days} days ago`
+    return date.toLocaleDateString()
   }
 
   const handleAddToCart = () => {
@@ -225,7 +280,13 @@ export default function ProductDetailPage() {
                   <div className="flex items-center gap-4 mt-2 text-sm text-gray-400">
                     <div className="flex items-center gap-1">
                       <StarIcon className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                      <span>{Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})</span>
+                      <button
+                        type="button"
+                        onClick={handleScrollToReviews}
+                        className="hover:text-accent transition-colors"
+                      >
+                        {Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})
+                      </button>
                     </div>
                     <div className="flex items-center gap-1">
                       <EyeIcon className="w-4 h-4 text-orange-500" />
@@ -313,6 +374,57 @@ export default function ProductDetailPage() {
           <div className="glass rounded-2xl p-6 border border-card-border">
             <h3 className="text-sm font-medium text-gray-400 mb-2">Delivery</h3>
             <p className="text-lg font-semibold">{product.deliveryText || 'Instant digital delivery'}</p>
+          </div>
+        </div>
+
+        <div ref={reviewsSectionRef} className="mt-10">
+          <div className="flex items-center gap-2 mb-6">
+            <StarIcon className="w-5 h-5 text-accent" />
+            <h2 className="text-xl font-bold text-white">Latest Reviews</h2>
+          </div>
+
+          <div className="bg-card rounded-xl border border-card-border p-6">
+            {reviews.length === 0 && !reviewsLoading ? (
+              <div className="text-center py-8">
+                <h3 className="text-lg font-medium text-white mb-2">No reviews yet</h3>
+                <p className="text-gray-400 text-sm">No reviews yet</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((review) => (
+                  <div key={review.id} className="rounded-xl border border-card-border bg-background/40 p-4">
+                    <div className="flex gap-0.5 mb-2">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <StarIconSolid
+                          key={star}
+                          className={`w-4 h-4 ${star <= review.rating ? 'text-yellow-400' : 'text-gray-600'}`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-sm text-gray-300 mb-2">
+                      {review.buyerName} • {formatRelativeDate(review.createdAt)}
+                    </p>
+                    <p className="text-sm text-gray-200 mb-3">{review.reviewText?.trim() || 'No comment provided.'}</p>
+                    <span className="inline-flex items-center rounded-md border border-green-500/30 bg-green-500/10 px-2 py-1 text-xs text-green-400">
+                      Verified Purchase
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {reviewsHasMore && (
+              <div className="mt-5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => fetchReviews(reviewsPage + 1, true)}
+                  disabled={reviewsLoading}
+                  className="px-4 py-2 rounded-lg border border-card-border bg-card hover:bg-white/5 text-sm text-white disabled:opacity-60"
+                >
+                  {reviewsLoading ? 'Loading...' : 'Load More'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -30,6 +30,8 @@ interface Product {
   description?: string
   price: number
   stock: number
+  averageRating?: number
+  totalReviews?: number
   imageUrl?: string
   region?: string
   category: {
@@ -56,6 +58,17 @@ interface SellerProfile {
   isAdmin?: boolean
 }
 
+interface SellerReview {
+  id: string
+  productId: string
+  productTitle: string
+  rating: number
+  reviewText?: string | null
+  createdAt: string
+  buyerName: string
+  verifiedPurchase: boolean
+}
+
 export default function SellerProfilePage() {
   const router = useRouter()
   const snackbar = useSnackbar()
@@ -69,11 +82,17 @@ export default function SellerProfilePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState('newest')
+  const [reviews, setReviews] = useState<SellerReview[]>([])
+  const [reviewsPage, setReviewsPage] = useState(1)
+  const [reviewsHasMore, setReviewsHasMore] = useState(false)
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
   const isLowStock = (stock: number) => stock > 0 && stock < 10
 
   useEffect(() => {
     if (params.id) {
       fetchSellerProfile()
+      fetchSellerReviews(1, false)
     }
   }, [params.id])
 
@@ -90,6 +109,45 @@ export default function SellerProfilePage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const fetchSellerReviews = async (page: number, append: boolean) => {
+    if (!params.id) return
+    setReviewsLoading(true)
+    try {
+      const res = await api.get(`/seller/profile/${params.id}/reviews`, {
+        params: { page, limit: 5 },
+      })
+      const incoming = (res.data?.reviews || []) as SellerReview[]
+      const hasMore = Boolean(res.data?.pagination?.hasMore)
+
+      setReviews((prev) => (append ? [...prev, ...incoming] : incoming))
+      setReviewsPage(page)
+      setReviewsHasMore(hasMore)
+    } catch (error) {
+      console.error('Failed to fetch seller reviews:', error)
+      if (!append) {
+        setReviews([])
+      }
+    } finally {
+      setReviewsLoading(false)
+    }
+  }
+
+  const handleScrollToReviews = () => {
+    reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const formatRelativeDate = (dateString: string) => {
+    const date = new Date(dateString)
+    const diffMs = Date.now() - date.getTime()
+    const dayMs = 24 * 60 * 60 * 1000
+    const days = Math.floor(diffMs / dayMs)
+
+    if (days <= 0) return 'Today'
+    if (days === 1) return '1 day ago'
+    if (days < 30) return `${days} days ago`
+    return date.toLocaleDateString()
   }
 
   const handleAddToCart = async (product: Product) => {
@@ -219,18 +277,20 @@ export default function SellerProfilePage() {
             <div className="flex flex-wrap gap-6 lg:gap-10">
               {/* Rating */}
               <div className="text-center lg:text-right">
-                <div className="flex items-center gap-2 justify-center lg:justify-end">
-                  <span className="text-3xl font-bold text-accent">{seller.averageRating.toFixed(1)}</span>
-                  <div className="flex gap-0.5">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <StarIconSolid
-                        key={star}
-                        className={`w-4 h-4 ${star <= seller.averageRating ? 'text-yellow-400' : 'text-gray-600'}`}
-                      />
-                    ))}
+                <button type="button" onClick={handleScrollToReviews} className="group">
+                  <div className="flex items-center gap-2 justify-center lg:justify-end">
+                    <span className="text-3xl font-bold text-accent group-hover:text-accent-cyan transition-colors">{seller.averageRating.toFixed(1)}</span>
+                    <div className="flex gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <StarIconSolid
+                          key={star}
+                          className={`w-4 h-4 ${star <= seller.averageRating ? 'text-yellow-400' : 'text-gray-600'}`}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <p className="text-gray-400 text-sm">{seller.reviewCount} Reviews</p>
+                  <p className="text-gray-400 text-sm group-hover:text-accent transition-colors">{seller.reviewCount} Reviews</p>
+                </button>
               </div>
 
               {/* Sales */}
@@ -332,7 +392,7 @@ export default function SellerProfilePage() {
                       <div className="flex items-center justify-between mt-4 pt-4 border-t border-card-border/50">
                         <div className="flex items-center gap-1.5 text-sm text-gray-400">
                           <StarIcon className="w-4 h-4 text-accent-yellow fill-accent-yellow" />
-                          <span>0.0</span>
+                          <span>{Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})</span>
                         </div>
                         <div className={`text-sm ${isLowStock(product.stock) ? 'text-accent-yellow' : 'text-gray-400'}`}>
                           {product.stock} in stock
@@ -354,21 +414,59 @@ export default function SellerProfilePage() {
         {/* Reviews and Trust Grid - Aligned Horizontally */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
           {/* Reviews Section */}
-          <div className="lg:col-span-2">
+          <div ref={reviewsSectionRef} className="lg:col-span-2">
             <div>
               <div className="flex items-center gap-2 mb-6">
                 <StarIcon className="w-5 h-5 text-accent" />
                 <h2 className="text-xl font-bold text-white">Latest Reviews</h2>
               </div>
 
-              <div className="bg-card rounded-xl border border-card-border p-8">
-                <div className="text-center py-8">
-                  <StarIcon className="w-16 h-16 text-gray-600 mx-auto mb-4 stroke-1" />
-                  <h3 className="text-lg font-medium text-white mb-2">No reviews yet</h3>
-                  <p className="text-gray-400 text-sm">
-                    This seller hasn't received any reviews yet.
-                  </p>
-                </div>
+              <div className="bg-card rounded-xl border border-card-border p-6">
+                {reviews.length === 0 && !reviewsLoading ? (
+                  <div className="text-center py-8">
+                    <StarIcon className="w-16 h-16 text-gray-600 mx-auto mb-4 stroke-1" />
+                    <h3 className="text-lg font-medium text-white mb-2">No reviews yet</h3>
+                    <p className="text-gray-400 text-sm">No reviews yet</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {reviews.map((review) => (
+                      <div key={review.id} className="rounded-xl border border-card-border bg-background/40 p-4">
+                        <div className="flex gap-0.5 mb-2">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <StarIconSolid
+                              key={star}
+                              className={`w-4 h-4 ${star <= review.rating ? 'text-yellow-400' : 'text-gray-600'}`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-sm text-gray-300 mb-2">
+                          {review.buyerName} • {formatRelativeDate(review.createdAt)}
+                        </p>
+                        <p className="text-xs text-gray-500 mb-2">
+                          Product: {review.productTitle}
+                        </p>
+                        <p className="text-sm text-gray-200 mb-3">{review.reviewText?.trim() || 'No comment provided.'}</p>
+                        <span className="inline-flex items-center rounded-md border border-green-500/30 bg-green-500/10 px-2 py-1 text-xs text-green-400">
+                          Verified Purchase
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {reviewsHasMore && (
+                  <div className="mt-5 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => fetchSellerReviews(reviewsPage + 1, true)}
+                      disabled={reviewsLoading}
+                      className="px-4 py-2 rounded-lg border border-card-border bg-card hover:bg-white/5 text-sm text-white disabled:opacity-60"
+                    >
+                      {reviewsLoading ? 'Loading...' : 'Load More'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

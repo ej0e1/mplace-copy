@@ -60,9 +60,22 @@ router.get('/profile/:id', async (req, res) => {
       },
     })
 
-    // Calculate average rating from completed orders (placeholder - no reviews table yet)
-    const averageRating = 5.0
-    const reviewCount = 0
+    const ratings = await prisma.productReview.aggregate({
+      where: {
+        product: {
+          sellerId,
+        },
+      },
+      _avg: {
+        rating: true,
+      },
+      _count: {
+        rating: true,
+      },
+    })
+
+    const averageRating = Number(ratings._avg.rating || 0)
+    const reviewCount = ratings._count.rating
 
     res.json({
       seller: {
@@ -77,6 +90,74 @@ router.get('/profile/:id', async (req, res) => {
   } catch (error) {
     console.error('Get seller profile error:', error)
     res.status(500).json({ error: 'Failed to fetch seller profile' })
+  }
+})
+
+// PUBLIC ROUTE: Get seller reviews (paginated)
+router.get('/profile/:id/reviews', async (req, res) => {
+  try {
+    const sellerId = req.params.id
+    if (!sellerId || typeof sellerId !== 'string' || sellerId.length > 100) {
+      return res.status(400).json({ error: 'Invalid seller ID' })
+    }
+
+    const rawPage = Number(req.query.page || 1)
+    const rawLimit = Number(req.query.limit || 5)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 20) : 5
+    const skip = (page - 1) * limit
+
+    const where = {
+      product: {
+        sellerId,
+      },
+    }
+
+    const [total, reviews] = await Promise.all([
+      prisma.productReview.count({ where }),
+      prisma.productReview.findMany({
+        where,
+        include: {
+          buyer: {
+            select: {
+              firstName: true,
+              lastName: true,
+            },
+          },
+          product: {
+            select: {
+              id: true,
+              title: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ])
+
+    return res.json({
+      reviews: reviews.map((review) => ({
+        id: review.id,
+        productId: review.productId,
+        productTitle: review.product.title,
+        rating: review.rating,
+        reviewText: review.reviewText,
+        createdAt: review.createdAt,
+        buyerName: `${review.buyer.firstName} ${review.buyer.lastName}`.trim(),
+        verifiedPurchase: true,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: skip + reviews.length < total,
+      },
+    })
+  } catch (error) {
+    console.error('Get seller reviews error:', error)
+    res.status(500).json({ error: 'Failed to fetch seller reviews' })
   }
 })
 
