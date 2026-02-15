@@ -12,10 +12,8 @@ let timer: NodeJS.Timeout | null = null
 
 function canSendReminderEmail(): boolean {
   return Boolean(
-    process.env.MAIL_HOST &&
-    process.env.MAIL_PORT &&
-    process.env.MAIL_USER &&
-    process.env.MAIL_PASS &&
+    process.env.MAILTRAP_API_TOKEN &&
+    process.env.MAILTRAP_INBOX_ID &&
     process.env.MAIL_FROM
   )
 }
