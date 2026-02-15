@@ -99,6 +99,7 @@ model User {
   referrals     User[]    @relation("UserReferrals")
   referrer      User?     @relation("UserReferrals", fields: [referredBy], references: [id])
   sellerApplication SellerApplication?
+  notifications Notification[]
 
   @@map("users")
   @@index([email])
@@ -233,6 +234,7 @@ model Order {
   deliveredAt   DateTime?   @map("delivered_at")
   deliveryContent String?   @map("delivery_content")
   cancelReason  String?     @map("cancel_reason")
+  cancelledAt   DateTime?   @map("cancelled_at")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
@@ -241,12 +243,34 @@ model Order {
   items         OrderItem[]
   transactions  Transaction[]
   disputes      Dispute[]
+  notifications Notification[]
 
   @@map("orders")
   @@index([buyerId])
   @@index([sellerId])
   @@index([status])
   @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  orderId   String?  @map("order_id")
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@index([orderId])
 }
 
 model OrderItem {

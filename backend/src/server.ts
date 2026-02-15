@@ -33,6 +33,7 @@ import fiuuRoutes from './routes/fiuu'
 import fiuuCallbackRoutes from './routes/fiuuCallback'
 import paymentGatewayRoutes from './routes/paymentGateways'
 import announcementRoutes from './routes/announcement'
+import { startUnpaidOrderCancellationJob } from './jobs/cancelUnpaidOrders'
 
 dotenv.config()
 
@@ -163,5 +164,7 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`📡 Accessible at http://localhost:${PORT} or http://YOUR_SERVER_IP:${PORT}`)
   console.log(`🌐 Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:3000'}`)
   console.log(`🔒 Security: Helmet, Rate Limiting, Input Validation enabled`)
+  startUnpaidOrderCancellationJob()
+  console.log('⏱️ Unpaid order timeout job started (every 5 minutes)')
 })
 
