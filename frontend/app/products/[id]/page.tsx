@@ -71,14 +71,14 @@ export default function ProductDetailPage() {
   const [addingToCart, setAddingToCart] = useState(false)
   const [reviews, setReviews] = useState<ProductReview[]>([])
   const [reviewsPage, setReviewsPage] = useState(1)
-  const [reviewsHasMore, setReviewsHasMore] = useState(false)
+  const [reviewsTotalPages, setReviewsTotalPages] = useState(1)
   const [reviewsLoading, setReviewsLoading] = useState(false)
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (params.id) {
       fetchProduct()
-      fetchReviews(1, false)
+      fetchReviews(1)
     }
   }, [params.id])
 
@@ -96,24 +96,24 @@ export default function ProductDetailPage() {
     }
   }
 
-  const fetchReviews = async (page: number, append: boolean) => {
+  const fetchReviews = async (page: number) => {
     if (!params.id) return
     setReviewsLoading(true)
     try {
       const res = await api.get(`/products/${params.id}/reviews`, {
-        params: { page, limit: 5 },
+        params: { page, limit: 3 },
       })
       const incoming = (res.data?.reviews || []) as ProductReview[]
-      const hasMore = Boolean(res.data?.pagination?.hasMore)
+      const currentPage = Number(res.data?.currentPage || page)
+      const totalPages = Number(res.data?.totalPages || 1)
 
-      setReviews((prev) => (append ? [...prev, ...incoming] : incoming))
-      setReviewsPage(page)
-      setReviewsHasMore(hasMore)
+      setReviews(incoming)
+      setReviewsPage(currentPage)
+      setReviewsTotalPages(totalPages)
     } catch (error) {
       console.error('Failed to fetch product reviews:', error)
-      if (!append) {
-        setReviews([])
-      }
+      setReviews([])
+      setReviewsTotalPages(1)
     } finally {
       setReviewsLoading(false)
     }
@@ -413,16 +413,25 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {reviewsHasMore && (
-              <div className="mt-5 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => fetchReviews(reviewsPage + 1, true)}
-                  disabled={reviewsLoading}
-                  className="px-4 py-2 rounded-lg border border-card-border bg-card hover:bg-white/5 text-sm text-white disabled:opacity-60"
-                >
-                  {reviewsLoading ? 'Loading...' : 'Load More'}
-                </button>
+            {reviewsTotalPages > 1 && (
+              <div className="mt-6 flex items-center justify-center gap-2">
+                {Array.from({ length: reviewsTotalPages }, (_, idx) => idx + 1).map((pageNum) => {
+                  const isActive = pageNum === reviewsPage
+                  return (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      onClick={() => fetchReviews(pageNum)}
+                      disabled={reviewsLoading}
+                      className={`min-w-9 h-9 px-3 rounded-lg border text-sm transition-colors ${isActive
+                        ? 'bg-accent-cyan text-black border-accent-cyan'
+                        : 'bg-card text-gray-200 border-card-border hover:bg-white/10 hover:border-gray-500'
+                        } disabled:opacity-60`}
+                    >
+                      {pageNum}
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>

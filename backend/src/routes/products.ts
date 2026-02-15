@@ -75,9 +75,9 @@ router.get('/:id/reviews', async (req, res) => {
     }
 
     const rawPage = Number(req.query.page || 1)
-    const rawLimit = Number(req.query.limit || 5)
+    const rawLimit = Number(req.query.limit || 3)
     const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1
-    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 20) : 5
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 20) : 3
     const skip = (page - 1) * limit
 
     const [total, reviews] = await Promise.all([
@@ -100,6 +100,8 @@ router.get('/:id/reviews', async (req, res) => {
       }),
     ])
 
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+
     return res.json({
       reviews: reviews.map((review) => ({
         id: review.id,
@@ -109,12 +111,9 @@ router.get('/:id/reviews', async (req, res) => {
         buyerName: `${review.buyer.firstName} ${review.buyer.lastName}`.trim(),
         verifiedPurchase: true,
       })),
-      pagination: {
-        page,
-        limit,
-        total,
-        hasMore: skip + reviews.length < total,
-      },
+      total,
+      totalPages,
+      currentPage: page,
     })
   } catch (error) {
     console.error('Get product reviews error:', error)
