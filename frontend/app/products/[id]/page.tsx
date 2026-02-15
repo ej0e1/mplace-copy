@@ -25,6 +25,8 @@ interface Product {
   description?: string
   price: number
   stock: number
+  averageRating?: number
+  totalReviews?: number
   imageUrl?: string
   region?: string
   deliveryText?: string
@@ -223,7 +225,7 @@ export default function ProductDetailPage() {
                   <div className="flex items-center gap-4 mt-2 text-sm text-gray-400">
                     <div className="flex items-center gap-1">
                       <StarIcon className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                      <span>0 rating</span>
+                      <span>{Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <EyeIcon className="w-4 h-4 text-orange-500" />

@@ -34,6 +34,8 @@ import fiuuCallbackRoutes from './routes/fiuuCallback'
 import paymentGatewayRoutes from './routes/paymentGateways'
 import announcementRoutes from './routes/announcement'
 import { startUnpaidOrderCancellationJob } from './jobs/cancelUnpaidOrders'
+import reviewsRoutes from './routes/reviews'
+import { startReviewReminderJob } from './jobs/reviewReminderJob'
 
 dotenv.config()
 
@@ -140,6 +142,7 @@ app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
 app.use('/api/fiuu', fiuuRoutes)
 app.use('/api/fiuu-callback', fiuuCallbackRoutes)
 app.use('/api/payment-gateways', paymentGatewayRoutes)
+app.use('/api/reviews', reviewsRoutes)
 
 // 404 handler
 app.use((req, res) => {
@@ -165,6 +168,8 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`🌐 Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:3000'}`)
   console.log(`🔒 Security: Helmet, Rate Limiting, Input Validation enabled`)
   startUnpaidOrderCancellationJob()
+  startReviewReminderJob()
   console.log('⏱️ Unpaid order timeout job started (every 5 minutes)')
+  console.log('📝 Review reminder job started (every 6 hours)')
 })
 

@@ -100,6 +100,7 @@ model User {
   referrer      User?     @relation("UserReferrals", fields: [referredBy], references: [id])
   sellerApplication SellerApplication?
   notifications Notification[]
+  productReviews ProductReview[]
 
   @@map("users")
   @@index([email])
@@ -171,6 +172,8 @@ model Product {
   price       Decimal   @db.Decimal(16, 8)
   stock       Int       @default(0)
   warrantyHours Int     @default(24) @map("warranty_hours") // Warranty duration in hours
+  averageRating Decimal  @default(0) @map("average_rating") @db.Decimal(3, 2)
+  totalReviews  Int      @default(0) @map("total_reviews")
   imageUrl    String?   @map("image_url")
   region      String?   @default("Global")
   deliveryText String?  @map("delivery_text")
@@ -188,6 +191,7 @@ model Product {
   category    Category      @relation(fields: [categoryId], references: [id])
   seller      User          @relation(fields: [sellerId], references: [id])
   orderItems  OrderItem[]
+  reviews    ProductReview[]
   cartItems   CartItem[]
   keys        ProductKey[]
 
@@ -232,6 +236,9 @@ model Order {
   fiuuRefNo         String? @map("fiuu_ref_no")
   fiuuTransactionId String? @map("fiuu_transaction_id")
   deliveredAt   DateTime?   @map("delivered_at")
+  eligibleForReview Boolean @default(false) @map("eligible_for_review")
+  reviewReminderCount Int    @default(0) @map("review_reminder_count")
+  lastReviewReminderAt DateTime? @map("last_review_reminder_at")
   deliveryContent String?   @map("delivery_content")
   cancelReason  String?     @map("cancel_reason")
   cancelledAt   DateTime?   @map("cancelled_at")
@@ -244,12 +251,34 @@ model Order {
   transactions  Transaction[]
   disputes      Dispute[]
   notifications Notification[]
+  reviews      ProductReview[]
 
   @@map("orders")
   @@index([buyerId])
   @@index([sellerId])
   @@index([status])
   @@index([createdAt])
+}
+
+model ProductReview {
+  id         String   @id @default(cuid())
+  productId  String   @map("product_id")
+  orderId    String   @map("order_id")
+  buyerId    String   @map("buyer_id")
+  rating     Int
+  reviewText String?  @map("review_text")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  buyer   User    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@map("product_reviews")
+  @@index([productId])
+  @@index([orderId])
+  @@index([buyerId])
+  @@index([createdAt])
+  @@unique([orderId, productId, buyerId])
 }
 
 model Notification {

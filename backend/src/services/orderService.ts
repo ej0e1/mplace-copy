@@ -124,6 +124,7 @@ export const orderService = {
 
                 // DeliveredAt matches status
                 const deliveredAt = orderStatus === 'completed' ? new Date() : null
+                const eligibleForReview = orderStatus === 'completed'
 
                 const order = await prisma.order.create({
                     data: {
@@ -138,6 +139,7 @@ export const orderService = {
                         toyyibpayRefNo,
                         status: orderStatus,
                         deliveredAt, // Set immediately for AUTO
+                        eligibleForReview,
                         items: {
                             create: sellerItems.map((item: any) => ({
                                 productId: item.productId,
@@ -478,6 +480,7 @@ export const orderService = {
                 // 2. Determing Final Status
                 const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
                 const deliveredAt = finalStatus === 'completed' ? new Date() : null
+                const eligibleForReview = finalStatus === 'completed'
 
                 // 3. Update Order
                 await tx.order.update({
@@ -485,7 +488,8 @@ export const orderService = {
                     data: {
                         status: finalStatus,
                         toyyibpayRefNo,
-                        deliveredAt
+                        deliveredAt,
+                        eligibleForReview
                     }
                 })
 
@@ -627,6 +631,7 @@ export const orderService = {
                 // 2. Determing Final Status
                 const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
                 const deliveredAt = finalStatus === 'completed' ? new Date() : null
+                const eligibleForReview = finalStatus === 'completed'
 
                 // 3. Update Order
                 await tx.order.update({
@@ -634,7 +639,8 @@ export const orderService = {
                     data: {
                         status: finalStatus,
                         fiuuTransactionId,
-                        deliveredAt
+                        deliveredAt,
+                        eligibleForReview
                     }
                 })
 

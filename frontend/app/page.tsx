@@ -21,6 +21,8 @@ interface Product {
   description?: string
   price: number
   stock: number
+  averageRating?: number
+  totalReviews?: number
   imageUrl?: string
   region?: string
   category: {
@@ -296,7 +298,7 @@ export default function MarketplacePage() {
                     </span>
                     <div className="flex items-center gap-1.5 text-gray-400">
                       <StarIcon className="w-4 h-4 text-accent-yellow fill-accent-yellow" />
-                      <span>0.0</span>
+                      <span>{Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})</span>
                     </div>
                   </div>
 

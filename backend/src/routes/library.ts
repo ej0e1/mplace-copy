@@ -46,6 +46,28 @@ router.get('/', async (req: AuthRequest, res) => {
       orderBy: { createdAt: 'desc' },
     })
 
+    const orderIds = orders.map((order) => order.id)
+    const reviews = orderIds.length > 0
+      ? await prisma.productReview.findMany({
+        where: {
+          buyerId: userId,
+          orderId: { in: orderIds },
+        },
+        select: {
+          id: true,
+          orderId: true,
+          productId: true,
+          rating: true,
+          reviewText: true,
+          createdAt: true,
+        },
+      })
+      : []
+    const reviewMap = new Map<string, (typeof reviews)[number]>()
+    for (const review of reviews) {
+      reviewMap.set(`${review.orderId}:${review.productId}`, review)
+    }
+
     const libraryItemsPromises = orders.flatMap((order) =>
       order.items.map(async (item) => {
         // Get delivered keys for this order item
@@ -59,6 +81,8 @@ router.get('/', async (req: AuthRequest, res) => {
             soldAt: true,
           },
         })
+
+        const existingReview = reviewMap.get(`${order.id}:${item.productId}`) || null
 
         // Check if this is a manual delivery product
         const isManuallyDelivered = item.product.deliveryType === 'MANUAL'
@@ -113,6 +137,7 @@ router.get('/', async (req: AuthRequest, res) => {
           },
           price: Number(item.price),
           quantity: item.quantity,
+          warrantyHours: item.warrantyHours,
           purchaseDate: order.createdAt,
           deliveredAt: itemDeliveredAt,
           isDelivered,
@@ -120,6 +145,9 @@ router.get('/', async (req: AuthRequest, res) => {
           deliveryType: item.product.deliveryType,
           isManuallyDelivered,
           orderStatus: order.status,
+          eligibleForReview: order.eligibleForReview,
+          hasReview: !!existingReview,
+          review: existingReview,
           cancelReason: order.cancelReason,
           warrantyEndsAt,
           hasOpenDispute,

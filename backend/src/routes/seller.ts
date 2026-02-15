@@ -373,6 +373,7 @@ router.post('/order-items/:id/deliver', async (req: AuthRequest, res) => {
           data: {
             status: 'completed',
             deliveredAt: new Date(),
+            eligibleForReview: true,
           },
           include: {
             buyer: true,
@@ -517,6 +518,7 @@ router.post('/orders/:id/deliver', async (req: AuthRequest, res) => {
         data: {
           status: 'completed',
           deliveredAt: new Date(),
+          eligibleForReview: true,
           deliveryContent: content.trim(), // Keep for legacy
         },
         include: { items: { include: { product: true } }, buyer: true }

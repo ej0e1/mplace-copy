@@ -33,6 +33,7 @@ import {
   ClockIcon,
   TruckIcon,
   ShieldCheckIcon,
+  StarIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -625,12 +626,16 @@ function QuickActionCard({ href, title, description, icon: Icon, gradient }: {
 // Library Tab Component
 function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
   const snackbar = useSnackbar()
-  const { getAdminSymbol, convertPrice } = useCurrencyStore()
+  const { convertPrice } = useCurrencyStore()
   const [library, setLibrary] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [disputeModal, setDisputeModal] = useState<{ orderId: string; itemId: string; productTitle: string } | null>(null)
   const [disputeReason, setDisputeReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [reviewModal, setReviewModal] = useState<{ orderId: string; productId: string; productTitle: string } | null>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewText, setReviewText] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
 
 
   useEffect(() => {
@@ -676,6 +681,30 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
       snackbar.error(error.response?.data?.error || 'Failed to submit dispute')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!reviewModal) return
+
+    setSubmittingReview(true)
+    try {
+      await api.post('/reviews', {
+        orderId: reviewModal.orderId,
+        productId: reviewModal.productId,
+        rating: reviewRating,
+        reviewText: reviewText.trim() || undefined,
+      })
+      snackbar.success('Review submitted successfully')
+      setReviewModal(null)
+      setReviewRating(5)
+      setReviewText('')
+      fetchLibrary()
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to submit review')
+    } finally {
+      setSubmittingReview(false)
     }
   }
 
@@ -738,6 +767,11 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
               ? Math.max(0, Math.ceil((warrantyExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
               : 0
             const isWarrantyNearExpiry = isWarrantyActive && daysLeft <= 3
+            const canLeaveReview =
+              item.orderStatus === 'completed' &&
+              item.eligibleForReview &&
+              item.isDelivered &&
+              !item.hasReview
 
 
             return (
@@ -1025,6 +1059,31 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                   )
                 }
 
+                {!isCancelled && item.orderStatus === 'completed' && (
+                  <div className="mt-3 flex justify-end">
+                    {item.hasReview ? (
+                      <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                        Reviewed
+                      </span>
+                    ) : canLeaveReview ? (
+                      <button
+                        onClick={() => {
+                          setReviewModal({
+                            orderId: item.orderId,
+                            productId: item.productId,
+                            productTitle: item.productTitle,
+                          })
+                          setReviewRating(5)
+                          setReviewText('')
+                        }}
+                        className="text-xs px-3 py-1.5 bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20 rounded-lg border border-yellow-500/30 transition-colors"
+                      >
+                        Leave Review
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+
                 {/* Warranty Info Footer */}
                 {
                   !isCancelled && item.deliveredAt && warrantyExpiresAt && (
@@ -1128,6 +1187,76 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
           </div>
         )
       }
+
+      {reviewModal && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="glass rounded-2xl border border-card-border max-w-md w-full p-6 animate-fade-in">
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h3 className="text-xl font-bold">Leave Review</h3>
+                <p className="text-sm text-gray-400 mt-1">{reviewModal.productTitle}</p>
+              </div>
+              <button
+                onClick={() => setReviewModal(null)}
+                className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitReview}>
+              <div className="mb-4">
+                <p className="text-sm font-medium mb-2 text-gray-300">Rating</p>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setReviewRating(value)}
+                      className={`p-1 rounded ${reviewRating >= value ? 'text-yellow-400' : 'text-gray-500 hover:text-gray-300'}`}
+                    >
+                      <StarIcon className={`w-6 h-6 ${reviewRating >= value ? 'fill-yellow-400' : ''}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium mb-2 text-gray-300">
+                  Review (optional)
+                </label>
+                <textarea
+                  value={reviewText}
+                  onChange={(e) => setReviewText(e.target.value)}
+                  rows={4}
+                  maxLength={2000}
+                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500 text-white placeholder-gray-500 resize-none"
+                  placeholder="Share your experience with this product"
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReviewModal(null)}
+                  className="flex-1 py-3 border border-card-border rounded-lg hover:bg-card transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="flex-1 py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-700 disabled:cursor-not-allowed rounded-lg font-medium transition-colors"
+                >
+                  {submittingReview ? 'Submitting...' : 'Submit Review'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div >
   )
 }
