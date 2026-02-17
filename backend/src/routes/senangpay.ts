@@ -106,8 +106,6 @@ router.post(
         name: `${user.firstName} ${user.lastName}`.trim() || user.email,
         email: user.email,
         phone: '0000000000',
-        returnUrl,
-        callbackUrl,
       })
 
       const paymentUrl = buildSenangPayPaymentUrl(mode, merchantId, params)
