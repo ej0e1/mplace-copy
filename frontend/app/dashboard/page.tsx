@@ -629,6 +629,8 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
   const { convertPrice } = useCurrencyStore()
   const [library, setLibrary] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({})
+  const [copiedAll, setCopiedAll] = useState<Record<string, boolean>>({})
   const [disputeModal, setDisputeModal] = useState<{ orderId: string; itemId: string; productTitle: string } | null>(null)
   const [disputeReason, setDisputeReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -729,6 +731,35 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
     }
   }
 
+  const toggleKeys = (itemId: string) => {
+    setExpandedKeys((prev) => ({ ...prev, [itemId]: !prev[itemId] }))
+  }
+
+  const copyAllKeys = async (itemId: string, keys: Array<{ value: string }>) => {
+    if (!keys || keys.length === 0) return
+    const text = keys.map((k) => k.value).join('\n')
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const textArea = document.createElement('textarea')
+        textArea.value = text
+        textArea.style.position = 'fixed'
+        textArea.style.left = '-999999px'
+        document.body.appendChild(textArea)
+        textArea.focus()
+        textArea.select()
+        document.execCommand('copy')
+        textArea.remove()
+      }
+      setCopiedAll((prev) => ({ ...prev, [itemId]: true }))
+      setTimeout(() => setCopiedAll((prev) => ({ ...prev, [itemId]: false })), 1500)
+    } catch {
+      snackbar.error('Copy failed - please copy manually')
+    }
+  }
+
   if (loading) {
     return (
       <div className="animate-slide-up">
@@ -772,6 +803,17 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
               item.eligibleForReview &&
               item.isDelivered &&
               !item.hasReview
+            const unitPrice = Number(item.price || 0)
+            const quantity = Number(item.quantity || 0)
+            const subtotal = unitPrice * quantity
+            const platformFee = Number(item.platformFee ?? item.platform_fee ?? 0)
+            const totalPaid = Number(item.totalPaid ?? item.totalAmount ?? (subtotal + platformFee))
+            const keyList: Array<{ value: string; deliveredAt?: string }> = Array.isArray(item.keys) ? item.keys : []
+            const hasManyKeys = keyList.length > 3
+            const isExpanded = !!expandedKeys[item.id]
+            const visibleKeyList = hasManyKeys && !isExpanded ? keyList.slice(0, 3) : keyList
+            const hiddenCount = Math.max(0, keyList.length - 3)
+            const canCopyAllKeys = item.isDelivered && keyList.length > 0
 
 
             return (
@@ -898,11 +940,29 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                           {/* Auto Keys */}
                           {item.keys && item.keys.length > 0 && (
                             <div className="space-y-2">
-                              <p className="text-xs text-gray-400">
-                                Keys delivered: {item.keys.length}/{item.quantity}
-                              </p>
-                              {item.keys.map((key: any, idx: number) => (
-                                <div key={idx} className="bg-black/30 p-3 rounded-lg border border-card-border flex items-start justify-between gap-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs text-gray-400">
+                                  Keys delivered: {keyList.length}/{item.quantity}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => copyAllKeys(item.id, keyList)}
+                                  disabled={!canCopyAllKeys}
+                                  className="text-xs px-2.5 py-1 rounded-md border border-cyan-500/30 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                  {copiedAll[item.id] ? 'Copied!' : 'Copy All'}
+                                </button>
+                              </div>
+                              <div
+                                className="overflow-hidden transition-[max-height] duration-300 ease-in-out"
+                                style={{
+                                  maxHeight: hasManyKeys
+                                    ? (isExpanded ? `${keyList.length * 88}px` : '264px')
+                                    : `${Math.max(keyList.length, 1) * 88}px`
+                                }}
+                              >
+                                {visibleKeyList.map((key: any, idx: number) => (
+                                  <div key={idx} className="bg-black/30 p-3 rounded-lg border border-card-border flex items-start justify-between gap-3 mt-2 first:mt-0">
                                   <div className="flex-1 min-w-0">
                                     <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Key {idx + 1}:</p>
                                     <code className="text-sm text-green-400 font-mono break-all block">{key.value}</code>
@@ -916,6 +976,16 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                                   </button>
                                 </div>
                               ))}
+                              </div>
+                              {hasManyKeys && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleKeys(item.id)}
+                                  className="w-full text-xs mt-2 px-3 py-2 rounded-lg border border-purple-500/30 text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 transition-colors"
+                                >
+                                  {isExpanded ? 'Show Less' : `Show More (${hiddenCount} more)`}
+                                </button>
+                              )}
                             </div>
                           )}
 
@@ -991,9 +1061,28 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                 {
                   !isCancelled && (
                     <div className="flex items-center justify-between mt-4">
-                      <p className="text-purple-400 font-bold text-xl">
-                        {convertPrice(Number(item.price))}
-                      </p>
+                      <div className="w-full max-w-[220px] p-3 rounded-lg border border-card-border bg-black/20 space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-400">Unit Price</span>
+                          <span className="text-gray-200">{convertPrice(unitPrice)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-400">Quantity</span>
+                          <span className="text-gray-200">{quantity}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-400">Subtotal</span>
+                          <span className="text-gray-200">{convertPrice(subtotal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-400">Platform Fee</span>
+                          <span className="text-gray-200">{convertPrice(platformFee)}</span>
+                        </div>
+                        <div className="pt-1 mt-1 border-t border-card-border flex items-center justify-between">
+                          <span className="font-semibold text-white">Total Paid</span>
+                          <span className="font-bold text-accent-cyan">{convertPrice(totalPaid)}</span>
+                        </div>
+                      </div>
 
                       {(() => {
 
