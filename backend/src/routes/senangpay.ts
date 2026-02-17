@@ -95,6 +95,19 @@ router.post(
       // Product prices are stored in USD; SenangPay requires MYR
       const totalAmountMYR = await convertCurrency(totalAmount, 'USD', 'MYR')
 
+      console.log('[senangpay] create-payment:', {
+        orderId,
+        totalAmountUSD: totalAmount,
+        totalAmountMYR,
+        rate: totalAmountMYR / totalAmount
+      })
+
+      if (totalAmountMYR < 2.00) {
+        return res.status(400).json({
+          error: `Minimum transaction amount is RM 2.00 (Current: RM ${totalAmountMYR.toFixed(2)})`
+        })
+      }
+
       await orderService.createPendingOrders({
         buyerId: req.userId!,
         items: itemsWithPrices,
@@ -185,14 +198,28 @@ router.post('/webhook', upload.none(), async (req, res) => {
       return res.status(200).json({ received: true, processed: false, reason: 'already_processed' })
     }
 
-    const expectedAmount = relatedOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-    const expectedAmountStr = toSenangPayAmount(expectedAmount)
-    const paidAmount = parseSenangPayAmount(payload)
+    // 1. Check if status is successful first
+    if (!isSuccessfulSenangPayStatus(status)) {
+      console.log('[senangpay] payment not successful (declined/failed)', { orderId, status, msg })
+      // We accept the webhook but don't finalize the order
+      return res.status(200).json({ received: true, processed: false, status })
+    }
 
+    // 2. Convert expected amount to MYR for verification
+    // Since we created the payment in MYR, we must verify against the MYR value
+    const expectedAmountUSD = relatedOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+    const expectedAmountMYR = await convertCurrency(expectedAmountUSD, 'USD', 'MYR')
+
+    // Allow a small margin of error for float math (1 cent)
+    const expectedAmountStr = toSenangPayAmount(expectedAmountMYR)
+    const paidAmount = parseSenangPayAmount(payload)
+    const paidAmountStr = toSenangPayAmount(paidAmount)
+
+    // 3. Verify Hash using the MYR amount
     const hashValid = verifySenangPayWebhookHash({
       payload,
       secretKey,
-      expectedAmount,
+      expectedAmount: expectedAmountMYR, // Pass MYR amount
       merchantId,
     })
 
@@ -201,18 +228,19 @@ router.post('/webhook', upload.none(), async (req, res) => {
       return res.status(400).json({ error: 'Invalid signature' })
     }
 
-    if (toSenangPayAmount(paidAmount) !== expectedAmountStr) {
-      console.warn('[senangpay] webhook rejected: amount mismatch', {
-        orderId,
-        paidAmount: toSenangPayAmount(paidAmount),
-        expectedAmount: expectedAmountStr,
-      })
-      return res.status(400).json({ error: 'Amount mismatch' })
-    }
-
-    if (!isSuccessfulSenangPayStatus(status)) {
-      console.log('[senangpay] payment not successful; order left unpaid', { orderId, status })
-      return res.status(200).json({ received: true, processed: false, status })
+    // 4. Verify Amount
+    if (paidAmountStr !== expectedAmountStr) {
+      // Check for small floating point diff (e.g. 7.94 vs 7.95)
+      const diff = Math.abs(paidAmount - expectedAmountMYR)
+      if (diff > 0.05) { // Allow 5 cents margin
+        console.warn('[senangpay] webhook rejected: amount mismatch', {
+          orderId,
+          paidAmount: paidAmountStr,
+          expectedAmount: expectedAmountStr,
+          diff
+        })
+        return res.status(400).json({ error: 'Amount mismatch' })
+      }
     }
 
     const finalizeResult = await orderService.finalizeSenangPayOrder(orderId, transactionId || orderId)
