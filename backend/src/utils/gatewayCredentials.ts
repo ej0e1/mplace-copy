@@ -19,11 +19,6 @@ const ENV_FALLBACKS: Record<string, Record<string, string | undefined>> = {
         secretKey: process.env.TOYYIBPAY_SECRET_KEY,
         categoryCode: process.env.TOYYIBPAY_CATEGORY_CODE,
     },
-    fiuu: {
-        merchantId: process.env.FIUU_MERCHANT_ID,
-        verifyKey: process.env.FIUU_VERIFY_KEY,
-        secretKey: process.env.FIUU_SECRET_KEY,
-    },
 }
 
 export async function getGatewayCredentials(

@@ -32,19 +32,16 @@ interface GatewayConfig {
 const GATEWAY_ICONS: Record<string, JSX.Element> = {
     stripe: <CreditCardIcon className="w-6 h-6" />,
     toyyibpay: <BanknotesIcon className="w-6 h-6" />,
-    fiuu: <ShieldCheckIcon className="w-6 h-6" />,
 }
 
 const GATEWAY_DESCRIPTIONS: Record<string, string> = {
     stripe: 'Accept credit & debit card payments worldwide via Stripe.',
     toyyibpay: 'Accept FPX online banking payments in Malaysia via ToyyibPay.',
-    fiuu: 'Accept Boost, DuitNow, and e-wallet payments via Fiuu (Razer Merchant Services).',
 }
 
 const GATEWAY_COLORS: Record<string, string> = {
     stripe: 'from-indigo-500 to-purple-600',
     toyyibpay: 'from-green-500 to-emerald-600',
-    fiuu: 'from-blue-500 to-cyan-600',
 }
 
 export default function PaymentGatewaysPage() {

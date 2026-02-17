@@ -16,7 +16,7 @@ import { useSnackbar } from '@/src/components/Snackbar'
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
 
 interface PublicGateway {
-  key: 'stripe' | 'fiuu' | 'toyyib'
+  key: 'stripe' | 'toyyib'
   label: string
   enabled: boolean
 }
@@ -60,7 +60,7 @@ export default function WalletPage() {
       const res = await api.get('/payment-gateways')
       const allGateways = Array.isArray(res.data) ? res.data : []
       const normalized = allGateways
-        .filter((g: any) => ['stripe', 'fiuu', 'toyyib'].includes(g.key))
+        .filter((g: any) => ['stripe', 'toyyib'].includes(g.key))
         .map((g: any) => ({
           key: g.key as PublicGateway['key'],
           label: g.label as string,
@@ -81,23 +81,7 @@ export default function WalletPage() {
     }
   }
 
-  const submitFiuuForm = (params: Record<string, string>, actionUrl: string) => {
-    const form = document.createElement('form')
-    form.method = 'POST'
-    form.action = actionUrl
-    form.style.display = 'none'
 
-    Object.keys(params).forEach((key) => {
-      const input = document.createElement('input')
-      input.type = 'hidden'
-      input.name = key
-      input.value = params[key]
-      form.appendChild(input)
-    })
-
-    document.body.appendChild(form)
-    form.submit()
-  }
 
   const handleAddFunds = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -134,18 +118,7 @@ export default function WalletPage() {
         return
       }
 
-      if (selectedGateway === 'fiuu') {
-        const res = await api.post('/fiuu/initiate', {
-          amount: parseFloat(amount),
-          buyerId: user?.id,
-        })
-        if (res.data?.params && res.data?.actionUrl) {
-          submitFiuuForm(res.data.params, res.data.actionUrl)
-          return
-        }
-        snackbar.error('Failed to initiate Fiuu payment')
-        return
-      }
+
 
       if (selectedGateway === 'toyyib') {
         const res = await api.post('/toyyibpay/create-bill', {

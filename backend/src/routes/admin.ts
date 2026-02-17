@@ -7,7 +7,7 @@ import { sanitizeInput, strictRateLimiter } from '../middleware/security'
 import Stripe from 'stripe'
 import axios from 'axios'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
-import { verifyFiuuRequery } from '../utils/fiuu'
+
 
 const router = express.Router()
 
@@ -203,23 +203,7 @@ router.get('/orders/:id/recheck-payment', async (req: AuthRequest, res) => {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       })
       gatewayResponse = response.data
-    } else if (gateway === 'fiuu' && order.fiuuRefNo) {
-      // Re-query Fiuu
-      const env = await getGatewayEnvironment('fiuu')
-      const domain = env === 'sandbox' ? 'sandbox' : 'pay' // Fiuu usually uses domain for query
 
-      // We use the existing utility
-      const isValid = await verifyFiuuRequery(
-        order.fiuuRefNo,
-        order.totalAmount.toFixed(2),
-        domain
-      )
-
-      gatewayResponse = {
-        requery_success: isValid,
-        message: isValid ? 'Payment verified via Fiuu Requery' : 'Payment NOT verified or still pending at Fiuu',
-        note: 'Fiuu Requery is based on RefNo and Amount.'
-      }
     } else {
       return res.status(400).json({ error: 'Order has no gateway tracking ID or uses non-gateway method' })
     }

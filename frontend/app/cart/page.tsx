@@ -53,7 +53,7 @@ export default function CartPage() {
   const [validatedItems, setValidatedItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [pageLoading, setPageLoading] = useState(true)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe' | 'toyyibpay' | 'fiuu'>('wallet')
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe' | 'toyyibpay'>('wallet')
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -100,12 +100,11 @@ export default function CartPage() {
     </div>
   )
 
-  // Handle canceled Stripe payment, ToyyibPay return, or Fiuu return
+  // Handle canceled Stripe payment or ToyyibPay return
   useEffect(() => {
     const canceled = searchParams.get('canceled')
     const toyyibpayReturn = searchParams.get('toyyibpay')
     const toyyibpayStatus = searchParams.get('status_id')
-    const fiuuReturn = searchParams.get('fiuu')
 
     if (canceled === 'true') {
       setErrorMessage('Payment was cancelled. Your cart items are still available.')
@@ -126,18 +125,6 @@ export default function CartPage() {
         router.replace('/cart')
       }
     }
-
-    // Handle Fiuu return
-    if (fiuuReturn === 'return') {
-      const status = searchParams.get('status')
-      // Fiuu status '00' means success
-      if (status === '00') {
-        router.replace('/dashboard?tab=library&payment=success')
-      } else {
-        setErrorMessage(`Payment failed or cancelled. (Status code: ${status || 'unknown'})`)
-        router.replace('/cart')
-      }
-    }
   }, [searchParams])
 
   useEffect(() => {
@@ -153,13 +140,13 @@ export default function CartPage() {
       const names = res.data.map((gw: any) => gw.gatewayName)
       setEnabledGateways(names)
       // If currently selected method is no longer available, fallback to wallet
-      if (['stripe', 'toyyibpay', 'fiuu'].includes(paymentMethod) && !names.includes(paymentMethod)) {
+      if (['stripe', 'toyyibpay'].includes(paymentMethod) && !names.includes(paymentMethod)) {
         setPaymentMethod('wallet')
       }
     } catch (error) {
       console.error('Failed to fetch enabled gateways:', error)
       // Fallback: show all gateways if the endpoint fails
-      setEnabledGateways(['stripe', 'toyyibpay', 'fiuu'])
+      setEnabledGateways(['stripe', 'toyyibpay'])
     }
   }
 
@@ -310,44 +297,12 @@ export default function CartPage() {
         } else {
           snackbar.error('Failed to create payment')
         }
-      } else if (paymentMethod === 'fiuu') {
-        // Fiuu checkout
-        // 1. Initiate payment on backend
-        const res = await api.post('/fiuu/initiate', {
-          items: items.map((item) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-          buyerId: user?.id
-        })
-
-        const { params, actionUrl } = res.data
-        if (params && actionUrl) {
-          // 2. Submit form to Fiuu
-          const form = document.createElement('form')
-          form.method = 'POST'
-          form.action = actionUrl
-          form.style.display = 'none'
-
-          Object.keys(params).forEach(key => {
-            const input = document.createElement('input')
-            input.type = 'hidden'
-            input.name = key
-            input.value = params[key]
-            form.appendChild(input)
-          })
-
-          document.body.appendChild(form)
-          form.submit()
-        } else {
-          snackbar.error('Failed to initiate Fiuu payment')
-        }
       }
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Checkout failed')
     } finally {
       // Don't unset loading if redirecting
-      if (paymentMethod !== 'fiuu' && paymentMethod !== 'toyyibpay') {
+      if (paymentMethod !== 'toyyibpay') {
         setLoading(false)
       }
     }
@@ -735,19 +690,6 @@ export default function CartPage() {
                         />
                         <BanknotesIcon className="w-5 h-5" />
                         <span>ToyyibPay (FPX)</span>
-                      </label>
-                    )}
-                    {enabledGateways.includes('fiuu') && (
-                      <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
-                        <input
-                          type="radio"
-                          value="fiuu"
-                          checked={paymentMethod === 'fiuu'}
-                          onChange={(e) => setPaymentMethod(e.target.value as 'fiuu')}
-                          className="w-4 h-4"
-                        />
-                        <BanknotesIcon className="w-5 h-5" />
-                        <span>Fiuu (Boost / DuitNow / E-wallets)</span>
                       </label>
                     )}
                   </div>
