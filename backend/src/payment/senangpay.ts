@@ -35,7 +35,10 @@ export function resolveSenangPayMode(input?: string): SenangPayMode {
 }
 
 export function getSenangPayBaseUrl(mode: SenangPayMode): string {
-  return mode === 'live' ? 'https://senangpay.my' : 'https://sandbox.senangpay.my'
+  // Payment form host:
+  // - Live: app.senangpay.my
+  // - Sandbox: sandbox.senangpay.my
+  return mode === 'live' ? 'https://app.senangpay.my' : 'https://sandbox.senangpay.my'
 }
 
 export function toSenangPayAmount(amount: number): string {
@@ -48,10 +51,11 @@ export function generateSenangPayOrderId(prefix = 'SP'): string {
   return `${prefix}-${ts}-${rand}`
 }
 
-export function generateSenangPayRequestHash(secretKey: string, amount: string, orderId: string): string {
+export function generateSenangPayRequestHash(secretKey: string, detail: string, amount: string, orderId: string): string {
+  // SenangPay docs: hash = md5(secretKey + detail + amount + order_id)
   return crypto
     .createHash('md5')
-    .update(`${secretKey}${amount}${orderId}`)
+    .update(`${secretKey}${detail}${amount}${orderId}`)
     .digest('hex')
 }
 
@@ -67,7 +71,7 @@ export function buildSenangPayCheckoutParams(input: {
   callbackUrl?: string
 }): SenangPayCheckoutParams {
   const amount = toSenangPayAmount(input.amount)
-  const hash = generateSenangPayRequestHash(input.secretKey, amount, input.orderId)
+  const hash = generateSenangPayRequestHash(input.secretKey, input.detail, amount, input.orderId)
 
   return {
     detail: input.detail,
@@ -145,16 +149,17 @@ export function verifySenangPayWebhookHash(input: {
   const msg = input.payload.msg || ''
   const amount = toSenangPayAmount(input.expectedAmount)
 
-  const md5RequestStyle = generateSenangPayRequestHash(input.secretKey, amount, orderId)
+  // SenangPay callback hash: md5(secretKey + status_id + order_id + transaction_id + msg)
   const md5CallbackStyle = crypto
     .createHash('md5')
     .update(`${input.secretKey}${status}${orderId}${txnId}${msg}`)
     .digest('hex')
 
+  // Also check HMAC-SHA256 variant for newer integrations
   const hmacSha256 = crypto
     .createHmac('sha256', input.secretKey)
-    .update(`${input.merchantId || ''}${status}${orderId}${txnId}${input.payload.amount_paid || ''}${msg}`)
+    .update(`${input.secretKey}${status}${orderId}${txnId}${msg}`)
     .digest('hex')
 
-  return [md5RequestStyle, md5CallbackStyle, hmacSha256].some((candidate) => normalize(candidate) === payloadHash)
+  return [md5CallbackStyle, hmacSha256].some((candidate) => normalize(candidate) === payloadHash)
 }
