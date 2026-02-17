@@ -23,6 +23,11 @@ import {
 const router = express.Router()
 const upload = multer()
 
+function cleanEnv(value: string | undefined): string {
+  if (!value) return ''
+  return value.trim().replace(/^['"]|['"]$/g, '')
+}
+
 router.post(
   '/create-payment',
   authenticate,
@@ -40,11 +45,11 @@ router.post(
 
       const creds = await getGatewayCredentials('senangpay')
       // Prioritize env vars so deployments can force sandbox/live credentials safely.
-      const merchantId = (process.env.SENANGPAY_MERCHANT_ID || creds.merchantId || '').trim()
-      const secretKey = (process.env.SENANGPAY_SECRET_KEY || creds.secretKey || '').trim()
-      const returnUrl = (process.env.SENANGPAY_RETURN_URL || creds.returnUrl || `${process.env.FRONTEND_URL}/payment/success`).trim()
+      const merchantId = cleanEnv(process.env.SENANGPAY_MERCHANT_ID || creds.merchantId)
+      const secretKey = cleanEnv(process.env.SENANGPAY_SECRET_KEY || creds.secretKey)
+      const returnUrl = cleanEnv(process.env.SENANGPAY_RETURN_URL || creds.returnUrl || `${process.env.FRONTEND_URL}/payment/success`)
       const backendBaseUrl = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace(':3000', ':5000') || ''
-      const callbackUrl = (process.env.SENANGPAY_CALLBACK_URL || creds.callbackUrl || `${backendBaseUrl}/api/payment/senangpay/webhook`).trim()
+      const callbackUrl = cleanEnv(process.env.SENANGPAY_CALLBACK_URL || creds.callbackUrl || `${backendBaseUrl}/api/payment/senangpay/webhook`)
 
       if (!merchantId || !secretKey || merchantId.includes('*')) {
         return res.status(500).json({ error: 'SenangPay not configured' })
@@ -146,8 +151,8 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
   try {
     const creds = await getGatewayCredentials('senangpay')
-    const merchantId = (process.env.SENANGPAY_MERCHANT_ID || creds.merchantId || '').trim()
-    const secretKey = (process.env.SENANGPAY_SECRET_KEY || creds.secretKey || '').trim()
+    const merchantId = cleanEnv(process.env.SENANGPAY_MERCHANT_ID || creds.merchantId)
+    const secretKey = cleanEnv(process.env.SENANGPAY_SECRET_KEY || creds.secretKey)
 
     if (!secretKey) {
       console.error('[senangpay] webhook rejected: missing secret key configuration')
