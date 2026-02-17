@@ -884,12 +884,12 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 
                 {/* Unified Delivery Card (AUTO + MANUAL) */}
                 {!isCancelled && (
-                  <div className="mb-3 p-4 bg-purple-900/10 rounded-lg border border-purple-800/30">
+                  <div className="mb-4 p-4 bg-black/20 rounded-lg border border-card-border">
                     <div className="flex items-center gap-2 mb-2">
                       {item.deliveryType === 'MANUAL' ? (
                         <>
-                          <TruckIcon className="w-4 h-4 text-purple-400" />
-                          <p className="text-xs font-semibold text-purple-300 uppercase tracking-wide">
+                          <TruckIcon className="w-4 h-4 text-gray-300" />
+                          <p className="text-xs font-semibold text-gray-200 uppercase tracking-wide">
                             Manual Delivery
                           </p>
                         </>
@@ -939,49 +939,50 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 
                           {/* Auto Keys */}
                           {item.keys && item.keys.length > 0 && (
-                            <div className="space-y-2">
+                            <div className="rounded-lg border border-card-border bg-black/10 p-3">
                               <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs text-gray-400">
-                                  Keys delivered: {keyList.length}/{item.quantity}
+                                <p className="text-sm font-medium text-gray-200">
+                                  Delivered Keys ({keyList.length})
                                 </p>
                                 <button
                                   type="button"
                                   onClick={() => copyAllKeys(item.id, keyList)}
                                   disabled={!canCopyAllKeys}
-                                  className="text-xs px-2.5 py-1 rounded-md border border-cyan-500/30 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                  className="text-xs px-2.5 py-1 rounded-md border border-card-border text-gray-300 hover:text-white hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                 >
                                   {copiedAll[item.id] ? 'Copied!' : 'Copy All'}
                                 </button>
                               </div>
                               <div
-                                className="overflow-hidden transition-[max-height] duration-300 ease-in-out"
+                                className="overflow-hidden transition-[max-height] duration-300 ease-in-out mt-2"
                                 style={{
                                   maxHeight: hasManyKeys
-                                    ? (isExpanded ? `${keyList.length * 88}px` : '264px')
-                                    : `${Math.max(keyList.length, 1) * 88}px`
+                                    ? (isExpanded ? `${keyList.length * 58}px` : '174px')
+                                    : `${Math.max(keyList.length, 1) * 58}px`
                                 }}
                               >
-                                {visibleKeyList.map((key: any, idx: number) => (
-                                  <div key={idx} className="bg-black/30 p-3 rounded-lg border border-card-border flex items-start justify-between gap-3 mt-2 first:mt-0">
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide font-semibold">Key {idx + 1}:</p>
-                                    <code className="text-sm text-green-400 font-mono break-all block">{key.value}</code>
-                                  </div>
-                                  <button
-                                    onClick={() => copyToClipboard(key.value)}
-                                    className="flex-shrink-0 p-2 hover:bg-white/10 rounded transition-colors"
-                                    title="Copy key"
-                                  >
-                                    <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
-                                  </button>
-                                </div>
-                              ))}
+                                <ul className="space-y-2">
+                                  {visibleKeyList.map((key: any, idx: number) => (
+                                    <li key={idx} className="p-2.5 rounded-md border border-card-border bg-black/20 flex items-center justify-between gap-3">
+                                      <code className="text-sm text-green-400 font-mono break-all block flex-1 min-w-0">
+                                        {key.value}
+                                      </code>
+                                      <button
+                                        onClick={() => copyToClipboard(key.value)}
+                                        className="flex-shrink-0 p-1.5 hover:bg-white/10 rounded transition-colors"
+                                        title="Copy key"
+                                      >
+                                        <ClipboardDocumentListIcon className="w-4 h-4 text-gray-400 hover:text-white" />
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
                               </div>
                               {hasManyKeys && (
                                 <button
                                   type="button"
                                   onClick={() => toggleKeys(item.id)}
-                                  className="w-full text-xs mt-2 px-3 py-2 rounded-lg border border-purple-500/30 text-purple-300 bg-purple-500/10 hover:bg-purple-500/20 transition-colors"
+                                  className="text-xs mt-2 text-gray-400 hover:text-white transition-colors underline-offset-2 hover:underline"
                                 >
                                   {isExpanded ? 'Show Less' : `Show More (${hiddenCount} more)`}
                                 </button>
@@ -1060,8 +1061,9 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                 }
                 {
                   !isCancelled && (
-                    <div className="flex items-center justify-between mt-4">
-                      <div className="w-full max-w-[220px] p-3 rounded-lg border border-card-border bg-black/20 space-y-1 text-xs">
+                    <div className="mt-4 space-y-3">
+                      <div className="w-full p-4 rounded-lg border border-card-border bg-black/10 space-y-2 text-sm">
+                        <p className="text-xs uppercase tracking-wide text-gray-500 font-semibold">Payment Summary</p>
                         <div className="flex items-center justify-between">
                           <span className="text-gray-400">Unit Price</span>
                           <span className="text-gray-200">{convertPrice(unitPrice)}</span>
@@ -1078,39 +1080,38 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                           <span className="text-gray-400">Platform Fee</span>
                           <span className="text-gray-200">{convertPrice(platformFee)}</span>
                         </div>
-                        <div className="pt-1 mt-1 border-t border-card-border flex items-center justify-between">
+                        <div className="pt-3 mt-2 border-t border-card-border flex items-center justify-between">
                           <span className="font-semibold text-white">Total Paid</span>
-                          <span className="font-bold text-accent-cyan">{convertPrice(totalPaid)}</span>
+                          <span className="text-xl font-bold text-white">{convertPrice(totalPaid)}</span>
                         </div>
                       </div>
 
-                      {(() => {
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {(() => {
 
-                        // Check resolution first
-                        if (isResolved) {
-                          return (
-                            <div className="flex flex-col items-end gap-2">
-                              <div className="flex items-center gap-2 flex-wrap justify-end">
+                          // Check resolution first
+                          if (isResolved) {
+                            return (
+                              <>
                                 <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
                                   ✓ Resolved
                                 </span>
                                 {isWarrantyActive && (
                                   <button
                                     onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
-                                    className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                                    className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
                                   >
                                     Report Issue
                                   </button>
                                 )}
-                              </div>
-                            </div>
-                          )
-                        }
+                              </>
+                            )
+                          }
 
-                        // Check pending dispute (Using Backend Boolean)
-                        if (item.hasOpenDispute) {
-                          return (
-                            <div className="flex flex-col items-end gap-2">
+                          // Check pending dispute (Using Backend Boolean)
+                          if (item.hasOpenDispute) {
+                            return (
                               <button
                                 type="button"
                                 onClick={onOpenDisputes}
@@ -1118,64 +1119,63 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                               >
                                 ⏳ Dispute Open
                               </button>
-                            </div>
-                          )
-                        }
+                            )
+                          }
 
-                        if (!item.deliveredAt) {
-                          // Only allow disputes for delivered items
-                          return null
-                        }
+                          if (!item.deliveredAt) {
+                            // Only allow disputes for delivered items
+                            return null
+                          }
 
-                        if (isWarrantyExpired) {
-                          return (
-                            <div className="text-right">
+                          if (isWarrantyExpired) {
+                            return (
                               <span className="text-xs px-3 py-1.5 bg-gray-500/20 text-gray-400 rounded-lg border border-gray-500/30 cursor-not-allowed" title={`Warranty expired on ${warrantyExpiresAt?.toLocaleString()}`}>
                                 Warranty Expired
                               </span>
-                            </div>
-                          )
-                        }
+                            )
+                          }
 
-                        return (
-                          <div className="flex flex-col items-end gap-2">
+                          return (
                             <button
                               onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
-                              className="text-xs px-3 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg border border-red-500/30 transition-colors"
+                              className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
                             >
                               Report Issue
                             </button>
-                          </div>
-                        )
-                      })()}
+                          )
+                        })()}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {item.orderStatus === 'completed' && (
+                            <>
+                              {item.hasReview ? (
+                                <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                                  Reviewed
+                                </span>
+                              ) : canLeaveReview ? (
+                                <button
+                                  onClick={() => {
+                                    setReviewModal({
+                                      orderId: item.orderId,
+                                      productId: item.productId,
+                                      productTitle: item.productTitle,
+                                    })
+                                    setReviewRating(5)
+                                    setReviewText('')
+                                  }}
+                                  className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
+                                >
+                                  Leave Review
+                                </button>
+                              ) : null}
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   )
                 }
-
-                {!isCancelled && item.orderStatus === 'completed' && (
-                  <div className="mt-3 flex justify-end">
-                    {item.hasReview ? (
-                      <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
-                        Reviewed
-                      </span>
-                    ) : canLeaveReview ? (
-                      <button
-                        onClick={() => {
-                          setReviewModal({
-                            orderId: item.orderId,
-                            productId: item.productId,
-                            productTitle: item.productTitle,
-                          })
-                          setReviewRating(5)
-                          setReviewText('')
-                        }}
-                        className="text-xs px-3 py-1.5 bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20 rounded-lg border border-yellow-500/30 transition-colors"
-                      >
-                        Leave Review
-                      </button>
-                    ) : null}
-                  </div>
-                )}
 
                 {/* Warranty Info Footer */}
                 {
