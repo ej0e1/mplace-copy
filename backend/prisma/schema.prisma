@@ -168,6 +168,7 @@ model Category {
 model Product {
   id          String    @id @default(cuid())
   title       String
+  slug        String    @unique
   description String?
   price       Decimal   @db.Decimal(16, 8)
   stock       Int       @default(0)
@@ -200,6 +201,7 @@ model Product {
   @@index([sellerId])
   @@index([isActive])
   @@index([isDeleted])
+  @@index([slug])
 }
 
 model ProductKey {

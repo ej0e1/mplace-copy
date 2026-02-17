@@ -2,10 +2,15 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Providers } from './providers'
 import AuthModals from '@/src/components/auth/AuthModals'
+import { getSiteName, getSiteUrl } from '@/src/lib/seo'
 
 export const metadata: Metadata = {
-  title: 'Digital Marketplace',
-  description: 'Buy and sell digital products',
+  metadataBase: new URL(getSiteUrl()),
+  title: {
+    default: getSiteName(),
+    template: `%s | ${getSiteName()}`,
+  },
+  description: 'Buy and sell digital products securely.',
 }
 
 export const viewport: Viewport = {

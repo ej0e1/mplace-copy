@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   StarIcon,
   ShieldCheckIcon,
@@ -26,6 +27,7 @@ import { SellerSkeleton } from './SellerSkeleton'
 
 interface Product {
   id: string
+  slug?: string
   title: string
   description?: string
   price: number
@@ -70,7 +72,6 @@ interface SellerReview {
 }
 
 export default function SellerProfilePage() {
-  const router = useRouter()
   const snackbar = useSnackbar()
   const params = useParams()
   const { user } = useAuthStore()
@@ -341,16 +342,19 @@ export default function SellerProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {sortedProducts.map((product) => (
                     <Link
-                      href={`/products/${product.id}`}
+                      href={`/products/${product.slug || product.id}`}
                       key={product.id}
                       className="bg-card/50 hover:bg-card border border-card-border rounded-xl p-4 transition-all duration-300 group block h-full cursor-pointer hover:border-accent/50 hover:shadow-lg hover:shadow-accent/5"
                     >
                       <div className="flex gap-4">
                         <div className="w-24 h-24 shrink-0 bg-gray-800/50 rounded-lg flex items-center justify-center">
                           {product.imageUrl ? (
-                            <img
+                            <Image
                               src={product.imageUrl}
                               alt={product.title}
+                              width={96}
+                              height={96}
+                              loading="lazy"
                               className="w-full h-full object-contain"
                             />
                           ) : (

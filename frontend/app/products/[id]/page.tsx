@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import Head from 'next/head'
+import Image from 'next/image'
 import {
   ShoppingCartIcon,
   StarIcon,
@@ -18,10 +20,10 @@ import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
-import { useSnackbar } from '@/src/components/Snackbar'
 
 interface Product {
   id: string
+  slug?: string
   title: string
   description?: string
   price: number
@@ -57,9 +59,9 @@ interface ProductReview {
 }
 
 export default function ProductDetailPage() {
-  const snackbar = useSnackbar()
   const router = useRouter()
   const params = useParams()
+  const searchParams = useSearchParams()
   const { user } = useAuthStore()
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
@@ -73,20 +75,24 @@ export default function ProductDetailPage() {
   const [reviewsPage, setReviewsPage] = useState(1)
   const [reviewsTotalPages, setReviewsTotalPages] = useState(1)
   const [reviewsLoading, setReviewsLoading] = useState(false)
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (params.id) {
+      const requestedPage = Number(searchParams.get('reviewPage') || '1')
+      const initialPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1
       fetchProduct()
-      fetchReviews(1)
+      fetchReviews(initialPage, false)
     }
-  }, [params.id])
+  }, [params.id, searchParams])
 
   const fetchProduct = async () => {
     setLoading(true)
     try {
       const res = await api.get(`/products/${params.id}`)
       setProduct(res.data)
+      void fetchRelatedProducts(res.data)
       setError(null)
     } catch (error) {
       console.error('Failed to fetch product:', error)
@@ -96,7 +102,22 @@ export default function ProductDetailPage() {
     }
   }
 
-  const fetchReviews = async (page: number) => {
+  const fetchRelatedProducts = async (currentProduct: Product) => {
+    try {
+      const res = await api.get('/products', {
+        params: { category: currentProduct.category.slug },
+      })
+      const related = ((res.data || []) as Product[])
+        .filter((item) => item.id !== currentProduct.id)
+        .slice(0, 4)
+      setRelatedProducts(related)
+    } catch (error) {
+      console.error('Failed to fetch related products:', error)
+      setRelatedProducts([])
+    }
+  }
+
+  const fetchReviews = async (page: number, syncUrl = true) => {
     if (!params.id) return
     setReviewsLoading(true)
     try {
@@ -110,6 +131,11 @@ export default function ProductDetailPage() {
       setReviews(incoming)
       setReviewsPage(currentPage)
       setReviewsTotalPages(totalPages)
+      if (syncUrl) {
+        const query = new URLSearchParams(searchParams.toString())
+        query.set('reviewPage', String(currentPage))
+        router.replace(`/products/${params.id}?${query.toString()}`, { scroll: false })
+      }
     } catch (error) {
       console.error('Failed to fetch product reviews:', error)
       setReviews([])
@@ -117,6 +143,10 @@ export default function ProductDetailPage() {
     } finally {
       setReviewsLoading(false)
     }
+  }
+
+  const handleReviewPageChange = (page: number) => {
+    void fetchReviews(page, true)
   }
 
   const handleScrollToReviews = () => {
@@ -211,6 +241,14 @@ export default function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
+      <Head>
+        {reviewsPage > 1 && (
+          <link rel="prev" href={`/products/${params.id}?reviewPage=${reviewsPage - 1}`} />
+        )}
+        {reviewsPage < reviewsTotalPages && (
+          <link rel="next" href={`/products/${params.id}?reviewPage=${reviewsPage + 1}`} />
+        )}
+      </Head>
       <Navigation />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -228,9 +266,12 @@ export default function ProductDetailPage() {
           <div className="space-y-4">
             <div className="aspect-square bg-white rounded-2xl p-8 flex items-center justify-center">
               {product.imageUrl ? (
-                <img
+                <Image
                   src={product.imageUrl}
                   alt={product.title}
+                  width={640}
+                  height={640}
+                  priority
                   className="w-full h-full object-contain"
                 />
               ) : (
@@ -421,7 +462,7 @@ export default function ProductDetailPage() {
                     <button
                       key={pageNum}
                       type="button"
-                      onClick={() => fetchReviews(pageNum)}
+                      onClick={() => handleReviewPageChange(pageNum)}
                       disabled={reviewsLoading}
                       className={`min-w-9 h-9 px-3 rounded-lg border text-sm transition-colors ${isActive
                         ? 'bg-accent-cyan text-black border-accent-cyan'
@@ -436,6 +477,24 @@ export default function ProductDetailPage() {
             )}
           </div>
         </div>
+
+        {relatedProducts.length > 0 && (
+          <div className="mt-10">
+            <h2 className="text-xl font-bold text-white mb-4">Related Products</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {relatedProducts.map((related) => (
+                <Link
+                  key={related.id}
+                  href={`/products/${related.slug || related.id}`}
+                  className="rounded-xl border border-card-border bg-card p-4 hover:border-accent-cyan/40 transition-colors"
+                >
+                  <p className="text-sm text-gray-400 mb-1">{related.category.name}</p>
+                  <p className="text-sm font-semibold text-white line-clamp-2">{related.title}</p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

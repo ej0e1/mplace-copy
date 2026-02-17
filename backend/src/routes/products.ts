@@ -5,8 +5,30 @@ import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { deleteValidationService } from '../services/deleteValidation'
 import { normalizeToUSD } from '../utils/exchangeRates'
+import { generateUniqueProductSlug } from '../utils/slug'
 
 const router = express.Router()
+
+const getProductByIdOrSlug = async (identifier: string) => {
+  return prisma.product.findFirst({
+    where: {
+      OR: [{ id: identifier }, { slug: identifier }],
+      isDeleted: false,
+    },
+    include: {
+      category: true,
+      seller: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          isAdmin: true,
+        },
+      },
+    },
+  })
+}
 
 // Get all products (with filters)
 router.get('/', async (req, res) => {
@@ -69,9 +91,21 @@ router.get('/', async (req, res) => {
 // Get product reviews (paginated)
 router.get('/:id/reviews', async (req, res) => {
   try {
-    const productId = req.params.id
-    if (!productId || typeof productId !== 'string' || productId.length > 100) {
+    const productIdentifier = req.params.id
+    if (!productIdentifier || typeof productIdentifier !== 'string' || productIdentifier.length > 200) {
       return res.status(400).json({ error: 'Invalid product ID' })
+    }
+
+    const product = await prisma.product.findFirst({
+      where: {
+        OR: [{ id: productIdentifier }, { slug: productIdentifier }],
+        isDeleted: false,
+      },
+      select: { id: true },
+    })
+
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' })
     }
 
     const rawPage = Number(req.query.page || 1)
@@ -82,10 +116,10 @@ router.get('/:id/reviews', async (req, res) => {
 
     const [total, reviews] = await Promise.all([
       prisma.productReview.count({
-        where: { productId },
+        where: { productId: product.id },
       }),
       prisma.productReview.findMany({
-        where: { productId },
+        where: { productId: product.id },
         include: {
           buyer: {
             select: {
@@ -125,26 +159,12 @@ router.get('/:id/reviews', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     // Validate ID format
-    const productId = req.params.id
-    if (!productId || typeof productId !== 'string' || productId.length > 100) {
+    const productIdentifier = req.params.id
+    if (!productIdentifier || typeof productIdentifier !== 'string' || productIdentifier.length > 200) {
       return res.status(400).json({ error: 'Invalid product ID' })
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: {
-        category: true,
-        seller: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            isAdmin: true,
-          },
-        },
-      },
-    })
+    const product = await getProductByIdOrSlug(productIdentifier)
 
     if (!product) {
       return res.status(404).json({ error: 'Product not found' })
@@ -199,9 +219,11 @@ router.post(
       }
 
       // Stock is automatically calculated from available keys (defaults to 0)
+      const slug = await generateUniqueProductSlug(prisma, title)
       const product = await prisma.product.create({
         data: {
           title,
+          slug,
           description: description || null,
           price: normalizedPrice,
           stock: 0, // Stock will be updated when keys are uploaded
@@ -300,16 +322,21 @@ router.put(
 
       // Normalize price to USD if it's being updated
       let normalizedUpdatePrice = undefined
+      let updatedSlug = undefined
       if (price !== undefined) {
         const config = await prisma.platformConfig.findFirst()
         const platformCurrency = config?.defaultCurrency || 'USD'
         normalizedUpdatePrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+      }
+      if (title !== undefined) {
+        updatedSlug = await generateUniqueProductSlug(prisma, title, existingProduct.id)
       }
 
       const product = await prisma.product.update({
         where: { id },
         data: {
           ...(title !== undefined && { title }),
+          ...(updatedSlug !== undefined && { slug: updatedSlug }),
           ...(description !== undefined && { description: description || null }),
           ...(price !== undefined && { price: normalizedUpdatePrice }),
           stock: finalStock,

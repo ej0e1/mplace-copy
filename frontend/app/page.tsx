@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import { ShoppingBagIcon, EyeIcon, StarIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useCartStore } from '@/src/store/cart'
@@ -17,6 +18,7 @@ import { useSearchStore } from '@/src/store/search'
 
 interface Product {
   id: string
+  slug?: string
   title: string
   description?: string
   price: number
@@ -243,7 +245,7 @@ export default function MarketplacePage() {
             {products.map((product) => (
               <div
                 key={product.id}
-                onClick={() => router.push(`/products/${product.id}`)}
+                onClick={() => router.push(`/products/${product.slug || product.id}`)}
                 className="glass-hover rounded-xl overflow-hidden group cursor-pointer relative flex h-[160px] flex-col"
               >
                 <div className="flex h-full flex-col p-3">
@@ -251,9 +253,12 @@ export default function MarketplacePage() {
                   <div className="flex items-start gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-gray-900 to-gray-800">
                       {product.imageUrl ? (
-                        <img
+                        <Image
                           src={product.imageUrl}
                           alt={product.title}
+                          width={36}
+                          height={36}
+                          loading="lazy"
                           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                         />
                       ) : (
