@@ -52,10 +52,10 @@ export function generateSenangPayOrderId(prefix = 'SP'): string {
 }
 
 export function generateSenangPayRequestHash(secretKey: string, detail: string, amount: string, orderId: string): string {
-  // SenangPay docs (SHA256 mode): hash_hmac('SHA256', secretKey + detail + amount + order_id, secretKey)
+  // SenangPay SHA256: hash_hmac('sha256', detail + amount + order_id, secretKey)
   return crypto
     .createHmac('sha256', secretKey)
-    .update(`${secretKey}${detail}${amount}${orderId}`)
+    .update(`${detail}${amount}${orderId}`)
     .digest('hex')
 }
 
@@ -155,10 +155,10 @@ export function verifySenangPayWebhookHash(input: {
     .update(`${input.secretKey}${status}${orderId}${txnId}${msg}`)
     .digest('hex')
 
-  // Also check HMAC-SHA256 variant for newer integrations
+  // HMAC-SHA256 variant: hash_hmac('sha256', status + order_id + transaction_id + msg, secretKey)
   const hmacSha256 = crypto
     .createHmac('sha256', input.secretKey)
-    .update(`${input.secretKey}${status}${orderId}${txnId}${msg}`)
+    .update(`${status}${orderId}${txnId}${msg}`)
     .digest('hex')
 
   return [md5CallbackStyle, hmacSha256].some((candidate) => normalize(candidate) === payloadHash)
