@@ -8,6 +8,7 @@ import { prisma } from '../utils/prisma'
 import { orderService } from '../services/orderService'
 import { sendEmail } from '../utils/mailer'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
+import { convertCurrency } from '../utils/exchangeRates'
 import {
   buildSenangPayCheckoutParams,
   buildSenangPayPaymentUrl,
@@ -91,6 +92,9 @@ router.post(
 
       const orderId = generateSenangPayOrderId('MP')
 
+      // Product prices are stored in USD; SenangPay requires MYR
+      const totalAmountMYR = await convertCurrency(totalAmount, 'USD', 'MYR')
+
       await orderService.createPendingOrders({
         buyerId: req.userId!,
         items: itemsWithPrices,
@@ -101,7 +105,7 @@ router.post(
       const params = buildSenangPayCheckoutParams({
         secretKey,
         detail: `Marketplace order ${orderId}`,
-        amount: totalAmount,
+        amount: totalAmountMYR,
         orderId,
         name: `${user.firstName} ${user.lastName}`.trim() || user.email,
         email: user.email,
