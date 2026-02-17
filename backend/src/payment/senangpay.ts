@@ -52,9 +52,9 @@ export function generateSenangPayOrderId(prefix = 'SP'): string {
 }
 
 export function generateSenangPayRequestHash(secretKey: string, detail: string, amount: string, orderId: string): string {
-  // SenangPay docs: hash = md5(secretKey + detail + amount + order_id)
+  // SenangPay docs (SHA256 mode): hash_hmac('SHA256', secretKey + detail + amount + order_id, secretKey)
   return crypto
-    .createHash('md5')
+    .createHmac('sha256', secretKey)
     .update(`${secretKey}${detail}${amount}${orderId}`)
     .digest('hex')
 }
