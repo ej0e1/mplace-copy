@@ -136,6 +136,21 @@ export function parseSenangPayAmount(payload: SenangPayWebhookPayload): number {
   return 0
 }
 
+export function hasSenangPayAmount(payload: SenangPayWebhookPayload): boolean {
+  const normalized: Record<string, string | undefined> = {}
+  for (const key of Object.keys(payload)) {
+    normalized[key.toLowerCase()] = (payload as any)[key]
+  }
+
+  const candidates = [
+    normalized['amount'],
+    normalized['amount_paid'],
+    normalized['paid_amount'],
+  ]
+
+  return candidates.some((v) => typeof v === 'string' && v.trim().length > 0)
+}
+
 export function verifySenangPayWebhookHash(input: {
   payload: SenangPayWebhookPayload
   secretKey: string

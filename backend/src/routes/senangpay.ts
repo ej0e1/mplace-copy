@@ -13,6 +13,7 @@ import {
   buildSenangPayCheckoutParams,
   buildSenangPayPaymentUrl,
   generateSenangPayOrderId,
+  hasSenangPayAmount,
   isSuccessfulSenangPayStatus,
   parseSenangPayAmount,
   resolveSenangPayMode,
@@ -212,6 +213,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
     // Allow a small margin of error for float math (1 cent)
     const expectedAmountStr = toSenangPayAmount(expectedAmountMYR)
+    const amountProvided = hasSenangPayAmount(payload)
     const paidAmount = parseSenangPayAmount(payload)
     const paidAmountStr = toSenangPayAmount(paidAmount)
 
@@ -229,7 +231,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
     }
 
     // 4. Verify Amount
-    if (paidAmountStr !== expectedAmountStr) {
+    if (amountProvided && paidAmountStr !== expectedAmountStr) {
       // Check for small floating point diff (e.g. 7.94 vs 7.95)
       const diff = Math.abs(paidAmount - expectedAmountMYR)
       if (diff > 0.05) { // Allow 5 cents margin
@@ -241,6 +243,13 @@ router.post('/webhook', upload.none(), async (req, res) => {
         })
         return res.status(400).json({ error: 'Amount mismatch' })
       }
+    }
+
+    if (!amountProvided) {
+      console.warn('[senangpay] webhook amount not provided; skipping amount mismatch check', {
+        orderId,
+        expectedAmount: expectedAmountStr,
+      })
     }
 
     const finalizeResult = await orderService.finalizeSenangPayOrder(orderId, transactionId || orderId)
