@@ -129,21 +129,22 @@ router.post(
 )
 
 router.post('/webhook', upload.none(), async (req, res) => {
-  const payload: SenangPayWebhookPayload = {
-    ...(req.query || {}),
-    ...(req.body || {}),
-  }
+  const payload = { ...req.query, ...req.body } as SenangPayWebhookPayload
 
-  const orderId = String(payload.order_id || '').trim()
-  const status = String(payload.status || payload.status_id || '').trim()
-  const hash = String(payload.hash || '').trim()
-  const transactionId = String(payload.transaction_id || '').trim()
+  const {
+    status_id: status,
+    order_id: orderId,
+    transaction_id: transactionId,
+    hash,
+    msg,
+  } = payload
 
   console.log('[senangpay] webhook received', {
     orderId,
     status,
     hasHash: Boolean(hash),
     transactionId,
+    payload, // Log the full payload to see what fields are present
   })
 
   if (!orderId) {

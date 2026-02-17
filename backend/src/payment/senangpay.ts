@@ -105,8 +105,14 @@ export function isSuccessfulSenangPayStatus(rawStatus: string | undefined): bool
 }
 
 export function parseSenangPayAmount(payload: SenangPayWebhookPayload): number {
-  const amountRaw = payload.amount?.trim()
-  const amountPaidRaw = payload.amount_paid?.trim()
+  // Case-insensitive lookup
+  const normalized: Record<string, string | undefined> = {}
+  for (const key of Object.keys(payload)) {
+    normalized[key.toLowerCase()] = (payload as any)[key]
+  }
+
+  const amountRaw = (normalized['amount'] || '').trim()
+  const amountPaidRaw = (normalized['amount_paid'] || normalized['paid_amount'] || '').trim()
 
   if (amountRaw && amountRaw.includes('.')) {
     const parsed = Number.parseFloat(amountRaw)
