@@ -120,6 +120,8 @@ router.post(
         senangpayOrderId: orderId,
       })
 
+      const successReturnUrl = `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}senangpay=return&order_id=${encodeURIComponent(orderId)}`
+
       const params = buildSenangPayCheckoutParams({
         secretKey,
         detail: `Marketplace order ${orderId}`,
@@ -128,6 +130,8 @@ router.post(
         name: `${user.firstName} ${user.lastName}`.trim() || user.email,
         email: user.email,
         phone: '0000000000',
+        returnUrl: successReturnUrl,
+        callbackUrl,
       })
 
       const paymentUrl = buildSenangPayPaymentUrl(mode, merchantId, params)
@@ -145,6 +149,62 @@ router.post(
     }
   }
 )
+
+router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const buyerId = req.userId!
+    const orderId = String(req.params.orderId || '').trim()
+    if (!orderId) {
+      return res.status(400).json({ error: 'Missing order reference' })
+    }
+
+    const orders = await prisma.order.findMany({
+      where: {
+        buyerId,
+        senangpayOrderId: orderId,
+        status: { in: ['completed', 'pending_delivery'] },
+      },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: { id: true, title: true },
+            },
+            keys: {
+              select: { keyValue: true, soldAt: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    })
+
+    if (orders.length === 0) {
+      return res.status(404).json({ error: 'Order not ready yet' })
+    }
+
+    const totalAmount = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+    const items = orders.flatMap((order) =>
+      order.items.map((item) => ({
+        productTitle: item.product?.title || 'Product',
+        quantity: item.quantity,
+        price: Number(item.price),
+        keys: item.keys?.map((k) => k.keyValue) || [],
+        orderId: order.id,
+      }))
+    )
+
+    return res.json({
+      orderRef: orderId,
+      orders: orders.map((o) => ({ id: o.id, status: o.status })),
+      totalAmount,
+      items,
+    })
+  } catch (error: any) {
+    console.error('[senangpay] order summary error:', error)
+    return res.status(500).json({ error: 'Failed to fetch order summary' })
+  }
+})
 
 router.post('/webhook', upload.none(), async (req, res) => {
   const payload = { ...req.query, ...req.body } as SenangPayWebhookPayload

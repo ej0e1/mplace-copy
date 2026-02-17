@@ -10,12 +10,12 @@ export default function PaymentSuccessPage() {
 
   useEffect(() => {
     const status = (searchParams.get('status') || searchParams.get('status_id') || '').toLowerCase()
-    if (status === '1' || status === 'success' || status === 'paid') {
-      router.replace('/dashboard?tab=library&payment=success')
-      return
-    }
-
-    router.replace('/cart')
+    const orderId = searchParams.get('order_id') || ''
+    const query = new URLSearchParams()
+    query.set('senangpay', 'return')
+    if (status) query.set('status_id', status)
+    if (orderId) query.set('order_id', orderId)
+    router.replace(`/cart?${query.toString()}`)
   }, [router, searchParams])
 
   return (

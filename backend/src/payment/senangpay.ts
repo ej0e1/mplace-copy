@@ -9,6 +9,8 @@ export interface SenangPayCheckoutParams {
   name: string
   email: string
   phone?: string
+  return_url?: string
+  callback_url?: string
   hash: string
 }
 
@@ -78,6 +80,8 @@ export function buildSenangPayCheckoutParams(input: {
     name: input.name,
     email: input.email,
     phone: input.phone || '',
+    return_url: input.returnUrl,
+    callback_url: input.callbackUrl,
     hash,
   }
 }

@@ -59,6 +59,24 @@ export default function CartPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [enabledGateways, setEnabledGateways] = useState<string[]>([])
 
+  const loadSenangPayOrderSummary = async (orderId: string) => {
+    try {
+      const res = await api.get(`/payment/senangpay/order/${encodeURIComponent(orderId)}/summary`)
+      setOrderSuccess({
+        orders: res.data.orders || [],
+        totalAmount: Number(res.data.totalAmount || 0),
+        items: Array.isArray(res.data.items) ? res.data.items : [],
+      })
+      clearCart()
+      // Keep clean URL while preserving the success UI state
+      router.replace('/cart')
+    } catch (error: any) {
+      const msg = error.response?.data?.error || 'Payment successful. Your order is being prepared.'
+      setErrorMessage(msg)
+      router.replace('/cart')
+    }
+  }
+
   // Skeleton Components
   const CartItemSkeleton = () => (
     <div className="glass rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 border border-card-border animate-pulse">
@@ -105,6 +123,9 @@ export default function CartPage() {
     const canceled = searchParams.get('canceled')
     const toyyibpayReturn = searchParams.get('toyyibpay')
     const toyyibpayStatus = searchParams.get('status_id')
+    const senangpayReturn = searchParams.get('senangpay')
+    const senangpayStatus = searchParams.get('status_id')
+    const senangpayOrderId = searchParams.get('order_id')
 
     if (canceled === 'true') {
       setErrorMessage('Payment was cancelled. Your cart items are still available.')
@@ -122,6 +143,21 @@ export default function CartPage() {
         router.replace('/cart')
       } else {
         // Pending or unknown - just clear params
+        router.replace('/cart')
+      }
+    }
+
+    // Handle SenangPay return
+    if (senangpayReturn === 'return') {
+      if (senangpayStatus === '1' || senangpayStatus === 'success' || senangpayStatus === 'paid') {
+        if (senangpayOrderId) {
+          void loadSenangPayOrderSummary(senangpayOrderId)
+        } else {
+          setErrorMessage('Payment was successful. Please refresh to see your order details.')
+          router.replace('/cart')
+        }
+      } else {
+        setErrorMessage('Payment failed or cancelled. Please try again.')
         router.replace('/cart')
       }
     }
