@@ -124,8 +124,11 @@ router.get('/', async (_req, res) => {
             },
         })
 
+        const validNames = DEFAULT_GATEWAYS.map(g => g.gatewayName)
+        const filtered = gateways.filter(gw => validNames.includes(gw.gatewayName))
+
         res.json(
-            gateways.map((gw) => ({
+            filtered.map((gw) => ({
                 key: PUBLIC_KEY_MAP[gw.gatewayName] || gw.gatewayName,
                 label: gw.displayName,
                 enabled: gw.enabled,
@@ -147,7 +150,10 @@ router.get('/admin', authenticate, requireAdmin, async (req: AuthRequest, res) =
             orderBy: { createdAt: 'asc' },
         })
 
-        const result = gateways.map((gw) => ({
+        const validNames = DEFAULT_GATEWAYS.map(g => g.gatewayName)
+        const filtered = gateways.filter(gw => validNames.includes(gw.gatewayName))
+
+        const result = filtered.map((gw) => ({
             id: gw.id,
             gatewayName: gw.gatewayName,
             displayName: gw.displayName,

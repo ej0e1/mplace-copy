@@ -55,11 +55,13 @@ export default function PaymentGatewaysPage() {
     const fetchGateways = async () => {
         try {
             const res = await api.get('/payment-gateways/admin')
-            setGateways(res.data)
+            // Only show gateways we have UI metadata for
+            const supported = res.data.filter((gw: any) => GATEWAY_ICONS[gw.gatewayName])
+            setGateways(supported)
 
             // Initialize edit state with current masked values
             const creds: Record<string, Record<string, string>> = {}
-            for (const gw of res.data) {
+            for (const gw of supported) {
                 creds[gw.gatewayName] = { ...gw.credentials }
             }
             setEditCreds(creds)
