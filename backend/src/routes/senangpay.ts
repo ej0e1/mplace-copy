@@ -39,13 +39,14 @@ router.post(
       }
 
       const creds = await getGatewayCredentials('senangpay')
-      const merchantId = creds.merchantId || process.env.SENANGPAY_MERCHANT_ID || ''
-      const secretKey = creds.secretKey || process.env.SENANGPAY_SECRET_KEY || ''
-      const returnUrl = creds.returnUrl || process.env.SENANGPAY_RETURN_URL || `${process.env.FRONTEND_URL}/payment/success`
+      // Prioritize env vars so deployments can force sandbox/live credentials safely.
+      const merchantId = (process.env.SENANGPAY_MERCHANT_ID || creds.merchantId || '').trim()
+      const secretKey = (process.env.SENANGPAY_SECRET_KEY || creds.secretKey || '').trim()
+      const returnUrl = (process.env.SENANGPAY_RETURN_URL || creds.returnUrl || `${process.env.FRONTEND_URL}/payment/success`).trim()
       const backendBaseUrl = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace(':3000', ':5000') || ''
-      const callbackUrl = creds.callbackUrl || process.env.SENANGPAY_CALLBACK_URL || `${backendBaseUrl}/api/payment/senangpay/webhook`
+      const callbackUrl = (process.env.SENANGPAY_CALLBACK_URL || creds.callbackUrl || `${backendBaseUrl}/api/payment/senangpay/webhook`).trim()
 
-      if (!merchantId || !secretKey) {
+      if (!merchantId || !secretKey || merchantId.includes('*')) {
         return res.status(500).json({ error: 'SenangPay not configured' })
       }
 
@@ -145,8 +146,8 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
   try {
     const creds = await getGatewayCredentials('senangpay')
-    const merchantId = creds.merchantId || process.env.SENANGPAY_MERCHANT_ID || ''
-    const secretKey = creds.secretKey || process.env.SENANGPAY_SECRET_KEY || ''
+    const merchantId = (process.env.SENANGPAY_MERCHANT_ID || creds.merchantId || '').trim()
+    const secretKey = (process.env.SENANGPAY_SECRET_KEY || creds.secretKey || '').trim()
 
     if (!secretKey) {
       console.error('[senangpay] webhook rejected: missing secret key configuration')
