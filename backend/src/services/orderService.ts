@@ -556,6 +556,9 @@ export const orderService = {
             }
 
             return { success: true, count: orders.length }
+        }, {
+            maxWait: 5000,
+            timeout: 60000,
         })
     },
 
@@ -696,6 +699,9 @@ export const orderService = {
             }
 
             return { success: true, count: orders.length }
+        }, {
+            maxWait: 5000,
+            timeout: 60000,
         })
     }
 }

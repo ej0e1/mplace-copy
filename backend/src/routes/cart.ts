@@ -102,14 +102,35 @@ router.put(
       })
 
       await prisma.$transaction(async (tx) => {
-        await tx.cartItem.deleteMany({ where: { cartId: cart.id } })
-        if (items.length > 0) {
-          await tx.cartItem.createMany({
-            data: items.map((item) => ({
+        const keepProductIds = items.map((item) => item.productId)
+
+        // Remove rows that no longer exist in the incoming cart payload.
+        await tx.cartItem.deleteMany({
+          where: {
+            cartId: cart.id,
+            ...(keepProductIds.length > 0
+              ? { productId: { notIn: keepProductIds } }
+              : {}),
+          },
+        })
+
+        // Upsert each cart row to avoid createMany unique race conditions under concurrent requests.
+        for (const item of items) {
+          await tx.cartItem.upsert({
+            where: {
+              cartId_productId: {
+                cartId: cart.id,
+                productId: item.productId,
+              },
+            },
+            update: {
+              quantity: item.quantity,
+            },
+            create: {
               cartId: cart.id,
               productId: item.productId,
               quantity: item.quantity,
-            })),
+            },
           })
         }
       })
