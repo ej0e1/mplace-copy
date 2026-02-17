@@ -1477,6 +1477,7 @@ function OrdersTab() {
 
 function ManualOrdersTab() {
   const snackbar = useSnackbar()
+  const { confirmAction } = useConfirm()
   const [orders, setOrders] = useState<any[]>([])
   const { convertPrice } = useCurrencyStore()
   const [loading, setLoading] = useState(true)
@@ -1549,7 +1550,14 @@ function ManualOrdersTab() {
   const submitCancellation = async () => {
     if (!selectedOrder || !cancelReason.trim()) return
 
-    if (!confirm('Are you sure you want to cancel this order and refund the buyer? This action cannot be undone.')) return
+    const confirmation = await confirmAction({
+      title: 'Cancel Order & Refund Buyer?',
+      description: 'This will cancel the order and refund the buyer 100%. This action cannot be undone.',
+      variant: 'danger',
+      confirmText: 'Yes, Cancel & Refund',
+      cancelText: 'Keep Order',
+    })
+    if (!confirmation.confirmed) return
 
     try {
       setCancellingId(selectedOrder.id)

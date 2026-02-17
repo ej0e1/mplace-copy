@@ -381,8 +381,7 @@ export default function CartPage() {
       setTimeout(() => setCopiedKey(null), 2000)
     } catch (err) {
       console.error('Failed to copy:', err)
-      // Show the text in a prompt as last resort
-      window.prompt('Copy this key:', text)
+      snackbar.error('Could not copy automatically. Please copy manually from the key box.')
     }
   }
 
