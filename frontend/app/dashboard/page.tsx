@@ -817,6 +817,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                 })()}
 
                 <p className="text-sm mb-2">Seller: {item.seller.name}</p>
+                <p className="text-sm text-gray-300 mb-1">Quantity: {item.quantity}</p>
                 <p className="text-sm text-gray-500 mb-3">
                   Purchased: {new Date(item.purchaseDate).toLocaleDateString()}
                 </p>
@@ -897,6 +898,9 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                           {/* Auto Keys */}
                           {item.keys && item.keys.length > 0 && (
                             <div className="space-y-2">
+                              <p className="text-xs text-gray-400">
+                                Keys delivered: {item.keys.length}/{item.quantity}
+                              </p>
                               {item.keys.map((key: any, idx: number) => (
                                 <div key={idx} className="bg-black/30 p-3 rounded-lg border border-card-border flex items-start justify-between gap-3">
                                   <div className="flex-1 min-w-0">

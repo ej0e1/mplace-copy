@@ -30,6 +30,10 @@ function cleanEnv(value: string | undefined): string {
   return value.trim().replace(/^['"]|['"]$/g, '')
 }
 
+function senangPayAck(res: express.Response) {
+  return res.status(200).type('text/plain').send('OK')
+}
+
 router.post(
   '/create-payment',
   authenticate,
@@ -42,7 +46,7 @@ router.post(
     try {
       const errors = validationResult(req)
       if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() })
+      return res.status(400).json({ errors: errors.array() })
       }
 
       const creds = await getGatewayCredentials('senangpay')
@@ -163,7 +167,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
   if (!orderId) {
     console.warn('[senangpay] webhook rejected: missing order_id')
-    return res.status(400).json({ error: 'Missing order_id' })
+    return senangPayAck(res)
   }
 
   try {
@@ -173,7 +177,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
     if (!secretKey) {
       console.error('[senangpay] webhook rejected: missing secret key configuration')
-      return res.status(500).json({ error: 'Gateway configuration missing' })
+      return senangPayAck(res)
     }
 
     const relatedOrders = await prisma.order.findMany({
@@ -190,20 +194,20 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
     if (relatedOrders.length === 0) {
       console.warn('[senangpay] webhook rejected: order not found', { orderId })
-      return res.status(404).json({ error: 'Order not found' })
+      return senangPayAck(res)
     }
 
     const anyPaid = relatedOrders.some((o) => o.paidAt || o.status !== 'pending')
     if (anyPaid && !relatedOrders.some((o) => o.status === 'pending')) {
       console.log('[senangpay] webhook ignored: already processed', { orderId })
-      return res.status(200).json({ received: true, processed: false, reason: 'already_processed' })
+      return senangPayAck(res)
     }
 
     // 1. Check if status is successful first
     if (!isSuccessfulSenangPayStatus(status)) {
       console.log('[senangpay] payment not successful (declined/failed)', { orderId, status, msg })
       // We accept the webhook but don't finalize the order
-      return res.status(200).json({ received: true, processed: false, status })
+      return senangPayAck(res)
     }
 
     // 2. Convert expected amount to MYR for verification
@@ -227,7 +231,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
     if (!hashValid) {
       console.warn('[senangpay] webhook rejected: hash mismatch', { orderId })
-      return res.status(400).json({ error: 'Invalid signature' })
+      return senangPayAck(res)
     }
 
     // 4. Verify Amount
@@ -241,7 +245,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
           expectedAmount: expectedAmountStr,
           diff
         })
-        return res.status(400).json({ error: 'Amount mismatch' })
+        return senangPayAck(res)
       }
     }
 
@@ -255,7 +259,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
     const finalizeResult = await orderService.finalizeSenangPayOrder(orderId, transactionId || orderId)
 
     if ((finalizeResult as any).alreadyProcessed) {
-      return res.status(200).json({ received: true, processed: false, reason: 'already_processed' })
+      return senangPayAck(res)
     }
 
     const finalizedOrders = await prisma.order.findMany({
@@ -315,10 +319,10 @@ router.post('/webhook', upload.none(), async (req, res) => {
     }
 
     console.log('[senangpay] webhook processed successfully', { orderId, count: finalizedOrders.length })
-    return res.status(200).json({ received: true, processed: true })
+    return senangPayAck(res)
   } catch (error: any) {
     console.error('[senangpay] webhook processing error:', error)
-    return res.status(500).json({ error: error.message || 'Webhook processing failed' })
+    return senangPayAck(res)
   }
 })
 
