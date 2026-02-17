@@ -29,6 +29,7 @@ import webhookRoutes from './routes/webhook'
 import configRoutes from './routes/config'
 import toyyibpayRoutes from './routes/toyyibpay'
 import toyyibpayCallbackRoutes from './routes/toyyibpayCallback'
+import senangpayRoutes from './routes/senangpay'
 import paymentGatewayRoutes from './routes/paymentGateways'
 import announcementRoutes from './routes/announcement'
 import { startUnpaidOrderCancellationJob } from './jobs/cancelUnpaidOrders'
@@ -137,6 +138,7 @@ app.use('/api/seller-applications', sellerApplicationRoutes)
 app.use('/api/config', configRoutes)
 app.use('/api/toyyibpay', toyyibpayRoutes)
 app.use('/api/toyyibpay/callback', toyyibpayCallbackRoutes)
+app.use('/api/payment/senangpay', senangpayRoutes)
 app.use('/api/payment-gateways', paymentGatewayRoutes)
 app.use('/api/reviews', reviewsRoutes)
 

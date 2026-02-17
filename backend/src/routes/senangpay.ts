@@ -1,0 +1,279 @@
+import express from 'express'
+import { randomUUID } from 'crypto'
+import multer from 'multer'
+import { body, validationResult } from 'express-validator'
+import { authenticate, AuthRequest } from '../middleware/auth'
+import { sanitizeInput } from '../middleware/security'
+import { prisma } from '../utils/prisma'
+import { orderService } from '../services/orderService'
+import { sendEmail } from '../utils/mailer'
+import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
+import {
+  buildSenangPayCheckoutParams,
+  buildSenangPayPaymentUrl,
+  generateSenangPayOrderId,
+  isSuccessfulSenangPayStatus,
+  parseSenangPayAmount,
+  resolveSenangPayMode,
+  SenangPayWebhookPayload,
+  toSenangPayAmount,
+  verifySenangPayWebhookHash,
+} from '../payment/senangpay'
+
+const router = express.Router()
+const upload = multer()
+
+router.post(
+  '/create-payment',
+  authenticate,
+  sanitizeInput,
+  [
+    body('orderData').notEmpty().isObject(),
+    body('orderData.items').isArray().notEmpty(),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const creds = await getGatewayCredentials('senangpay')
+      const merchantId = creds.merchantId || process.env.SENANGPAY_MERCHANT_ID || ''
+      const secretKey = creds.secretKey || process.env.SENANGPAY_SECRET_KEY || ''
+      const returnUrl = creds.returnUrl || process.env.SENANGPAY_RETURN_URL || `${process.env.FRONTEND_URL}/payment/success`
+      const backendBaseUrl = process.env.BACKEND_URL || process.env.FRONTEND_URL?.replace(':3000', ':5000') || ''
+      const callbackUrl = creds.callbackUrl || process.env.SENANGPAY_CALLBACK_URL || `${backendBaseUrl}/api/payment/senangpay/webhook`
+
+      if (!merchantId || !secretKey) {
+        return res.status(500).json({ error: 'SenangPay not configured' })
+      }
+
+      const configuredEnv = await getGatewayEnvironment('senangpay')
+      const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+
+      const { orderData } = req.body
+      const items = Array.isArray(orderData?.items) ? orderData.items : []
+      if (items.length === 0) {
+        return res.status(400).json({ error: 'No items provided' })
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: req.userId },
+        select: { id: true, email: true, firstName: true, lastName: true }
+      })
+
+      if (!user) {
+        return res.status(401).json({ error: 'User not found' })
+      }
+
+      const productIds = items.map((i: any) => i.productId)
+      const products = await prisma.product.findMany({
+        where: { id: { in: productIds }, isActive: true }
+      })
+
+      let totalAmount = 0
+      const itemsWithPrices = items.map((item: any) => {
+        const product = products.find((p) => p.id === item.productId)
+        if (!product) return item
+        totalAmount += Number(product.price) * Number(item.quantity || 0)
+        return {
+          ...item,
+          price: Number(product.price),
+        }
+      })
+
+      const orderId = generateSenangPayOrderId('MP')
+
+      await orderService.createPendingOrders({
+        buyerId: req.userId!,
+        items: itemsWithPrices,
+        paymentMethod: 'senangpay',
+        senangpayOrderId: orderId,
+      })
+
+      const params = buildSenangPayCheckoutParams({
+        secretKey,
+        detail: `Marketplace order ${orderId}`,
+        amount: totalAmount,
+        orderId,
+        name: `${user.firstName} ${user.lastName}`.trim() || user.email,
+        email: user.email,
+        phone: '0000000000',
+        returnUrl,
+        callbackUrl,
+      })
+
+      const paymentUrl = buildSenangPayPaymentUrl(mode, merchantId, params)
+
+      return res.json({
+        gateway: 'senangpay',
+        mode,
+        orderId,
+        paymentUrl,
+        amount: params.amount,
+      })
+    } catch (error: any) {
+      console.error('[senangpay] create-payment error:', error)
+      return res.status(500).json({ error: error.message || 'Failed to create SenangPay payment' })
+    }
+  }
+)
+
+router.post('/webhook', upload.none(), async (req, res) => {
+  const payload: SenangPayWebhookPayload = {
+    ...(req.query || {}),
+    ...(req.body || {}),
+  }
+
+  const orderId = String(payload.order_id || '').trim()
+  const status = String(payload.status || payload.status_id || '').trim()
+  const hash = String(payload.hash || '').trim()
+  const transactionId = String(payload.transaction_id || '').trim()
+
+  console.log('[senangpay] webhook received', {
+    orderId,
+    status,
+    hasHash: Boolean(hash),
+    transactionId,
+  })
+
+  if (!orderId) {
+    console.warn('[senangpay] webhook rejected: missing order_id')
+    return res.status(400).json({ error: 'Missing order_id' })
+  }
+
+  try {
+    const creds = await getGatewayCredentials('senangpay')
+    const merchantId = creds.merchantId || process.env.SENANGPAY_MERCHANT_ID || ''
+    const secretKey = creds.secretKey || process.env.SENANGPAY_SECRET_KEY || ''
+
+    if (!secretKey) {
+      console.error('[senangpay] webhook rejected: missing secret key configuration')
+      return res.status(500).json({ error: 'Gateway configuration missing' })
+    }
+
+    const relatedOrders = await prisma.order.findMany({
+      where: { senangpayOrderId: orderId },
+      select: {
+        id: true,
+        buyerId: true,
+        sellerId: true,
+        totalAmount: true,
+        status: true,
+        paidAt: true,
+      },
+    })
+
+    if (relatedOrders.length === 0) {
+      console.warn('[senangpay] webhook rejected: order not found', { orderId })
+      return res.status(404).json({ error: 'Order not found' })
+    }
+
+    const anyPaid = relatedOrders.some((o) => o.paidAt || o.status !== 'pending')
+    if (anyPaid && !relatedOrders.some((o) => o.status === 'pending')) {
+      console.log('[senangpay] webhook ignored: already processed', { orderId })
+      return res.status(200).json({ received: true, processed: false, reason: 'already_processed' })
+    }
+
+    const expectedAmount = relatedOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+    const expectedAmountStr = toSenangPayAmount(expectedAmount)
+    const paidAmount = parseSenangPayAmount(payload)
+
+    const hashValid = verifySenangPayWebhookHash({
+      payload,
+      secretKey,
+      expectedAmount,
+      merchantId,
+    })
+
+    if (!hashValid) {
+      console.warn('[senangpay] webhook rejected: hash mismatch', { orderId })
+      return res.status(400).json({ error: 'Invalid signature' })
+    }
+
+    if (toSenangPayAmount(paidAmount) !== expectedAmountStr) {
+      console.warn('[senangpay] webhook rejected: amount mismatch', {
+        orderId,
+        paidAmount: toSenangPayAmount(paidAmount),
+        expectedAmount: expectedAmountStr,
+      })
+      return res.status(400).json({ error: 'Amount mismatch' })
+    }
+
+    if (!isSuccessfulSenangPayStatus(status)) {
+      console.log('[senangpay] payment not successful; order left unpaid', { orderId, status })
+      return res.status(200).json({ received: true, processed: false, status })
+    }
+
+    const finalizeResult = await orderService.finalizeSenangPayOrder(orderId, transactionId || orderId)
+
+    if ((finalizeResult as any).alreadyProcessed) {
+      return res.status(200).json({ received: true, processed: false, reason: 'already_processed' })
+    }
+
+    const finalizedOrders = await prisma.order.findMany({
+      where: { senangpayOrderId: orderId },
+      select: { id: true, buyerId: true, sellerId: true }
+    })
+
+    const buyerId = finalizedOrders[0]?.buyerId
+    if (buyerId) {
+      await prisma.notification.create({
+        data: {
+          id: randomUUID(),
+          userId: buyerId,
+          orderId: finalizedOrders[0]?.id,
+          type: 'payment_received',
+          title: 'Payment Confirmed',
+          message: `Your payment for order reference ${orderId} has been confirmed.`,
+          isRead: false,
+        }
+      })
+
+      const cart = await prisma.cart.findUnique({ where: { userId: buyerId } })
+      if (cart) {
+        await prisma.cartItem.deleteMany({ where: { cartId: cart.id } })
+      }
+
+      const buyer = await prisma.user.findUnique({
+        where: { id: buyerId },
+        select: { email: true, firstName: true }
+      })
+
+      if (buyer?.email) {
+        const subject = `Payment confirmed - ${orderId}`
+        const text = `Hi ${buyer.firstName}, your payment for order ${orderId} was successful.`
+        const html = `<p>Hi ${buyer.firstName},</p><p>Your payment for order <strong>${orderId}</strong> was successful.</p>`
+        try {
+          await sendEmail(buyer.email, subject, text, html)
+        } catch (emailError) {
+          console.error('[senangpay] failed to send confirmation email:', emailError)
+        }
+      }
+    }
+
+    const sellerIds = Array.from(new Set(finalizedOrders.map((o) => o.sellerId)))
+    for (const sellerId of sellerIds) {
+      await prisma.notification.create({
+        data: {
+          id: randomUUID(),
+          userId: sellerId,
+          orderId: finalizedOrders.find((o) => o.sellerId === sellerId)?.id,
+          type: 'order_paid',
+          title: 'Order Paid',
+          message: `A SenangPay order (${orderId}) has been paid.`,
+          isRead: false,
+        }
+      })
+    }
+
+    console.log('[senangpay] webhook processed successfully', { orderId, count: finalizedOrders.length })
+    return res.status(200).json({ received: true, processed: true })
+  } catch (error: any) {
+    console.error('[senangpay] webhook processing error:', error)
+    return res.status(500).json({ error: error.message || 'Webhook processing failed' })
+  }
+})
+
+export default router

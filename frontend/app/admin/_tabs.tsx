@@ -809,7 +809,7 @@ export function OrdersTab() {
 
   // Get unique statuses and gateways for filter
   const statuses = ['all', ...Array.from(new Set(orders.map(o => o.status)))]
-  const gateways = ['all', 'wallet', 'stripe', 'toyyibpay']
+  const gateways = ['all', 'wallet', 'stripe', 'toyyibpay', 'senangpay']
 
   // Calculate stats
   const totalRevenue = filteredOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)

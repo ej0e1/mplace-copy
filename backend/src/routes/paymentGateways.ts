@@ -11,6 +11,7 @@ const router = express.Router()
 const DEFAULT_GATEWAYS = [
     { gatewayName: 'stripe', displayName: 'Stripe' },
     { gatewayName: 'toyyibpay', displayName: 'ToyyibPay' },
+    { gatewayName: 'senangpay', displayName: 'SenangPay' },
 ]
 
 // Credential field definitions per gateway
@@ -23,11 +24,18 @@ const GATEWAY_CREDENTIAL_FIELDS: Record<string, { key: string; label: string; se
         { key: 'secretKey', label: 'User Secret Key', secret: true },
         { key: 'categoryCode', label: 'Category Code', secret: false },
     ],
+    senangpay: [
+        { key: 'merchantId', label: 'Merchant ID', secret: false },
+        { key: 'secretKey', label: 'Secret Key', secret: true },
+        { key: 'returnUrl', label: 'Return URL', secret: false },
+        { key: 'callbackUrl', label: 'Callback URL', secret: false },
+    ],
 }
 
 const PUBLIC_KEY_MAP: Record<string, string> = {
     stripe: 'stripe',
     toyyibpay: 'toyyib',
+    senangpay: 'senangpay',
 }
 
 function parseStoredCredentials(credentials: string | null): Record<string, string> {

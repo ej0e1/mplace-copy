@@ -19,6 +19,12 @@ const ENV_FALLBACKS: Record<string, Record<string, string | undefined>> = {
         secretKey: process.env.TOYYIBPAY_SECRET_KEY,
         categoryCode: process.env.TOYYIBPAY_CATEGORY_CODE,
     },
+    senangpay: {
+        merchantId: process.env.SENANGPAY_MERCHANT_ID,
+        secretKey: process.env.SENANGPAY_SECRET_KEY,
+        returnUrl: process.env.SENANGPAY_RETURN_URL,
+        callbackUrl: process.env.SENANGPAY_CALLBACK_URL,
+    },
 }
 
 export async function getGatewayCredentials(

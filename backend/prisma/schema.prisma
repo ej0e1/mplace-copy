@@ -233,6 +233,9 @@ model Order {
   stripePaymentId String?   @map("stripe_payment_id")
   toyyibpayBillCode String? @map("toyyibpay_bill_code")
   toyyibpayRefNo    String? @map("toyyibpay_ref_no")
+  senangpayOrderId  String? @map("senangpay_order_id")
+  senangpayTransactionId String? @map("senangpay_transaction_id")
+  paidAt        DateTime?   @map("paid_at")
   fiuuRefNo         String? @map("fiuu_ref_no")
   fiuuTransactionId String? @map("fiuu_transaction_id")
   deliveredAt   DateTime?   @map("delivered_at")
@@ -258,6 +261,7 @@ model Order {
   @@index([sellerId])
   @@index([status])
   @@index([createdAt])
+  @@index([senangpayOrderId])
 }
 
 model ProductReview {

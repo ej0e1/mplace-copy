@@ -21,15 +21,19 @@ export const orderService = {
         stripePaymentId,
         toyyibpayBillCode,
         toyyibpayRefNo,
+        senangpayOrderId,
+        senangpayTransactionId,
         tx, // Optional transaction client, if already in a transaction
     }: {
         firstName?: string,
         buyerId: string
         items: CreateOrderItemInput[]
-        paymentMethod: 'stripe' | 'wallet' | 'toyyibpay'
+        paymentMethod: 'stripe' | 'wallet' | 'toyyibpay' | 'senangpay'
         stripePaymentId?: string
         toyyibpayBillCode?: string
         toyyibpayRefNo?: string
+        senangpayOrderId?: string
+        senangpayTransactionId?: string
         tx?: any // PrismaTransactionClient
     }) {
         // Helper to run in provided transaction or new one
@@ -137,7 +141,10 @@ export const orderService = {
                         stripePaymentId,
                         toyyibpayBillCode,
                         toyyibpayRefNo,
+                        senangpayOrderId,
+                        senangpayTransactionId,
                         status: orderStatus,
+                        paidAt: (paymentMethod === 'wallet' || paymentMethod === 'stripe') ? new Date() : null,
                         deliveredAt, // Set immediately for AUTO
                         eligibleForReview,
                         items: {
@@ -283,7 +290,7 @@ export const orderService = {
     },
 
     /**
-     * Create pending orders (for Payment Gateways like ToyyibPay)
+     * Create pending orders (for Payment Gateways like ToyyibPay / SenangPay)
      * Creates the Order records in DB with 'pending' status but does NOT:
      * - Deduct stock
      * - Assign keys
@@ -294,11 +301,13 @@ export const orderService = {
         items,
         paymentMethod,
         toyyibpayBillCode,
+        senangpayOrderId,
     }: {
         buyerId: string
         items: CreateOrderItemInput[]
-        paymentMethod: 'toyyibpay'
+        paymentMethod: 'toyyibpay' | 'senangpay'
         toyyibpayBillCode?: string
+        senangpayOrderId?: string
     }) {
         const { prisma } = await import('../utils/prisma')
 
@@ -373,6 +382,7 @@ export const orderService = {
                         sellerAmount: sellerSellerAmount,
                         paymentMethod,
                         toyyibpayBillCode,
+                        senangpayOrderId,
                         status: 'pending', // Explicitly pending
                         items: {
                             create: sellerItems.map((item: any) => ({
@@ -515,6 +525,146 @@ export const orderService = {
                     }
 
                     // Referral Bonus
+                    const buyer = await tx.user.findUnique({
+                        where: { id: order.buyerId },
+                        select: { referredBy: true },
+                    })
+
+                    if (buyer?.referredBy) {
+                        const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredBy } })
+                        if (referrerWallet) {
+                            const referralBonusPercent = platformConfig ? Number(platformConfig.referralBonus) : 5
+                            const referralBonus = (Number(order.totalAmount) * referralBonusPercent) / 100
+
+                            await tx.wallet.update({
+                                where: { userId: buyer.referredBy },
+                                data: { balance: { increment: referralBonus } },
+                            })
+                            await tx.transaction.create({
+                                data: {
+                                    userId: buyer.referredBy,
+                                    walletId: referrerWallet.id,
+                                    type: 'referral_bonus',
+                                    amount: referralBonus,
+                                    description: `Referral bonus from order ${order.id}`,
+                                    orderId: order.id,
+                                },
+                            })
+                        }
+                    }
+                }
+            }
+
+            return { success: true, count: orders.length }
+        })
+    },
+
+    /**
+     * Finalize pending orders for SenangPay callbacks.
+     * Idempotent behavior matches finalizeOrder for ToyyibPay.
+     */
+    async finalizeSenangPayOrder(senangpayOrderId: string, senangpayTransactionId: string) {
+        const { prisma } = await import('../utils/prisma')
+
+        return prisma.$transaction(async (tx) => {
+            const orders = await tx.order.findMany({
+                where: {
+                    senangpayOrderId,
+                    status: 'pending',
+                },
+                include: { items: { include: { product: true } } }
+            })
+
+            if (orders.length === 0) {
+                const completedOrders = await tx.order.count({
+                    where: { senangpayOrderId, status: { in: ['processing', 'completed', 'pending_delivery'] } }
+                })
+                if (completedOrders > 0) return { alreadyProcessed: true }
+                throw new Error(`No pending orders found for SenangPay order ${senangpayOrderId}`)
+            }
+
+            const platformConfig = await tx.platformConfig.findFirst()
+            const paidAt = new Date()
+
+            for (const order of orders) {
+                let hasManualDelivery = false
+
+                for (const orderItem of order.items) {
+                    const product = orderItem.product
+
+                    if (product.deliveryType === 'MANUAL') {
+                        hasManualDelivery = true
+                        await tx.product.update({
+                            where: { id: product.id },
+                            data: {
+                                stock: { decrement: orderItem.quantity },
+                                manualStock: { decrement: orderItem.quantity }
+                            }
+                        })
+                    } else {
+                        const availableKeys = await tx.productKey.count({
+                            where: { productId: product.id, status: 'available' }
+                        })
+
+                        if (availableKeys >= orderItem.quantity) {
+                            await assignKeysToOrderItem(
+                                tx,
+                                product.id,
+                                orderItem.quantity,
+                                orderItem.id
+                            )
+                            const remainingKeys = await tx.productKey.count({
+                                where: { productId: product.id, status: 'available' }
+                            })
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: remainingKeys }
+                            })
+                        } else {
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        }
+                    }
+                }
+
+                const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
+                const deliveredAt = finalStatus === 'completed' ? paidAt : null
+                const eligibleForReview = finalStatus === 'completed'
+
+                await tx.order.update({
+                    where: { id: order.id },
+                    data: {
+                        status: finalStatus,
+                        senangpayTransactionId,
+                        paidAt,
+                        deliveredAt,
+                        eligibleForReview
+                    }
+                })
+
+                if (finalStatus === 'completed') {
+                    const sellerWallet = await tx.wallet.findUnique({
+                        where: { userId: order.sellerId },
+                    })
+                    if (sellerWallet) {
+                        await tx.wallet.update({
+                            where: { userId: order.sellerId },
+                            data: { balance: { increment: order.sellerAmount } },
+                        })
+                        await tx.transaction.create({
+                            data: {
+                                userId: order.sellerId,
+                                walletId: sellerWallet.id,
+                                type: 'sale',
+                                amount: order.sellerAmount,
+                                description: `Sale from order ${order.id}`,
+                                orderId: order.id,
+                            },
+                        })
+                    }
+
                     const buyer = await tx.user.findUnique({
                         where: { id: order.buyerId },
                         select: { referredBy: true },

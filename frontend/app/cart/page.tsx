@@ -53,7 +53,7 @@ export default function CartPage() {
   const [validatedItems, setValidatedItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [pageLoading, setPageLoading] = useState(true)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe' | 'toyyibpay'>('wallet')
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'stripe' | 'toyyibpay' | 'senangpay'>('wallet')
   const [orderSuccess, setOrderSuccess] = useState<OrderSuccess | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -140,13 +140,13 @@ export default function CartPage() {
       const names = res.data.map((gw: any) => gw.gatewayName)
       setEnabledGateways(names)
       // If currently selected method is no longer available, fallback to wallet
-      if (['stripe', 'toyyibpay'].includes(paymentMethod) && !names.includes(paymentMethod)) {
+      if (['stripe', 'toyyibpay', 'senangpay'].includes(paymentMethod) && !names.includes(paymentMethod)) {
         setPaymentMethod('wallet')
       }
     } catch (error) {
       console.error('Failed to fetch enabled gateways:', error)
       // Fallback: show all gateways if the endpoint fails
-      setEnabledGateways(['stripe', 'toyyibpay'])
+      setEnabledGateways(['stripe', 'toyyibpay', 'senangpay'])
     }
   }
 
@@ -297,12 +297,27 @@ export default function CartPage() {
         } else {
           snackbar.error('Failed to create payment')
         }
+      } else if (paymentMethod === 'senangpay') {
+        const res = await api.post('/payment/senangpay/create-payment', {
+          orderData: {
+            items: items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+          },
+        })
+
+        if (res.data.paymentUrl) {
+          window.location.href = res.data.paymentUrl
+        } else {
+          snackbar.error('Failed to create SenangPay payment')
+        }
       }
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Checkout failed')
     } finally {
       // Don't unset loading if redirecting
-      if (paymentMethod !== 'toyyibpay') {
+      if (paymentMethod !== 'toyyibpay' && paymentMethod !== 'senangpay') {
         setLoading(false)
       }
     }
@@ -690,6 +705,19 @@ export default function CartPage() {
                         />
                         <BanknotesIcon className="w-5 h-5" />
                         <span>ToyyibPay (FPX)</span>
+                      </label>
+                    )}
+                    {enabledGateways.includes('senangpay') && (
+                      <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
+                        <input
+                          type="radio"
+                          value="senangpay"
+                          checked={paymentMethod === 'senangpay'}
+                          onChange={(e) => setPaymentMethod(e.target.value as 'senangpay')}
+                          className="w-4 h-4"
+                        />
+                        <BanknotesIcon className="w-5 h-5" />
+                        <span>SenangPay (Online Banking)</span>
                       </label>
                     )}
                   </div>
