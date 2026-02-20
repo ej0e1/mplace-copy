@@ -8,25 +8,21 @@ const footerLinks = [
 
 export default function Footer() {
   return (
-    <footer className="site-footer" role="contentinfo">
-      <div className="site-footer__inner">
-        <div className="site-footer__top">
-          <nav className="site-footer__links" aria-label="Footer links">
-            {footerLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="site-footer__link"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-
-        <div className="site-footer__bottom">
+    <footer className="market-footer">
+      <div className="market-footer-container">
+        <div className="market-copyright">
           &copy; 2026 Yonko.my. All rights reserved.
         </div>
+        <nav className="market-links" aria-label="Footer navigation">
+          {footerLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   )
