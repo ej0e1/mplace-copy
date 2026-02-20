@@ -38,6 +38,17 @@ const PUBLIC_KEY_MAP: Record<string, string> = {
     senangpay: 'senangpay',
 }
 
+function resolveStripePublishableKey(credentials: string | null): string {
+    const envKey =
+        process.env.STRIPE_PUBLISHABLE_KEY ||
+        process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ||
+        ''
+    if (envKey) return envKey
+
+    const parsed = parseStoredCredentials(credentials)
+    return parsed.publishableKey || ''
+}
+
 function parseStoredCredentials(credentials: string | null): Record<string, string> {
     if (!credentials) return {}
 
@@ -129,6 +140,7 @@ router.get('/', async (_req, res) => {
                 gatewayName: true,
                 displayName: true,
                 enabled: true,
+                credentials: true,
             },
         })
 
@@ -136,11 +148,25 @@ router.get('/', async (_req, res) => {
         const filtered = gateways.filter(gw => validNames.includes(gw.gatewayName))
 
         res.json(
-            filtered.map((gw) => ({
-                key: PUBLIC_KEY_MAP[gw.gatewayName] || gw.gatewayName,
-                label: gw.displayName,
-                enabled: gw.enabled,
-            }))
+            filtered.map((gw) => {
+                if (gw.gatewayName === 'stripe') {
+                    const publishableKey = resolveStripePublishableKey(gw.credentials)
+                    const hasServerSecret = Boolean(process.env.STRIPE_SECRET_KEY)
+                    return {
+                        key: PUBLIC_KEY_MAP[gw.gatewayName] || gw.gatewayName,
+                        label: gw.displayName,
+                        // Keep admin toggle behavior, but allow env-configured Stripe to recover from disabled DB rows.
+                        enabled: gw.enabled || (hasServerSecret && Boolean(publishableKey)),
+                        publishableKey,
+                    }
+                }
+
+                return {
+                    key: PUBLIC_KEY_MAP[gw.gatewayName] || gw.gatewayName,
+                    label: gw.displayName,
+                    enabled: gw.enabled,
+                }
+            })
         )
     } catch (error) {
         console.error('Get public gateways error:', error)

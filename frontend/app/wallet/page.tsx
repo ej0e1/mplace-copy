@@ -13,12 +13,11 @@ import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
-
 interface PublicGateway {
-  key: 'stripe' | 'toyyib'
+  key: 'stripe'
   label: string
   enabled: boolean
+  publishableKey?: string
 }
 
 export default function WalletPage() {
@@ -34,7 +33,8 @@ export default function WalletPage() {
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [gateways, setGateways] = useState<PublicGateway[]>([])
-  const [selectedGateway, setSelectedGateway] = useState<PublicGateway['key'] | ''>('')
+  const [selectedGateway, setSelectedGateway] = useState<PublicGateway['key'] | ''>('stripe')
+  const [stripePublicKey, setStripePublicKey] = useState(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
 
   useEffect(() => {
     if (!isHydrated) return
@@ -60,18 +60,21 @@ export default function WalletPage() {
       const res = await api.get('/payment-gateways')
       const allGateways = Array.isArray(res.data) ? res.data : []
       const normalized = allGateways
-        .filter((g: any) => ['stripe', 'toyyib'].includes(g.key))
+        .filter((g: any) => g.key === 'stripe')
         .map((g: any) => ({
           key: g.key as PublicGateway['key'],
           label: g.label as string,
           enabled: Boolean(g.enabled),
+          publishableKey: typeof g.publishableKey === 'string' ? g.publishableKey : '',
         }))
 
       setGateways(normalized)
+      const stripeGateway = normalized.find((g) => g.key === 'stripe')
+      if (stripeGateway?.publishableKey) {
+        setStripePublicKey(stripeGateway.publishableKey)
+      }
       const active = normalized.filter((g) => g.enabled)
-      if (active.length === 1) {
-        setSelectedGateway(active[0].key)
-      } else if (!active.find((g) => g.key === selectedGateway)) {
+      if (!active.find((g) => g.key === selectedGateway)) {
         setSelectedGateway(active[0]?.key || '')
       }
     } catch (error) {
@@ -97,11 +100,17 @@ export default function WalletPage() {
     setLoading(true)
     try {
       if (selectedGateway === 'stripe') {
+        const key = stripePublicKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || ''
+        if (!key) {
+          snackbar.error('Stripe publishable key is missing. Contact support.')
+          return
+        }
+
         const res = await api.post('/wallet/stripe/initiate', {
           amount: parseFloat(amount),
         })
 
-        const stripe = await stripePromise
+        const stripe = await loadStripe(key)
         if (!stripe) {
           snackbar.error('Payment system not available')
           setLoading(false)
@@ -117,20 +126,6 @@ export default function WalletPage() {
         }
         return
       }
-
-
-
-      if (selectedGateway === 'toyyib') {
-        const res = await api.post('/toyyibpay/create-bill', {
-          amount: parseFloat(amount),
-        })
-        if (res.data?.paymentUrl) {
-          window.location.href = res.data.paymentUrl
-          return
-        }
-        snackbar.error('Failed to initiate ToyyibPay payment')
-        return
-      }
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to initiate payment')
     } finally {
@@ -138,7 +133,7 @@ export default function WalletPage() {
     }
   }
 
-  const activeGateways = gateways.filter((g) => g.enabled)
+  const activeGateways = gateways.filter((g) => g.enabled && Boolean(stripePublicKey || g.publishableKey))
   const selectedGatewayLabel = activeGateways.find((g) => g.key === selectedGateway)?.label || 'Selected Gateway'
 
   return (
@@ -178,7 +173,7 @@ export default function WalletPage() {
               <label className="block text-sm font-medium mb-2 text-gray-300">Payment Method</label>
               {activeGateways.length === 0 ? (
                 <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
-                  No payment methods available. Contact support.
+                  No wallet top-up method is available. Enable Stripe and set a publishable key.
                 </div>
               ) : (
                 <div className="space-y-2">
