@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --bg-main: #243447;
+  --bg-main: #0f1115;
   --bg-primary: var(--bg-main);
   --background: var(--bg-main);
   --foreground: #ffffff;
@@ -294,8 +294,7 @@ select option:checked {
   background-color: var(--bg-main);
   border-top: none;
   box-shadow: none;
-  background-image: none;
-  padding: 15px 25px;
+  padding: 12px 25px;
   display: flex;
   justify-content: center;
   align-items: center;
