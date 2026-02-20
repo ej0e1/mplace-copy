@@ -3,7 +3,7 @@ import './globals.css'
 import { Providers } from './providers'
 import AuthModals from '@/src/components/auth/AuthModals'
 import { getSiteName, getSiteUrl } from '@/src/lib/seo'
-import Footer from '@/src/components/Footer'
+import FooterWrapper from '@/src/components/FooterWrapper'
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
@@ -34,7 +34,7 @@ export default function RootLayout({
           <AuthModals />
           <div className="main-wrapper flex min-h-screen flex-col">
             <main className="flex-1">{children}</main>
-            <Footer />
+            <FooterWrapper />
           </div>
         </Providers>
       </body>
