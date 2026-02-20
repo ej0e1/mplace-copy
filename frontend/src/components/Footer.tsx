@@ -8,32 +8,29 @@ const footerLinks = [
 
 export default function Footer() {
   return (
-    <footer
-      className="mt-14 border-t border-[#2a3a50] bg-[#15273d]/90 backdrop-blur-sm"
-      role="contentinfo"
-    >
-      <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-2 border-b border-[#2a3a50] pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+    <footer className="site-footer" role="contentinfo">
+      <div className="site-footer__inner">
+        <div className="site-footer__top">
+          <div className="site-footer__brand">
             <Link
               href="/"
-              className="text-base font-semibold tracking-tight text-[#e8f1ff]"
+              className="site-footer__name"
               aria-label="Yonko.my home"
             >
               Yonko.my
             </Link>
-            <p className="mt-1 text-sm text-[#8ea2bd]">
+            <p className="site-footer__tagline">
               Digital marketplace and online services.
             </p>
           </div>
 
-          <nav className="flex items-center gap-5 text-sm" aria-label="Footer links">
+          <nav className="site-footer__links" aria-label="Footer links">
             {footerLinks.map((item) => (
               item.external ? (
                 <a
                   key={item.href}
                   href={item.href}
-                  className="text-[#8ea2bd] transition-colors duration-300 hover:text-[#3b82f6]"
+                  className="site-footer__link"
                 >
                   {item.label}
                 </a>
@@ -41,7 +38,7 @@ export default function Footer() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="text-[#8ea2bd] transition-colors duration-300 hover:text-[#3b82f6]"
+                  className="site-footer__link"
                 >
                   {item.label}
                 </Link>
@@ -50,7 +47,7 @@ export default function Footer() {
           </nav>
         </div>
 
-        <div className="pt-3 text-xs text-[#7b8ea7]">
+        <div className="site-footer__bottom">
           &copy; 2026 Yonko.my. All rights reserved.
         </div>
       </div>

@@ -3,13 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --background: #0a0a0a;
+  --bg-primary: #0b0f1a;
+  --background: var(--bg-primary);
   --foreground: #ffffff;
   --accent-cyan: #00d4ff;
   --accent-purple: #a855f7;
   --accent-pink: #ec4899;
   --card-bg: #111111;
   --card-border: #222222;
+  --footer-text: #c7d4e6;
+  --footer-muted: #8ea2bd;
+  --footer-divider: rgba(125, 156, 196, 0.18);
+  --footer-shadow: rgba(0, 0, 0, 0.32);
 }
 
 * {
@@ -24,7 +29,7 @@ html {
 
 body {
   color: var(--foreground);
-  background: var(--background);
+  background: var(--bg-primary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   min-height: 100vh;
   min-height: 100dvh;
@@ -281,4 +286,85 @@ select option:checked {
 
 .legal-content-body a:hover {
   color: #3b82f6;
+}
+
+.site-footer {
+  position: relative;
+  margin-top: 3.5rem;
+  background: var(--bg-primary);
+  box-shadow: inset 0 18px 36px -28px var(--footer-shadow);
+}
+
+.site-footer::before {
+  content: '';
+  position: absolute;
+  top: -24px;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: linear-gradient(to bottom, transparent, var(--bg-primary));
+  pointer-events: none;
+}
+
+.site-footer__inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.15rem 1rem 1rem;
+}
+
+.site-footer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.2rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--footer-divider);
+}
+
+.site-footer__name {
+  color: var(--footer-text);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.site-footer__tagline {
+  margin: 0.35rem 0 0;
+  color: var(--footer-muted);
+  font-size: 0.95rem;
+}
+
+.site-footer__links {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.site-footer__link {
+  color: var(--footer-muted);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.site-footer__link:hover {
+  color: #3b82f6;
+}
+
+.site-footer__bottom {
+  padding-top: 0.8rem;
+  color: #7b8ea7;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .site-footer__top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .site-footer__links {
+    flex-wrap: wrap;
+    gap: 0.55rem 1rem;
+  }
 }
