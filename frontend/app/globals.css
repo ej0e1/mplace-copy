@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #0b0f1a;
-  --background: var(--bg-primary);
+  --bg-main: #1f2d3d;
+  --bg-primary: var(--bg-main);
+  --background: var(--bg-main);
   --foreground: #ffffff;
   --accent-cyan: #00d4ff;
   --accent-purple: #a855f7;
@@ -29,24 +30,22 @@ html {
 
 body {
   color: var(--foreground);
-  background: var(--bg-primary);
+  background: var(--bg-main);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: hidden;
 }
 
-/* Bottom gradient glow effect */
-body::before {
-  content: '';
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 50vh;
-  background: radial-gradient(ellipse at 50% 100%, rgba(168, 85, 247, 0.15) 0%, rgba(236, 72, 153, 0.1) 25%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
+.main-wrapper {
+  background: var(--bg-main);
+}
+
+footer,
+.site-footer {
+  background: var(--bg-main);
+  border-top: none;
+  box-shadow: none;
 }
 
 @layer utilities {
@@ -290,20 +289,7 @@ select option:checked {
 
 .site-footer {
   position: relative;
-  margin-top: 3.5rem;
-  background: var(--bg-primary);
-  box-shadow: inset 0 18px 36px -28px var(--footer-shadow);
-}
-
-.site-footer::before {
-  content: '';
-  position: absolute;
-  top: -24px;
-  left: 0;
-  right: 0;
-  height: 24px;
-  background: linear-gradient(to bottom, transparent, var(--bg-primary));
-  pointer-events: none;
+  margin-top: 0;
 }
 
 .site-footer__inner {
