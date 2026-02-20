@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --bg-main: #1f2d3d;
+  --bg-main: #243447;
   --bg-primary: var(--bg-main);
   --background: var(--bg-main);
   --foreground: #ffffff;
@@ -291,21 +291,19 @@ select option:checked {
 }
 
 .market-footer {
-  background-color: #243447;
+  background-color: var(--bg-main);
   border-top: none;
   box-shadow: none;
   background-image: none;
-  margin: 0;
+  padding: 15px 25px;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 60px;
-  padding: 0 24px;
+  margin: 0;
 }
 
 .market-footer-container {
   width: 100%;
-  max-width: 1200px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -330,7 +328,7 @@ select option:checked {
 }
 
 .market-links a:hover {
-  color: #cdd6e5;
+  color: #ffffff;
 }
 
 @media (max-width: 640px) {
