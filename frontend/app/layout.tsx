@@ -32,7 +32,7 @@ export default function RootLayout({
       <body className="antialiased">
         <Providers>
           <AuthModals />
-          <div className="flex min-h-screen flex-col">
+          <div className="main-wrapper flex min-h-screen flex-col">
             <main className="flex-1">{children}</main>
             <Footer />
           </div>

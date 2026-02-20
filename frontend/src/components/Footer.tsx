@@ -3,7 +3,7 @@ import Link from 'next/link'
 const footerLinks = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
-  { href: 'mailto:support@yonko.my', label: 'Support', external: true },
+  { href: '/contact', label: 'Support' },
 ]
 
 export default function Footer() {
@@ -11,38 +11,15 @@ export default function Footer() {
     <footer className="site-footer" role="contentinfo">
       <div className="site-footer__inner">
         <div className="site-footer__top">
-          <div className="site-footer__brand">
-            <Link
-              href="/"
-              className="site-footer__name"
-              aria-label="Yonko.my home"
-            >
-              Yonko.my
-            </Link>
-            <p className="site-footer__tagline">
-              Digital marketplace and online services.
-            </p>
-          </div>
-
           <nav className="site-footer__links" aria-label="Footer links">
             {footerLinks.map((item) => (
-              item.external ? (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="site-footer__link"
-                >
-                  {item.label}
-                </a>
-              ) : (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="site-footer__link"
-                >
-                  {item.label}
-                </Link>
-              )
+              <Link
+                key={item.href}
+                href={item.href}
+                className="site-footer__link"
+              >
+                {item.label}
+              </Link>
             ))}
           </nav>
         </div>
