@@ -3,6 +3,7 @@ dotenv.config()
 
 import express from 'express'
 import helmet from 'helmet'
+import path from 'path'
 // Removed cors import
 
 
@@ -35,6 +36,7 @@ import announcementRoutes from './routes/announcement'
 import { startUnpaidOrderCancellationJob } from './jobs/cancelUnpaidOrders'
 import reviewsRoutes from './routes/reviews'
 import { startReviewReminderJob } from './jobs/reviewReminderJob'
+import legalRoutes from './routes/legal'
 
 dotenv.config()
 
@@ -51,6 +53,10 @@ console.log('FRONTEND_URL:', process.env.FRONTEND_URL)
 console.log('NODE_ENV:', process.env.NODE_ENV)
 console.log('PORT:', PORT)
 console.log('----------------------------------')
+
+app.set('view engine', 'ejs')
+app.set('views', path.resolve(process.cwd(), 'views'))
+app.use(express.static(path.resolve(process.cwd(), 'public')))
 
 // 3. Manual CORS Middleware (Handles regular requests and preflights)
 app.use((req, res, next) => {
@@ -102,6 +108,9 @@ app.use((req, res, next) => {
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Marketplace API is running', timestamp: new Date().toISOString() })
 })
+
+// Public legal pages
+app.use('/', legalRoutes)
 
 // 5. Soft Authentication (Sets req.userId for rate limiting, but doesn't block)
 app.use('/api', softAuthenticate)

@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS legal_content (
+  id SERIAL PRIMARY KEY,
+  terms TEXT,
+  privacy TEXT,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+

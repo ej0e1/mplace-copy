@@ -1,0 +1,148 @@
+:root {
+  --bg: #0b0f1a;
+  --panel: #0f1525;
+  --border: rgba(148, 163, 184, 0.2);
+  --text: #d1d5db;
+  --muted: #9ca3af;
+  --heading: #f3f4f6;
+  --accent: #3b82f6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  line-height: 1.7;
+}
+
+.legal-page {
+  padding: 56px 20px 48px;
+}
+
+.legal-content {
+  max-width: 900px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, rgba(15, 21, 37, 0.95) 0%, rgba(12, 18, 31, 0.95) 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 36px 32px;
+}
+
+.legal-content h1 {
+  margin: 0 0 22px;
+  color: var(--heading);
+  font-size: clamp(1.8rem, 2.4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.legal-body p {
+  margin: 0 0 16px;
+  color: var(--text);
+}
+
+.legal-body p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-body h2,
+.legal-body h3 {
+  margin: 28px 0 12px;
+  color: var(--heading);
+  line-height: 1.3;
+}
+
+.legal-body ul,
+.legal-body ol {
+  margin: 0 0 18px;
+  padding-left: 22px;
+}
+
+.legal-body li {
+  margin-bottom: 8px;
+}
+
+.legal-body a,
+.saas-footer a {
+  color: var(--text);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.legal-body a:hover,
+.saas-footer a:hover {
+  color: var(--accent);
+}
+
+.saas-footer {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: 14px 20px 10px;
+}
+
+.saas-footer__content,
+.saas-footer__bottom {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.saas-footer__content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.saas-footer__name {
+  color: var(--heading);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.saas-footer__tagline {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.saas-footer__links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 0.92rem;
+}
+
+.saas-footer__bottom {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.saas-footer__bottom p {
+  margin: 0;
+  color: #8f97a8;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 768px) {
+  .legal-content {
+    padding: 26px 20px;
+  }
+
+  .saas-footer__content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .saas-footer__links {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+}
+
