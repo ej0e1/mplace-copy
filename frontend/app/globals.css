@@ -251,3 +251,34 @@ select option:checked {
   background-color: #6b21a8 !important;
   color: white !important;
 }
+
+.legal-content-body h2,
+.legal-content-body h3 {
+  color: #e8f1ff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.legal-content-body p {
+  margin: 0 0 0.95rem;
+}
+
+.legal-content-body ul,
+.legal-content-body ol {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.legal-content-body li {
+  margin-bottom: 0.45rem;
+}
+
+.legal-content-body a {
+  color: #8ab6ff;
+  transition: color 0.3s ease;
+}
+
+.legal-content-body a:hover {
+  color: #3b82f6;
+}
