@@ -15,6 +15,7 @@ interface User {
   bankName?: string
   accountHolderName?: string
   accountNumber?: string
+  phoneNumber?: string
 }
 
 interface AuthState {

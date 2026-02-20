@@ -64,7 +64,7 @@ router.post(
             // Fetch user info for bill
             const user = await prisma.user.findUnique({
                 where: { id: req.userId },
-                select: { email: true, firstName: true, lastName: true }
+                select: { email: true, firstName: true, lastName: true, phoneNumber: true }
             })
 
             if (!user) {
@@ -108,7 +108,7 @@ router.post(
                 billExternalReferenceNo: externalRef,
                 billTo: `${user.firstName} ${user.lastName}`,
                 billEmail: user.email,
-                billPhone: '0000000000', // ToyyibPay requires a phone number
+                billPhone: user.phoneNumber || '0000000000', // Use user's phone or fallback
                 billSplitPayment: '0',
                 billSplitPaymentArgs: '',
                 billPaymentChannel: '2', // Both FPX & Credit Card

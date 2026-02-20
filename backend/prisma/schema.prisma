@@ -67,6 +67,8 @@ model User {
   businessDescription String?   @map("business_description")
   contactEmail        String?   @map("contact_email")
   preferredCurrency   String?   @default("USD") @map("preferred_currency")
+  phoneNumber         String?   @map("phone_number")
+
 
   // Bank details for withdrawals
   bankName            String?   @map("bank_name")

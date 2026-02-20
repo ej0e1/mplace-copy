@@ -221,6 +221,7 @@ router.post(
           isSeller: user.isSeller,
           isAdmin: user.isAdmin,
           referralCode: user.referralCode,
+          phoneNumber: user.phoneNumber,
         },
         token,
       })
@@ -244,6 +245,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res) => {
         isSeller: true,
         isAdmin: true,
         referralCode: true,
+        phoneNumber: true,
         bankName: true,
         accountHolderName: true,
         accountNumber: true,
@@ -295,6 +297,7 @@ router.post('/toggle-seller', authenticate, async (req: AuthRequest, res) => {
           isSeller: true,
           isAdmin: true,
           referralCode: true,
+          phoneNumber: true,
           sellerApplication: {
             select: {
               id: true,
@@ -339,6 +342,7 @@ router.post('/toggle-seller', authenticate, async (req: AuthRequest, res) => {
           isSeller: true,
           isAdmin: true,
           referralCode: true,
+          phoneNumber: true,
           sellerApplication: {
             select: {
               id: true,
@@ -385,6 +389,7 @@ router.put(
     body('email').optional().isEmail().normalizeEmail().isLength({ max: 255 }),
     body('firstName').optional().trim().isLength({ max: 100 }).escape(),
     body('lastName').optional().trim().isLength({ max: 100 }).escape(),
+    body('phoneNumber').optional().trim().isLength({ max: 20 }).escape(),
     body('bankName').optional().trim().isLength({ max: 100 }).escape(),
     body('accountHolderName').optional().trim().isLength({ max: 100 }).escape(),
     body('accountNumber').optional().trim().isLength({ max: 50 }).escape(),
@@ -396,7 +401,7 @@ router.put(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { email, firstName, lastName } = req.body
+      const { email, firstName, lastName, phoneNumber } = req.body
       const updateData: any = {}
 
       if (email) {
@@ -408,6 +413,7 @@ router.put(
       }
       if (firstName) updateData.firstName = firstName
       if (lastName) updateData.lastName = lastName
+      if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber
       if (req.body.bankName !== undefined) updateData.bankName = req.body.bankName
       if (req.body.accountHolderName !== undefined) updateData.accountHolderName = req.body.accountHolderName
       if (req.body.accountNumber !== undefined) updateData.accountNumber = req.body.accountNumber
@@ -424,6 +430,7 @@ router.put(
           lastName: true,
           isSeller: true,
           isAdmin: true,
+          phoneNumber: true,
           bankName: true,
           accountHolderName: true,
           accountNumber: true,

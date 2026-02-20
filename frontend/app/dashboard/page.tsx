@@ -1155,60 +1155,60 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
                         <div className="flex items-center gap-2 flex-wrap">
                           {(() => {
 
-                          // Check resolution first
-                          if (isResolved) {
-                            return (
-                              <>
-                                <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
-                                  ✓ Resolved
-                                </span>
-                                {isWarrantyActive && (
-                                  <button
-                                    onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
-                                    className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
-                                  >
-                                    Report Issue
-                                  </button>
-                                )}
-                              </>
-                            )
-                          }
+                            // Check resolution first
+                            if (isResolved) {
+                              return (
+                                <>
+                                  <span className="text-xs px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                                    ✓ Resolved
+                                  </span>
+                                  {isWarrantyActive && (
+                                    <button
+                                      onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
+                                      className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
+                                    >
+                                      Report Issue
+                                    </button>
+                                  )}
+                                </>
+                              )
+                            }
 
-                          // Check pending dispute (Using Backend Boolean)
-                          if (item.hasOpenDispute) {
+                            // Check pending dispute (Using Backend Boolean)
+                            if (item.hasOpenDispute) {
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={onOpenDisputes}
+                                  className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30"
+                                >
+                                  ⏳ Dispute Open
+                                </button>
+                              )
+                            }
+
+                            if (!item.deliveredAt) {
+                              // Only allow disputes for delivered items
+                              return null
+                            }
+
+                            if (isWarrantyExpired) {
+                              return (
+                                <span className="text-xs px-3 py-1.5 bg-gray-500/20 text-gray-400 rounded-lg border border-gray-500/30 cursor-not-allowed" title={`Warranty expired on ${warrantyExpiresAt?.toLocaleString()}`}>
+                                  Warranty Expired
+                                </span>
+                              )
+                            }
+
                             return (
                               <button
-                                type="button"
-                                onClick={onOpenDisputes}
-                                className="text-xs px-3 py-1.5 bg-yellow-500/20 text-yellow-400 rounded-lg border border-yellow-500/30"
+                                onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
+                                className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
                               >
-                                ⏳ Dispute Open
+                                Report Issue
                               </button>
                             )
-                          }
-
-                          if (!item.deliveredAt) {
-                            // Only allow disputes for delivered items
-                            return null
-                          }
-
-                          if (isWarrantyExpired) {
-                            return (
-                              <span className="text-xs px-3 py-1.5 bg-gray-500/20 text-gray-400 rounded-lg border border-gray-500/30 cursor-not-allowed" title={`Warranty expired on ${warrantyExpiresAt?.toLocaleString()}`}>
-                                Warranty Expired
-                              </span>
-                            )
-                          }
-
-                          return (
-                            <button
-                              onClick={() => setDisputeModal({ orderId: item.orderId, itemId: item.id, productTitle: item.productTitle })}
-                              className="text-xs px-3 py-1.5 bg-white/5 text-gray-200 hover:bg-white/10 rounded-lg border border-card-border transition-colors"
-                            >
-                              Report Issue
-                            </button>
-                          )
-                        })()}
+                          })()}
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1938,6 +1938,8 @@ function SettingsTab() {
     email: user?.email || '',
     firstName: user?.firstName || '',
     lastName: user?.lastName || '',
+    phoneNumber: user?.phoneNumber || '',
+
     bankName: user?.bankName || '',
     accountHolderName: user?.accountHolderName || '',
     accountNumber: user?.accountNumber || '',
@@ -2044,6 +2046,16 @@ function SettingsTab() {
                 type="text"
                 value={formData.lastName}
                 onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2 text-gray-300">Phone Number</label>
+              <input
+                type="text"
+                value={formData.phoneNumber}
+                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                placeholder="e.g. +60123456789"
                 className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
               />
             </div>
