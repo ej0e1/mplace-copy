@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { DEFAULT_ANNOUNCEMENT, type SiteAnnouncement } from '@/src/types/announcement'
 import { getAnnouncementIcon } from '@/src/components/announcement/icons'
+import { fetchPublicConfig, getCachedPublicConfig } from '@/src/lib/publicConfig'
 
 function withAlpha(hex: string, alpha = 'CC') {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex
@@ -13,7 +14,9 @@ function withAlpha(hex: string, alpha = 'CC') {
 let globalAnnouncementPromise: Promise<SiteAnnouncement | null> | null = null
 
 export default function TopAnnouncementBar() {
-  const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(null)
+  const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(
+    () => (getCachedPublicConfig()?.announcement as SiteAnnouncement | null) || null
+  )
   const [loading, setLoading] = useState(true)
   const [dismissed, setDismissed] = useState(false)
   const [showAnimated, setShowAnimated] = useState(false)
@@ -24,29 +27,8 @@ export default function TopAnnouncementBar() {
     const fetchAnnouncement = async () => {
       try {
         if (!globalAnnouncementPromise) {
-          globalAnnouncementPromise = (async () => {
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
-
-            const adminResponse = await fetch('/api/admin/announcement', {
-              headers,
-              cache: 'no-store',
-            })
-            if (adminResponse.ok) {
-              const data = await adminResponse.json()
-              return data
-            }
-
-            // Public fallback for non-admin/guest users.
-            const publicResponse = await fetch('/api/config/public', {
-              cache: 'no-store',
-            })
-            if (publicResponse.ok) {
-              const data = await publicResponse.json()
-              return data.announcement ?? null
-            }
-            return null
-          })()
+          globalAnnouncementPromise = fetchPublicConfig()
+            .then((config) => (config.announcement as SiteAnnouncement | null) || null)
         }
 
         const data = await globalAnnouncementPromise
@@ -68,6 +50,7 @@ export default function TopAnnouncementBar() {
     const onAnnouncementUpdated = () => {
       setDismissed(false)
       globalAnnouncementPromise = null
+      void fetchPublicConfig(true).catch(() => null)
       fetchAnnouncement()
     }
     window.addEventListener('announcement:updated', onAnnouncementUpdated)

@@ -20,6 +20,7 @@ import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
+import InlineSpinner from '@/src/components/InlineSpinner'
 
 interface Product {
   id: string
@@ -75,47 +76,59 @@ export default function ProductDetailPage() {
   const [reviewsPage, setReviewsPage] = useState(1)
   const [reviewsTotalPages, setReviewsTotalPages] = useState(1)
   const [reviewsLoading, setReviewsLoading] = useState(false)
-  const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
+  const [reviewsRequested, setReviewsRequested] = useState(false)
+  const [shouldLoadReviews, setShouldLoadReviews] = useState(false)
+  const [initialReviewPage, setInitialReviewPage] = useState(1)
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (params.id) {
       const requestedPage = Number(searchParams.get('reviewPage') || '1')
       const initialPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1
-      fetchProduct(initialPage)
+      setInitialReviewPage(initialPage)
+      setReviewsRequested(false)
+      setShouldLoadReviews(false)
+      setReviews([])
+      setReviewsPage(initialPage)
+      setReviewsTotalPages(1)
+      fetchProduct()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]) // Intentionally omitting searchParams to prevent complete refetches on pagination
 
-  const fetchProduct = async (reviewPage: number) => {
+  useEffect(() => {
+    if (!product || !reviewsSectionRef.current) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadReviews(true)
+        }
+      },
+      { rootMargin: '200px 0px' }
+    )
+
+    observer.observe(reviewsSectionRef.current)
+    return () => observer.disconnect()
+  }, [product])
+
+  useEffect(() => {
+    if (!product || !shouldLoadReviews || reviewsRequested || !params.id) return
+    setReviewsRequested(true)
+    void fetchReviews(initialReviewPage, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product, shouldLoadReviews, reviewsRequested, initialReviewPage, params.id])
+
+  const fetchProduct = async () => {
     setLoading(true)
     try {
       const res = await api.get(`/products/${params.id}`)
       setProduct(res.data)
-      void fetchRelatedProducts(res.data)
       setError(null)
     } catch (error) {
       console.error('Failed to fetch product:', error)
       setError('Failed to load product. Please try again.')
     } finally {
       setLoading(false)
-      // Defer review fetching so main render isn't blocked by a heavy concurrent DB query
-      void fetchReviews(reviewPage, false)
-    }
-  }
-
-  const fetchRelatedProducts = async (currentProduct: Product) => {
-    try {
-      const res = await api.get('/products', {
-        params: { category: currentProduct.category.slug, limit: 5 },
-      })
-      const related = ((res.data || []) as Product[])
-        .filter((item) => item.id !== currentProduct.id)
-        .slice(0, 4)
-      setRelatedProducts(related)
-    } catch (error) {
-      console.error('Failed to fetch related products:', error)
-      setRelatedProducts([])
     }
   }
 
@@ -148,10 +161,12 @@ export default function ProductDetailPage() {
   }
 
   const handleReviewPageChange = (page: number) => {
+    setShouldLoadReviews(true)
     void fetchReviews(page, true)
   }
 
   const handleScrollToReviews = () => {
+    setShouldLoadReviews(true)
     reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -189,28 +204,35 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background relative z-10">
+      <div className="min-h-screen bg-background text-white relative z-10">
         <Navigation />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse">
-          {/* Back Button Skeleton */}
-          <div className="h-6 w-32 bg-white/5 rounded mb-6"></div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
+          >
+            <span className="text-lg">←</span>
+            <span>Back to store</span>
+          </Link>
 
-          {/* Product Detail Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Image Skeleton */}
-            <div className="aspect-square bg-white/5 rounded-2xl"></div>
-
-            {/* Info Skeleton */}
-            <div className="space-y-6">
-              <div className="h-8 bg-white/5 rounded w-3/4"></div>
-              <div className="h-6 bg-white/5 rounded w-1/4"></div>
+            <div className="aspect-square bg-white/5 rounded-2xl animate-pulse"></div>
+            <div className="space-y-6 animate-pulse">
+              <div className="h-10 bg-white/5 rounded w-3/4"></div>
+              <div className="h-32 bg-white/5 rounded-2xl"></div>
+              <div className="h-24 bg-white/5 rounded-2xl"></div>
+              <div className="h-24 bg-white/5 rounded-2xl"></div>
               <div className="space-y-2">
-                <div className="h-4 bg-white/5 rounded"></div>
-                <div className="h-4 bg-white/5 rounded"></div>
-                <div className="h-4 bg-white/5 rounded w-2/3"></div>
+                <div className="h-4 bg-white/5 rounded w-28"></div>
+                <div className="h-12 bg-white/5 rounded-lg w-52"></div>
               </div>
-              <div className="h-12 bg-white/5 rounded-lg w-full"></div>
+              <div className="h-14 bg-white/5 rounded-xl w-full"></div>
             </div>
+          </div>
+
+          <div className="mt-12 rounded-xl border border-card-border bg-card p-6 animate-pulse">
+            <div className="h-5 w-40 bg-white/5 rounded mb-4"></div>
+            <div className="h-20 w-full bg-white/5 rounded"></div>
           </div>
         </div>
       </div>
@@ -219,11 +241,12 @@ export default function ProductDetailPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
           <p className="text-gray-400 mb-4">{error}</p>
           <button
-            onClick={() => fetchProduct(1)}
+            onClick={() => fetchProduct()}
             className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
           >
             Retry
@@ -384,7 +407,7 @@ export default function ProductDetailPage() {
               disabled={product.stock === 0 || addingToCart}
               className="w-full py-4 bg-accent-cyan hover:bg-accent-cyan/90 rounded-xl font-semibold text-lg text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              <ShoppingCartIcon className="w-6 h-6" />
+              {addingToCart ? <InlineSpinner className="text-black" /> : <ShoppingCartIcon className="w-6 h-6" />}
               {addingToCart
                 ? 'Adding...'
                 : `Add to cart • ${convertPrice(Number(product.price) * quantity)}`}
@@ -427,7 +450,24 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="bg-card rounded-xl border border-card-border p-6">
-            {reviews.length === 0 && !reviewsLoading ? (
+            {!shouldLoadReviews && !reviewsRequested ? (
+              <div className="text-center py-8">
+                <button
+                  type="button"
+                  onClick={() => setShouldLoadReviews(true)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-card-border bg-white/5 px-4 py-2 text-sm text-gray-200 hover:bg-white/10 transition-colors"
+                >
+                  Load reviews
+                </button>
+              </div>
+            ) : reviewsLoading && reviews.length === 0 ? (
+              <div className="text-center py-8">
+                <span className="inline-flex items-center gap-2 text-sm text-gray-400">
+                  <InlineSpinner className="text-accent-cyan" />
+                  Loading reviews...
+                </span>
+              </div>
+            ) : reviews.length === 0 ? (
               <div className="text-center py-8">
                 <h3 className="text-lg font-medium text-white mb-2">No reviews yet</h3>
                 <p className="text-gray-400 text-sm">No reviews yet</p>
@@ -479,24 +519,6 @@ export default function ProductDetailPage() {
             )}
           </div>
         </div>
-
-        {relatedProducts.length > 0 && (
-          <div className="mt-10">
-            <h2 className="text-xl font-bold text-white mb-4">Related Products</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {relatedProducts.map((related) => (
-                <Link
-                  key={related.id}
-                  href={`/products/${related.slug || related.id}`}
-                  className="rounded-xl border border-card-border bg-card p-4 hover:border-accent-cyan/40 transition-colors"
-                >
-                  <p className="text-sm text-gray-400 mb-1">{related.category.name}</p>
-                  <p className="text-sm font-semibold text-white line-clamp-2">{related.title}</p>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )

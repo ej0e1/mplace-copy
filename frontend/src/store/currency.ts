@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import api from '@/src/lib/api'
-import { getExchangeRates } from '@/src/lib/exchangeRates'
+import { fetchPublicConfig } from '@/src/lib/publicConfig'
 
 /**
  * PLATFORM CURRENCY LOGIC:
@@ -66,12 +65,13 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
   },
 
   fetchPlatformDefault: async () => {
+    const { isInitialized } = get()
+    if (isInitialized) return
+
     try {
-      // 1. Fetch config (Critical, fast, own backend)
-      // This should usually be fast as it's our own API
-      const configRes = await api.get('/config/public')
-      const adminCurrency = configRes.data?.defaultCurrency || 'USD'
-      const serverRates = configRes.data?.exchangeRates || {}
+      const config = await fetchPublicConfig()
+      const adminCurrency = config.defaultCurrency || 'USD'
+      const serverRates = config.exchangeRates || {}
 
       // Set initial state with config and rates from server
       set({

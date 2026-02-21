@@ -12,6 +12,7 @@ import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
+import InlineSpinner from '@/src/components/InlineSpinner'
 
 interface PublicGateway {
   key: 'stripe' | 'senangpay' | 'toyyibpay'
@@ -45,7 +46,7 @@ export default function WalletPage() {
     }
     fetchWallet()
     fetchGateways()
-  }, [user, isHydrated, router])
+  }, [user?.id, isHydrated, router])
 
   const fetchWallet = async () => {
     try {
@@ -226,7 +227,7 @@ export default function WalletPage() {
               disabled={loading || activeGateways.length === 0 || !selectedGateway}
               className="w-full bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 text-black font-semibold py-3 rounded-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              <CreditCardIcon className="w-5 h-5" />
+              {loading ? <InlineSpinner className="text-black" /> : <CreditCardIcon className="w-5 h-5" />}
               {loading ? 'Processing...' : `Add Funds with ${selectedGatewayLabel}`}
             </button>
           </form>

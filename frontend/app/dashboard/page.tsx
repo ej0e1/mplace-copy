@@ -41,7 +41,7 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
-import { DashboardSkeleton } from './DashboardSkeleton'
+import InlineSpinner from '@/src/components/InlineSpinner'
 
 interface DashboardData {
   balance: number
@@ -57,6 +57,20 @@ interface SellerApplication {
   reason?: string
   submittedAt: string
   reviewedAt?: string
+}
+
+function DashboardContentSkeleton() {
+  return (
+    <div className="space-y-6 sm:space-y-7 animate-pulse">
+      <div className="h-40 glass rounded-2xl sm:rounded-3xl border border-card-border" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[1, 2, 3].map((item) => (
+          <div key={item} className="h-32 glass rounded-2xl border border-card-border" />
+        ))}
+      </div>
+      <div className="h-52 glass rounded-2xl border border-card-border" />
+    </div>
+  )
 }
 
 export default function DashboardPage() {
@@ -117,16 +131,9 @@ export default function DashboardPage() {
   }, [searchParams])
 
   const fetchDashboardData = async (signal?: AbortSignal) => {
-    const startTime = Date.now()
     try {
       const res = await api.get('/dashboard/buyer', { signal })
       if (signal?.aborted) return
-
-      // Ensure at least 300ms loading state to prevent flicker
-      const elapsed = Date.now() - startTime
-      if (elapsed < 300) {
-        await new Promise(resolve => setTimeout(resolve, 300 - elapsed))
-      }
 
       setDashboardData(res.data)
       setError(null)
@@ -147,7 +154,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isHydrated) return
 
-    if (!user) {
+    if (!user?.id) {
       setLoading(false)
       router.push('/login')
       return
@@ -160,7 +167,7 @@ export default function DashboardPage() {
     return () => {
       controller.abort()
     }
-  }, [user, isHydrated, router])
+  }, [user?.id, isHydrated, router])
 
 
   const handleToggleSeller = async () => {
@@ -204,11 +211,6 @@ export default function DashboardPage() {
     return app
   }
 
-  // Show skeleton while loading
-  if (loading) {
-    return <DashboardSkeleton />
-  }
-
   if (!user && isHydrated) {
     return (
       <div className="min-h-screen bg-background relative z-10">
@@ -220,7 +222,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (error) {
+  if (error && !dashboardData) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -242,7 +244,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (!dashboardData) {
+  if (!loading && !dashboardData) {
     return (
       <div className="min-h-screen bg-background relative z-10">
         <Navigation />
@@ -343,8 +345,11 @@ export default function DashboardPage() {
         </div>
 
         {/* Tab Content */}
-        {activeTab === 'dashboard' && dashboardData && (
-          <div className="space-y-6 sm:space-y-7 animate-slide-up">
+        {activeTab === 'dashboard' && (
+          loading ? (
+            <DashboardContentSkeleton />
+          ) : dashboardData ? (
+            <div className="space-y-6 sm:space-y-7 animate-slide-up">
             {/* Wallet Focus */}
             <div className="glass rounded-2xl sm:rounded-3xl border border-purple-500/30 bg-gradient-to-br from-purple-900/35 via-background to-background p-5 sm:p-7">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
@@ -588,7 +593,12 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          ) : (
+            <div className="glass rounded-2xl border border-card-border p-8 text-center text-gray-400">
+              No dashboard data available yet.
+            </div>
+          )
         )}
 
         {activeTab === 'library' && (
@@ -2119,8 +2129,9 @@ function SettingsTab() {
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 inline-flex items-center gap-2"
             >
+              {loading && <InlineSpinner />}
               Update Profile
             </button>
           </form>
@@ -2162,8 +2173,9 @@ function SettingsTab() {
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 inline-flex items-center gap-2"
             >
+              {loading && <InlineSpinner />}
               Change Password
             </button>
           </form>

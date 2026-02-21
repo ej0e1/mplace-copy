@@ -9,6 +9,7 @@ import CartDrawer from '@/src/components/CartDrawer'
 import CartSync from '@/src/components/CartSync'
 import { useCurrencyStore } from '@/src/store/currency'
 import { useAuthStore } from '@/src/store/auth'
+import { fetchPublicConfig } from '@/src/lib/publicConfig'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -25,6 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
 
   useEffect(() => {
+    void fetchPublicConfig().catch(() => null)
     hydrateAuth()
     fetchPlatformDefault()
   }, [fetchPlatformDefault, hydrateAuth])

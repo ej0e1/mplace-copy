@@ -10,6 +10,7 @@ import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useUIStore } from '@/src/store/ui'
 import Modal from '../Modal'
+import { fetchPublicConfig, getCachedPublicConfig } from '@/src/lib/publicConfig'
 
 export default function RegisterModal() {
     const router = useRouter()
@@ -30,7 +31,7 @@ export default function RegisterModal() {
     const [iti, setIti] = useState<any>(null)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
-    const [config, setConfig] = useState<any>(null)
+    const [config, setConfig] = useState<any>(() => getCachedPublicConfig())
 
     // Modals for terms/privacy
     const [showTerms, setShowTerms] = useState(false)
@@ -39,7 +40,7 @@ export default function RegisterModal() {
     // Fetch public config
     useEffect(() => {
         if (isRegisterOpen && !config) {
-            api.get('/config/public').then(res => setConfig(res.data)).catch(console.error)
+            fetchPublicConfig().then(setConfig).catch(console.error)
         }
     }, [isRegisterOpen, config])
 

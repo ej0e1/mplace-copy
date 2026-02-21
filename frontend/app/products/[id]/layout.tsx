@@ -86,52 +86,8 @@ export async function generateMetadata({
 
 export default async function ProductLayout({
   children,
-  params,
 }: {
   children: React.ReactNode
-  params: { id: string }
 }) {
-  const product = await fetchProduct(params.id)
-
-  if (!product) {
-    return children
-  }
-
-  const sellerName = [product.seller?.firstName, product.seller?.lastName].filter(Boolean).join(' ').trim() || 'Marketplace Seller'
-  const ratingValue = Number(product.averageRating || 0)
-  const reviewCount = Number(product.totalReviews || 0)
-
-  const schema: Record<string, unknown> = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.title,
-    image: [buildAbsoluteUrl(product.imageUrl || '/favicon.ico')],
-    description: truncateDescription(product.description, 300),
-    brand: {
-      '@type': 'Brand',
-      name: sellerName,
-    },
-    offers: {
-      '@type': 'Offer',
-      url: buildAbsoluteUrl(`/products/${product.slug || product.id}`),
-      price: Number(product.price).toFixed(2),
-      priceCurrency: 'MYR',
-      availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-    },
-  }
-
-  if (reviewCount > 0) {
-    schema.aggregateRating = {
-      '@type': 'AggregateRating',
-      ratingValue: ratingValue.toFixed(1),
-      reviewCount: String(reviewCount),
-    }
-  }
-
-  return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      {children}
-    </>
-  )
+  return children
 }
