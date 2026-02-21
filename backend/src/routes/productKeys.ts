@@ -54,70 +54,54 @@ router.post(
         return res.status(400).json({ error: 'No valid keys provided' })
       }
 
-      // Insert keys in transaction
-      const result = await prisma.$transaction(async (tx) => {
-        const insertedKeys = []
-        const skippedKeys = []
+      // Avoid long-running transactions (causes P2028 in serverless/pooled environments)
+      // 1. Find existing keys to skip duplicates (chunk to avoid query limits)
+      const existingSet = new Set<string>()
+      const CHUNK = 1000
+      for (let i = 0; i < uniqueKeys.length; i += CHUNK) {
+        const chunk = uniqueKeys.slice(i, i + CHUNK)
+        const existingKeys = await prisma.productKey.findMany({
+          where: { productId, keyValue: { in: chunk } },
+          select: { keyValue: true },
+        })
+        existingKeys.forEach((k) => existingSet.add(k.keyValue))
+      }
+      const toInsert = uniqueKeys.filter((k) => !existingSet.has(k))
+      const skippedKeys = uniqueKeys.filter((k) => existingSet.has(k))
 
-        for (const keyValue of uniqueKeys) {
-          try {
-            // Check if key already exists for this product
-            const existing = await tx.productKey.findUnique({
-              where: {
-                productId_keyValue: {
-                  productId,
-                  keyValue,
-                },
-              },
-            })
-
-            if (existing) {
-              skippedKeys.push(keyValue)
-              continue
-            }
-
-            const key = await tx.productKey.create({
-              data: {
-                productId,
-                keyValue,
-                status: 'available',
-              },
-            })
-
-            insertedKeys.push(key)
-          } catch (error: any) {
-            // Handle unique constraint violation
-            if (error.code === 'P2002') {
-              skippedKeys.push(keyValue)
-            } else {
-              throw error
-            }
-          }
+      // 2. Bulk insert new keys (no transaction - single fast operation)
+      let insertedKeys: string[] = []
+      if (toInsert.length > 0) {
+        const BATCH_SIZE = 500
+        for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
+          const batch = toInsert.slice(i, i + BATCH_SIZE)
+          await prisma.productKey.createMany({
+            data: batch.map((keyValue) => ({
+              productId,
+              keyValue,
+              status: 'available',
+            })),
+          })
+          insertedKeys = insertedKeys.concat(batch)
         }
+      }
 
-        // Update product stock to match available keys count
-        const availableKeysCount = await tx.productKey.count({
-          where: {
-            productId,
-            status: 'available',
-          },
-        })
-
-        await tx.product.update({
-          where: { id: productId },
-          data: { stock: availableKeysCount },
-        })
-
-        return { insertedKeys, skippedKeys }
+      // 3. Update product stock
+      const availableKeysCount = await prisma.productKey.count({
+        where: { productId, status: 'available' },
+      })
+      await prisma.product.update({
+        where: { id: productId },
+        data: { stock: availableKeysCount },
       })
 
       res.json({
         success: true,
-        inserted: result.insertedKeys.length,
-        skipped: result.skippedKeys.length,
-        insertedKeys: result.insertedKeys.map((k: any) => k.keyValue),
-        skippedKeys: result.skippedKeys,
-        message: `Successfully added ${result.insertedKeys.length} keys. ${result.skippedKeys.length} duplicate keys were skipped.`,
+        inserted: insertedKeys.length,
+        skipped: skippedKeys.length,
+        insertedKeys,
+        skippedKeys,
+        message: `Successfully added ${insertedKeys.length} keys. ${skippedKeys.length} duplicate keys were skipped.`,
       })
     } catch (error: any) {
       console.error('Upload keys error:', error)
