@@ -183,28 +183,28 @@ export default function RegisterModal() {
                         <style jsx global>{`
                             .iti { width: 100%; display: block; }
                             .iti__country-list { 
-                                background-color: #0f1219; 
-                                border: 1px solid #1f2937; 
-                                color: white; 
-                                border-radius: 0.5rem;
-                                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.25);
-                                width: 100%;
-                                max-width: 320px;
+                                background-color: #0f1219 !important; 
+                                border: 1px solid #1f2937 !important; 
+                                color: white !important; 
+                                border-radius: 0.5rem !important;
+                                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.25) !important;
+                                width: 100% !important;
+                                max-width: 320px !important;
                             }
                             .iti__search-input {
-                                background-color: #1a1e29;
-                                border: 1px solid #2d3748;
-                                color: white;
-                                border-radius: 0.375rem;
+                                background-color: #1a1e29 !important;
+                                border: 1px solid #2d3748 !important;
+                                color: white !important;
+                                border-radius: 0.375rem !important;
                             }
                             .iti__country:hover, .iti__country.iti__highlight { 
-                                background-color: #1f2937; 
+                                background-color: #1f2937 !important; 
                             }
                             .iti__selected-flag { background-color: transparent !important; }
-                            .iti__country-name { color: #d1d5db; }
-                            .iti__dial-code { color: #9ca3af; }
-                            .iti__country.iti__highlight .iti__country-name, .iti__country.iti__highlight .iti__dial-code { color: white; }
-                            .iti__divider { border-bottom: 1px solid #1f2937; }
+                            .iti__country-name { color: #d1d5db !important; }
+                            .iti__dial-code { color: #9ca3af !important; }
+                            .iti__country.iti__highlight .iti__country-name, .iti__country.iti__highlight .iti__dial-code { color: white !important; }
+                            .iti__divider { border-bottom: 1px solid #1f2937 !important; }
                         `}</style>
                     </div>
 
