@@ -191,7 +191,7 @@ export default function SellerDashboardPage() {
 
   return (
     <div className="min-h-screen bg-background relative z-10">
-      <Navigation />
+      <Navigation hideSearch />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Header: Title + Actions */}
@@ -230,7 +230,7 @@ export default function SellerDashboardPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 overflow-x-auto scrollbar-hide">
+        <div className="glass rounded-xl border border-card-border p-1.5 mb-6 overflow-x-auto scrollbar-hide">
           <div className="flex gap-1 min-w-max">
             {[
               { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
@@ -246,9 +246,9 @@ export default function SellerDashboardPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 sm:px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2 whitespace-nowrap text-sm ${activeTab === tab.id
-                    ? 'bg-purple-600 text-white'
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  className={`px-3.5 sm:px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2 whitespace-nowrap text-sm border ${activeTab === tab.id
+                    ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white border-purple-500/60 shadow-lg shadow-purple-900/30'
+                    : 'text-gray-300 border-transparent hover:text-white hover:bg-white/5 hover:border-white/10'
                     }`}
                 >
                   <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -282,4 +282,4 @@ export default function SellerDashboardPage() {
       </div>
     </div>
   )
-}
+}

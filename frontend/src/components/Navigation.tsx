@@ -20,7 +20,7 @@ import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 
 
-export default function Navigation() {
+export default function Navigation({ hideSearch = false }: { hideSearch?: boolean }) {
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { user, clearAuth } = useAuthStore()
@@ -70,7 +70,7 @@ export default function Navigation() {
           </div>
 
           {/* Center Section: Search Bar */}
-          {!isInDashboard && (
+          {!isInDashboard && !hideSearch && (
             <div className="hidden lg:flex flex-1 justify-center max-w-md">
               <div className="relative w-full">
                 <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
