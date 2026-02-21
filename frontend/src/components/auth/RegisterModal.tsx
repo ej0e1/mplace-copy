@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import intlTelInput from 'intl-tel-input'
+import intlTelInput from 'intl-tel-input/intlTelInputWithUtils'
 import 'intl-tel-input/build/css/intlTelInput.css'
 import { UserPlusIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
@@ -53,10 +53,6 @@ export default function RegisterModal() {
                         .catch(() => callback('my'))
                 },
             })
-            // Load utils script for formatting/validation (V24+ method)
-            if (!(window as any).intlTelInputUtils) {
-                (intlTelInput as any).loadUtils('https://cdn.jsdelivr.net/npm/intl-tel-input@26.5.1/build/js/utils.js')
-            }
             setIti(instance)
             return () => {
                 instance.destroy()
