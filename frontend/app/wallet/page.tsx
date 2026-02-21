@@ -14,7 +14,7 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 
 interface PublicGateway {
-  key: 'stripe'
+  key: 'stripe' | 'senangpay' | 'toyyibpay'
   label: string
   enabled: boolean
   publishableKey?: string
@@ -59,8 +59,8 @@ export default function WalletPage() {
     try {
       const res = await api.get('/payment-gateways')
       const allGateways = Array.isArray(res.data) ? res.data : []
-      const normalized = allGateways
-        .filter((g: any) => g.key === 'stripe')
+      const normalized: PublicGateway[] = allGateways
+        .filter((g: any) => ['stripe', 'senangpay', 'toyyibpay'].includes(g.key))
         .map((g: any) => ({
           key: g.key as PublicGateway['key'],
           label: g.label as string,
@@ -126,6 +126,18 @@ export default function WalletPage() {
         }
         return
       }
+
+      if (selectedGateway === 'senangpay') {
+        const res = await api.post('/payment/senangpay/wallet-topup', {
+          amount: parseFloat(amount),
+        })
+        if (res.data.paymentUrl) {
+          window.location.href = res.data.paymentUrl
+        } else {
+          snackbar.error('Failed to get SenangPay payment URL')
+        }
+        return
+      }
     } catch (error: any) {
       snackbar.error(error.response?.data?.error || 'Failed to initiate payment')
     } finally {
@@ -133,7 +145,11 @@ export default function WalletPage() {
     }
   }
 
-  const activeGateways = gateways.filter((g) => g.enabled && Boolean(stripePublicKey || g.publishableKey))
+  const activeGateways = gateways.filter((g) => {
+    if (!g.enabled) return false
+    if (g.key === 'stripe') return Boolean(stripePublicKey || g.publishableKey)
+    return true // SenangPay, ToyyibPay — no publishableKey needed
+  })
   const selectedGatewayLabel = activeGateways.find((g) => g.key === selectedGateway)?.label || 'Selected Gateway'
 
   return (
@@ -173,7 +189,7 @@ export default function WalletPage() {
               <label className="block text-sm font-medium mb-2 text-gray-300">Payment Method</label>
               {activeGateways.length === 0 ? (
                 <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
-                  No wallet top-up method is available. Enable Stripe and set a publishable key.
+                  No wallet top-up method is available. Please enable a payment gateway in Admin settings.
                 </div>
               ) : (
                 <div className="space-y-2">

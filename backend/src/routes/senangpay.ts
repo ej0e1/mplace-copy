@@ -150,6 +150,67 @@ router.post(
   }
 )
 
+// ─── Wallet Top-up via SenangPay ────────────────────────────────────────────
+router.post(
+  '/wallet-topup',
+  authenticate,
+  sanitizeInput,
+  [body('amount').isFloat({ min: 2 })],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const creds = await getGatewayCredentials('senangpay')
+      const merchantId = cleanEnv(process.env.SENANGPAY_MERCHANT_ID || creds.merchantId)
+      const secretKey = cleanEnv(process.env.SENANGPAY_SECRET_KEY || creds.secretKey)
+      const frontendBase = process.env.FRONTEND_URL || 'https://yonko.my'
+      const returnUrl = cleanEnv(process.env.SENANGPAY_RETURN_URL || creds.returnUrl || `${frontendBase}/wallet`)
+      const backendBaseUrl = process.env.BACKEND_URL || process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : frontendBase
+      const callbackUrl = cleanEnv(process.env.SENANGPAY_CALLBACK_URL || creds.callbackUrl || `${backendBaseUrl}/api/payment/senangpay/webhook`)
+
+      if (!merchantId || !secretKey || merchantId.includes('*')) {
+        return res.status(500).json({ error: 'SenangPay not configured' })
+      }
+
+      const configuredEnv = await getGatewayEnvironment('senangpay')
+      const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+
+      const user = await prisma.user.findUnique({
+        where: { id: req.userId },
+        select: { id: true, email: true, firstName: true, lastName: true, phoneNumber: true, wallet: { select: { id: true } } }
+      })
+      if (!user) return res.status(401).json({ error: 'User not found' })
+
+      const amountMYR = parseFloat(req.body.amount)
+      const refId = generateSenangPayOrderId('WLT')
+
+      const topupReturnUrl = `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}topup=1&ref=${encodeURIComponent(refId)}`
+
+      const params = buildSenangPayCheckoutParams({
+        secretKey,
+        detail: `Wallet top-up (${refId})`,
+        amount: amountMYR,
+        orderId: refId,
+        name: `${user.firstName} ${user.lastName}`.trim() || user.email,
+        email: user.email,
+        phone: user.phoneNumber || '0000000000',
+        returnUrl: topupReturnUrl,
+        callbackUrl,
+      })
+
+      const paymentUrl = buildSenangPayPaymentUrl(mode, merchantId, params)
+
+      return res.json({ gateway: 'senangpay', mode, refId, paymentUrl, amount: amountMYR })
+    } catch (error: any) {
+      console.error('[senangpay] wallet-topup error:', error)
+      return res.status(500).json({ error: error.message || 'Failed to initiate wallet top-up' })
+    }
+  }
+)
+
 router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res) => {
   try {
     const buyerId = req.userId!
