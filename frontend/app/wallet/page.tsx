@@ -32,6 +32,7 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState<any>(null)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [gatewaysLoading, setGatewaysLoading] = useState(true)
   const [gateways, setGateways] = useState<PublicGateway[]>([])
   const [selectedGateway, setSelectedGateway] = useState<PublicGateway['key'] | ''>('stripe')
   const [stripePublicKey, setStripePublicKey] = useState(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '')
@@ -81,6 +82,8 @@ export default function WalletPage() {
       console.error('Failed to fetch payment gateways:', error)
       setGateways([])
       setSelectedGateway('')
+    } finally {
+      setGatewaysLoading(false)
     }
   }
 
@@ -187,7 +190,13 @@ export default function WalletPage() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-300">Payment Method</label>
-              {activeGateways.length === 0 ? (
+              {gatewaysLoading ? (
+                <div className="space-y-2">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="h-12 rounded-lg bg-white/5 animate-pulse" />
+                  ))}
+                </div>
+              ) : activeGateways.length === 0 ? (
                 <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
                   No wallet top-up method is available. Please enable a payment gateway in Admin settings.
                 </div>
