@@ -245,6 +245,9 @@ router.get('/dashboard', async (req: AuthRequest, res) => {
     // Total sales count
     const totalSales = completedOrders.length
 
+    // Pending orders count (pending, processing, pending_delivery)
+    const pendingOrdersCount = pendingOrders.length
+
     // Get wallet balance
     const wallet = await prisma.wallet.findUnique({
       where: { userId: sellerId },
@@ -257,6 +260,7 @@ router.get('/dashboard', async (req: AuthRequest, res) => {
       moneyOnHold,
       activeListings,
       totalSales,
+      pendingOrdersCount,
       availableBalance,
     })
   } catch (error) {

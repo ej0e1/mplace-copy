@@ -33,7 +33,7 @@ export default function AdminLayout({
             router.push('/dashboard')
             return
         }
-    }, [user, isHydrated, mounted, router])
+    }, [user?.id, user?.isAdmin, isHydrated, mounted, router])
 
     // Loading state
     if (!mounted || !isHydrated) {

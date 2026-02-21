@@ -168,7 +168,7 @@ export default function CartPage() {
     if (!user) {
       router.push('/login')
     }
-  }, [user, isHydrated, router])
+  }, [user?.id, isHydrated, router])
 
   const fetchEnabledGateways = async () => {
     try {

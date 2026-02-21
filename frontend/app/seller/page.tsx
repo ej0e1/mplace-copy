@@ -27,6 +27,8 @@ import {
   XMarkIcon,
   TruckIcon,
   BanknotesIcon,
+  NoSymbolIcon,
+  CheckCircleIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -184,6 +186,7 @@ export default function SellerDashboardPage() {
       <Navigation />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
+        {/* Header: Title + Actions */}
         <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
             Seller Dashboard
@@ -192,7 +195,7 @@ export default function SellerDashboardPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-gray-500 rounded-lg text-sm font-medium text-gray-300 hover:text-white transition-all shadow-sm"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-300 border border-card-border hover:border-gray-500 hover:text-white transition-all outline-none focus:ring-2 focus:ring-purple-500/50 focus:ring-offset-2 focus:ring-offset-background"
             >
               <Squares2X2Icon className="w-4 h-4 text-accent-cyan" />
               <span>Switch to buyer</span>
@@ -202,12 +205,40 @@ export default function SellerDashboardPage() {
                 authStore.clearAuth()
                 router.push('/')
               }}
-              className="flex items-center gap-2 px-4 py-2 bg-card border border-card-border hover:border-red-500/50 rounded-lg text-sm font-medium text-gray-300 hover:text-red-400 transition-all shadow-sm"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-300 border border-red-500/30 hover:border-red-500/50 hover:text-red-400 transition-all outline-none focus:ring-2 focus:ring-red-500/50 focus:ring-offset-2 focus:ring-offset-background"
             >
               <ArrowLeftOnRectangleIcon className="w-4 h-4 text-red-400" />
               <span>Sign out</span>
             </button>
           </div>
+        </div>
+
+        {/* Seller Stats - 4 cards grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+          <SellerStatCard
+            title="Total Sales"
+            value={dashboardData.totalSales.toString()}
+            icon={ChartBarIcon}
+            gradient="from-emerald-500 to-teal-600"
+          />
+          <SellerStatCard
+            title="Revenue"
+            value={convertPrice(Number(dashboardData.totalRevenue))}
+            icon={CurrencyDollarIcon}
+            gradient="from-violet-500 to-purple-600"
+          />
+          <SellerStatCard
+            title="Active Listings"
+            value={dashboardData.activeListings.toString()}
+            icon={BuildingStorefrontIcon}
+            gradient="from-cyan-500 to-blue-600"
+          />
+          <SellerStatCard
+            title="Pending Orders"
+            value={(dashboardData.pendingOrdersCount ?? 0).toString()}
+            icon={ClockIcon}
+            gradient="from-amber-500 to-orange-500"
+          />
         </div>
 
         {/* Modern Tabs - Scrollable on Mobile */}
@@ -316,6 +347,28 @@ export default function SellerDashboardPage() {
   )
 }
 
+// Compact stat card for header (4-card grid)
+function SellerStatCard({ title, value, icon: Icon, gradient }: {
+  title: string
+  value: string
+  icon: any
+  gradient: string
+}) {
+  return (
+    <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-card-border/80 hover:border-white/10 transition-all">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs sm:text-sm text-gray-500 mb-0.5">{title}</p>
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white truncate">{value}</p>
+        </div>
+        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center bg-gradient-to-br ${gradient} flex-shrink-0`}>
+          <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Stat Card Component
 function StatCard({ title, value, icon: Icon, gradient }: {
   title: string
@@ -363,6 +416,7 @@ function ListingsTab() {
     lines: [] as string[]
   })
 
+  const [formSaving, setFormSaving] = useState(false)
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -444,6 +498,7 @@ function ListingsTab() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setFormSaving(true)
     try {
       const payload: any = {
         title: formData.title,
@@ -461,8 +516,10 @@ function ListingsTab() {
 
       if (editing) {
         await api.put(`/products/${editing.id}`, payload)
+        snackbar.success('Product updated successfully')
       } else {
         await api.post('/products', payload)
+        snackbar.success('Product created successfully')
       }
       setShowForm(false)
       setEditing(null)
@@ -470,6 +527,8 @@ function ListingsTab() {
       fetchListings()
     } catch (error: any) {
       handleError(error, 'Failed to save product')
+    } finally {
+      setFormSaving(false)
     }
   }
 
@@ -635,190 +694,376 @@ function ListingsTab() {
     }
   }
 
+  const handleToggleActive = async (product: any) => {
+    const willEnable = !product.isActive
+    try {
+      await api.put(`/products/${product.id}`, { isActive: willEnable })
+      snackbar.success(willEnable ? 'Listing enabled' : 'Listing disabled')
+      setListings(prev => prev.map(l => l.id === product.id ? { ...l, isActive: willEnable } : l))
+    } catch (error: any) {
+      handleError(error, 'Failed to update listing')
+    }
+  }
+
+  const getListingStatus = (listing: any) => {
+    if (listing.isDeleted) return { label: 'Archived', className: 'bg-gray-500/20 text-gray-400 border-gray-500/30' }
+    if (!listing.isActive) return { label: 'Disabled', className: 'bg-amber-500/20 text-amber-400 border-amber-500/30' }
+    return { label: 'Active', className: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' }
+  }
+
   return (
     <div className="animate-slide-up">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-bold">My Listings</h2>
+      {/* Section header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <h2 className="text-2xl sm:text-3xl font-bold text-white">My Listings</h2>
         <button
           onClick={() => {
             setShowForm(true)
             setEditing(null)
             resetForm()
           }}
-          className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all flex items-center gap-2"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 via-purple-600 to-purple-700 hover:from-violet-600 hover:via-purple-700 hover:to-purple-800 shadow-lg shadow-purple-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-background"
         >
           <PlusIcon className="w-5 h-5" />
           Create Listing
         </button>
       </div>
 
-      {showForm && (
-        <div className="glass rounded-2xl p-6 mb-6 border border-card-border">
-          <h3 className="text-xl font-semibold mb-6">
-            {editing ? 'Edit Product' : 'Create Product'}
-          </h3>
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-4"
-          >
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Title</label>
-              <input
-                type="text"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              />
+      {/* Split layout: Table (left) | Form panel (right). On mobile: stack, form below or slide-over */}
+      <div className="flex flex-col xl:flex-row gap-6 xl:gap-8">
+        {/* Left: Listings table */}
+        <div className={`flex-1 min-w-0 ${showForm ? 'xl:max-w-[55%]' : ''}`}>
+          <div className="glass rounded-2xl border border-card-border overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-card-border">
+              <h3 className="text-lg font-semibold text-white">Listings</h3>
+              <p className="text-sm text-gray-500 mt-0.5">Manage your products</p>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Description</label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-                rows={3}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">
-                Price ({getAdminSymbol()})
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                required
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">
-                Warranty Duration (Days)
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.warrantyDays}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value)
-                    setFormData({ ...formData, warrantyDays: isNaN(val) ? 0 : val })
-                  }}
-                  className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white pr-16"
-                />
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm pointer-events-none">
-                  days
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">Default is 1 day. Set to 0 for no warranty.</p>
-            </div>
-            <div className="glass rounded-xl p-4 border border-card-border bg-purple-900/10">
-              <p className="text-sm text-gray-400">
-                <span className="text-purple-400 font-semibold">Note:</span> {formData.deliveryType === 'AUTO'
-                  ? 'Stock is automatically calculated from the number of available digital keys you upload. Upload keys using the "Upload Keys" button after creating the product.'
-                  : 'For Manual delivery products, you set the stock count manually above.'}
-              </p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Category</label>
-              <select
-                value={formData.categoryId}
-                onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                required
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              >
-                <option value="">Select category</option>
-                {categories.map((cat: any) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
+            {loading ? (
+              <div className="p-8 space-y-4 animate-pulse">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className="h-12 bg-white/5 rounded-lg" />
                 ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Image URL</label>
-              <input
-                type="url"
-                value={formData.imageUrl}
-                onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Text (Optional)</label>
-              <input
-                type="text"
-                value={formData.deliveryText}
-                onChange={(e) => setFormData({ ...formData, deliveryText: e.target.value })}
-                placeholder="e.g. Instant digital delivery, Manual delivery within 24 hours"
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Region Text (Optional)</label>
-              <input
-                type="text"
-                value={formData.regionText}
-                onChange={(e) => setFormData({ ...formData, regionText: e.target.value })}
-                placeholder="e.g. Global, Malaysia, Asia"
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Type</label>
-              <select
-                value={formData.deliveryType}
-                onChange={(e) => setFormData({ ...formData, deliveryType: e.target.value as 'AUTO' | 'MANUAL' })}
-                className="w-full px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-              >
-                <option value="AUTO">Auto (Digital Keys)</option>
-                <option value="MANUAL">Manual Delivery</option>
-              </select>
-              <p className="mt-2 text-xs text-gray-500">
-                <span className="text-purple-400">Auto:</span> Keys are sent automatically after purchase.
-                <span className="text-purple-400 ml-2">Manual:</span> You deliver items manually to buyers.
-              </p>
-            </div>
-            {formData.deliveryType === 'MANUAL' && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                <label className="block text-sm font-medium mb-2 text-gray-300">Current Manual Stock</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={formData.manualStock}
-                  onChange={(e) => setFormData({ ...formData, manualStock: parseInt(e.target.value) || 0 })}
-                  required
-                  className="w-full px-4 py-3 bg-white/5 border border-purple-500/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
-                />
-                <p className="text-xs text-purple-400 mt-1">Set the initial stock count for your manual delivery product.</p>
+              </div>
+            ) : listings.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-white/5">
+                    <tr>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Product</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Stock</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Price</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Sales</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-card-border">
+                    {listings.map((listing) => {
+                      const status = getListingStatus(listing)
+                      return (
+                        <tr key={listing.id} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              {listing.imageUrl ? (
+                                <img src={listing.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+                              ) : (
+                                <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
+                                  <ClipboardDocumentListIcon className="w-5 h-5 text-gray-500" />
+                                </div>
+                              )}
+                              <span className="font-medium text-white truncate max-w-[140px] sm:max-w-[200px]">{listing.title}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-medium border ${status.className}`}>
+                              {status.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-300">{listing.stock ?? 0}</td>
+                          <td className="px-4 py-3">
+                            <span className="font-semibold text-purple-400">{convertPrice(Number(listing.price))}</span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-400">{listing._count?.orderItems ?? 0}</td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => handleUploadKeys(listing)}
+                                disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
+                                title={listing.deliveryType === 'MANUAL' ? 'Manual delivery - no keys' : 'Upload keys'}
+                                className={`p-2 rounded-lg transition-colors ${listing.isDeleted || listing.deliveryType === 'MANUAL'
+                                  ? 'text-gray-600 cursor-not-allowed'
+                                  : 'text-cyan-400 hover:bg-cyan-500/20'
+                                  }`}
+                              >
+                                <PlusIcon className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleManageKeys(listing)}
+                                className="p-2 rounded-lg text-blue-400 hover:bg-blue-500/20 transition-colors"
+                                title="Manage keys"
+                              >
+                                <Squares2X2Icon className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleEdit(listing)}
+                                disabled={listing.isDeleted}
+                                className={`p-2 rounded-lg transition-colors ${listing.isDeleted
+                                  ? 'text-gray-600 cursor-not-allowed'
+                                  : 'text-purple-400 hover:bg-purple-500/20'
+                                  }`}
+                                title="Edit"
+                              >
+                                <PencilIcon className="w-4 h-4" />
+                              </button>
+                              {!listing.isDeleted && (
+                                <button
+                                  onClick={() => handleToggleActive(listing)}
+                                  className={`p-2 rounded-lg transition-colors ${listing.isActive
+                                    ? 'text-amber-400 hover:bg-amber-500/20'
+                                    : 'text-emerald-400 hover:bg-emerald-500/20'
+                                    }`}
+                                  title={listing.isActive ? 'Disable' : 'Enable'}
+                                >
+                                  {listing.isActive ? <NoSymbolIcon className="w-4 h-4" /> : <CheckCircleIcon className="w-4 h-4" />}
+                                </button>
+                              )}
+                              {listing.isDeleted ? (
+                                <button
+                                  onClick={() => handlePermanentDelete(listing)}
+                                  className="p-2 rounded-lg text-red-400 hover:bg-red-500/20 transition-colors"
+                                  title="Delete forever"
+                                >
+                                  <TrashIcon className="w-4 h-4" />
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleArchive(listing)}
+                                  className="p-2 rounded-lg text-gray-400 hover:bg-gray-500/20 transition-colors"
+                                  title="Archive"
+                                >
+                                  <NoSymbolIcon className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-center py-16 px-4">
+                <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+                <p className="text-gray-400 mb-2">No listings yet</p>
+                <button
+                  onClick={() => { setShowForm(true); setEditing(null); resetForm() }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-purple-400 hover:text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  Create your first listing
+                </button>
               </div>
             )}
-            <div className="flex gap-4">
-              <button
-                type="submit"
-                className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all"
-              >
-                {editing ? 'Update' : 'Create'}
-              </button>
+          </div>
+        </div>
+
+        {/* Right: Edit/Create form panel - collapsible on mobile */}
+        {showForm && (
+          <div className="w-full xl:w-[420px] xl:flex-shrink-0 glass rounded-2xl border border-card-border overflow-hidden flex flex-col max-h-[85vh] xl:max-h-none">
+            <div className="px-4 sm:px-6 py-4 border-b border-card-border flex items-center justify-between flex-shrink-0">
+              <h3 className="text-lg font-semibold text-white">
+                {editing ? 'Edit Product' : 'Create Product'}
+              </h3>
               <button
                 type="button"
-                onClick={() => {
-                  setShowForm(false)
-                  setEditing(null)
-                  resetForm()
-                }}
-                className="px-6 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all"
+                onClick={() => { setShowForm(false); setEditing(null); resetForm() }}
+                className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors xl:hidden"
+                aria-label="Close"
               >
-                Cancel
+                <XMarkIcon className="w-5 h-5" />
               </button>
             </div>
-          </form>
-        </div>
-      )}
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+              <div className="p-4 sm:p-6 space-y-6">
+                {/* Basic Info */}
+                <section className="space-y-4">
+                  <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Basic Info</h4>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Title</label>
+                    <input
+                      type="text"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      required
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-white placeholder-gray-500"
+                      placeholder="Product title"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Description</label>
+                    <textarea
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 resize-none"
+                      rows={3}
+                      placeholder="Describe your product..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Category</label>
+                    <select
+                      value={formData.categoryId}
+                      onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+                      required
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                    >
+                      <option value="">Select category</option>
+                      {categories.map((cat: any) => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Image URL</label>
+                    <input
+                      type="url"
+                      value={formData.imageUrl}
+                      onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                      placeholder="https://..."
+                    />
+                  </div>
+                </section>
+
+                {/* Pricing & Warranty */}
+                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                  <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Pricing & Warranty</h4>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Price ({getAdminSymbol()})</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.price}
+                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                      required
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Warranty (days)</label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={formData.warrantyDays}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value)
+                          setFormData({ ...formData, warrantyDays: isNaN(val) ? 0 : val })
+                        }}
+                        className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white pr-14"
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm">days</span>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Set to 0 for no warranty. Default: 1 day.</p>
+                  </div>
+                  <div className="rounded-xl p-3 bg-purple-900/20 border border-purple-500/20">
+                    <p className="text-xs text-gray-400">
+                      <span className="text-purple-400 font-semibold">Stock:</span> {formData.deliveryType === 'AUTO'
+                        ? 'Calculated from uploaded keys. Add keys after creating.'
+                        : 'Set manually for Manual delivery.'}
+                    </p>
+                  </div>
+                </section>
+
+                {/* Delivery Settings */}
+                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                  <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Delivery Settings</h4>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Type</label>
+                    <select
+                      value={formData.deliveryType}
+                      onChange={(e) => setFormData({ ...formData, deliveryType: e.target.value as 'AUTO' | 'MANUAL' })}
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                    >
+                      <option value="AUTO">Auto (Digital Keys)</option>
+                      <option value="MANUAL">Manual Delivery</option>
+                    </select>
+                  </div>
+                  {formData.deliveryType === 'MANUAL' && (
+                    <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+                      <label className="block text-sm font-medium mb-2 text-gray-300">Manual Stock</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.manualStock}
+                        onChange={(e) => setFormData({ ...formData, manualStock: parseInt(e.target.value) || 0 })}
+                        required
+                        className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Text (optional)</label>
+                    <input
+                      type="text"
+                      value={formData.deliveryText}
+                      onChange={(e) => setFormData({ ...formData, deliveryText: e.target.value })}
+                      placeholder="e.g. Instant digital delivery"
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                    />
+                  </div>
+                </section>
+
+                {/* Buyer Requirements */}
+                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                  <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Buyer Requirements</h4>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Region Text (optional)</label>
+                    <input
+                      type="text"
+                      value={formData.regionText}
+                      onChange={(e) => setFormData({ ...formData, regionText: e.target.value })}
+                      placeholder="e.g. Global, Malaysia"
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                    />
+                  </div>
+                </section>
+              </div>
+
+              {/* Form actions - sticky at bottom */}
+              <div className="p-4 sm:p-6 pt-0 border-t border-card-border flex-shrink-0 flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={formSaving}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 via-purple-600 to-purple-700 hover:from-violet-600 hover:via-purple-700 hover:to-purple-800 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-purple-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-background"
+                >
+                  {formSaving ? (
+                    <>
+                      <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                      </svg>
+                      Saving...
+                    </>
+                  ) : (
+                    editing ? 'Update Product' : 'Create Product'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowForm(false); setEditing(null); resetForm() }}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-gray-300 border border-card-border hover:border-gray-500 hover:bg-white/5 transition-all focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-background"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
 
       {/* Enhanced Key Upload Modal */}
       {showKeyUpload && selectedProduct && (
@@ -951,109 +1196,6 @@ function ListingsTab() {
           }}
           isAdmin={user?.isAdmin}
         />
-      )}
-
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <div key={i} className="h-64 glass rounded-2xl border border-card-border"></div>
-          ))}
-        </div>
-      ) : listings.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {listings.map((listing) => (
-            <div key={listing.id} className={`glass rounded-2xl p-6 border transition-all relative overflow-hidden ${listing.isDeleted
-              ? 'border-gray-700 opacity-75 grayscale-[0.5]'
-              : 'border-card-border hover:border-purple-800/70'
-              }`}>
-              {listing.isDeleted && (
-                <div className="absolute top-4 right-4 z-10">
-                  <span className="px-2 py-1 bg-gray-900/80 text-gray-400 text-[10px] font-bold uppercase tracking-widest rounded border border-gray-700 backdrop-blur-sm">
-                    Archived
-                  </span>
-                </div>
-              )}
-              {listing.imageUrl && (
-                <img
-                  src={listing.imageUrl}
-                  alt={listing.title}
-                  className="w-full h-48 object-cover rounded-xl mb-4"
-                />
-              )}
-              <h3 className="font-semibold text-lg mb-2">{listing.title}</h3>
-              <p className="text-gray-400 text-sm mb-2">{listing.category.name}</p>
-              <p className="text-purple-400 font-bold text-xl mb-2">
-                {convertPrice(Number(listing.price))}
-              </p>
-              <p className="text-sm text-gray-400 mb-4">
-                Stock: {listing.stock} {listing.stock === 0 && listing.deliveryType === 'AUTO' && (
-                  <span className="text-orange-400">(Upload keys to increase stock)</span>
-                )}
-                {listing.deliveryType === 'MANUAL' && (
-                  <span className="ml-2 text-[10px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded">MANUAL STOCK</span>
-                )}
-              </p>
-              <div className="flex flex-col gap-2">
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleUploadKeys(listing)}
-                    disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
-                    title={listing.deliveryType === 'MANUAL' ? "Digital keys are not used for manual delivery products" : ""}
-                    className={`flex-1 px-2 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 text-sm ${listing.isDeleted || listing.deliveryType === 'MANUAL'
-                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed opacity-50'
-                      : 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-400 border-cyan-600/30'
-                      }`}
-                  >
-                    <PlusIcon className="w-4 h-4" />
-                    Add Keys
-                  </button>
-                  <button
-                    onClick={() => handleManageKeys(listing)}
-                    className="flex-1 px-2 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg transition-colors border border-blue-600/30 flex items-center justify-center gap-2 text-sm"
-                  >
-                    <Squares2X2Icon className="w-4 h-4" />
-                    Manage
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleEdit(listing)}
-                    disabled={listing.isDeleted}
-                    className={`flex-1 px-4 py-2 rounded-lg transition-colors border flex items-center justify-center gap-2 ${listing.isDeleted
-                      ? 'bg-gray-800/50 text-gray-500 border-gray-700 cursor-not-allowed'
-                      : 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 border-purple-600/30'
-                      }`}
-                  >
-                    <PencilIcon className="w-4 h-4" />
-                    Edit
-                  </button>
-                  {listing.isDeleted ? (
-                    <button
-                      onClick={() => handlePermanentDelete(listing)}
-                      className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors border border-red-500/30 flex items-center justify-center gap-2"
-                    >
-                      <TrashIcon className="w-4 h-4" />
-                      Delete Forever
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleArchive(listing)}
-                      className="flex-1 px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 rounded-lg transition-colors border border-card-border flex items-center justify-center gap-2"
-                    >
-                      <TrashIcon className="w-4 h-4" />
-                      Archive
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-12 glass rounded-2xl border border-card-border">
-          <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-          <p className="text-gray-400">No listings yet</p>
-        </div>
       )}
     </div>
   )
