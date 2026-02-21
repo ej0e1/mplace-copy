@@ -1,0 +1,152 @@
+/**
+ * Premium Dark Theme Override for intl-tel-input
+ * Matches Stripe/Vercel-style SaaS modal aesthetics.
+ */
+
+/* ─── Wrapper ───────────────────────────────────────── */
+.iti {
+    display: block !important;
+    width: 100% !important;
+}
+
+/* ─── Selected flag button ───────────────────────────── */
+.iti__selected-country {
+    background: transparent !important;
+    padding-left: 10px !important;
+}
+
+.iti__selected-country:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.iti--separate-dial-code .iti__selected-flag {
+    background: transparent !important;
+}
+
+.iti__selected-dial-code {
+    color: #9ca3af !important;
+    font-size: 0.85rem !important;
+    margin-left: 6px !important;
+}
+
+/* ─── Arrow ──────────────────────────────────────────── */
+.iti__arrow {
+    border-top-color: #6b7280 !important;
+}
+
+.iti__arrow--up {
+    border-bottom-color: #6b7280 !important;
+}
+
+/* ─── Dropdown container ─────────────────────────────── */
+.iti__dropdown-content {
+    background-color: #0f1115 !important;
+    border: 1px solid #1f2937 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+    overflow: hidden !important;
+    z-index: 9999 !important;
+    width: 100% !important;
+    max-width: 360px !important;
+}
+
+/* ─── Search box ─────────────────────────────────────── */
+.iti__search-input {
+    background-color: #161b24 !important;
+    border: none !important;
+    border-bottom: 1px solid #1f2937 !important;
+    border-radius: 0 !important;
+    color: #e5e7eb !important;
+    font-size: 0.85rem !important;
+    padding: 10px 14px !important;
+    width: 100% !important;
+    outline: none !important;
+}
+
+.iti__search-input::placeholder {
+    color: #4b5563 !important;
+}
+
+.iti__search-input:focus {
+    border-bottom-color: #3b82f6 !important;
+    background-color: #1a1f2a !important;
+}
+
+/* ─── Country list ───────────────────────────────────── */
+.iti__country-list {
+    background-color: #0f1115 !important;
+    border: none !important;
+    max-height: 220px !important;
+    padding: 4px 0 !important;
+
+    /* Custom dark scrollbar */
+    scrollbar-width: thin !important;
+    scrollbar-color: #2c3440 transparent !important;
+}
+
+.iti__country-list::-webkit-scrollbar {
+    width: 6px !important;
+}
+
+.iti__country-list::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+.iti__country-list::-webkit-scrollbar-thumb {
+    background-color: #2c3440 !important;
+    border-radius: 3px !important;
+}
+
+.iti__country-list::-webkit-scrollbar-thumb:hover {
+    background-color: #374151 !important;
+}
+
+/* ─── Country item ───────────────────────────────────── */
+.iti__country {
+    padding: 8px 14px !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    transition: background 0.12s ease !important;
+}
+
+.iti__country:hover,
+.iti__country.iti__highlight,
+.iti__country.iti__active {
+    background-color: #1a1f2a !important;
+}
+
+.iti__country-name {
+    color: #d1d5db !important;
+    font-size: 0.85rem !important;
+    font-weight: 400 !important;
+}
+
+.iti__dial-code {
+    color: #6b7280 !important;
+    font-size: 0.8rem !important;
+    margin-left: auto !important;
+}
+
+.iti__country.iti__highlight .iti__country-name,
+.iti__country:hover .iti__country-name {
+    color: #f9fafb !important;
+}
+
+.iti__country.iti__highlight .iti__dial-code,
+.iti__country:hover .iti__dial-code {
+    color: #9ca3af !important;
+}
+
+/* ─── Divider (preferred / all countries) ────────────── */
+.iti__divider {
+    border-top: 1px solid #1f2937 !important;
+    margin: 4px 0 !important;
+    padding: 0 !important;
+}
+
+/* ─── Flag ────────────────────────────────────────────── */
+.iti__flag {
+    flex-shrink: 0 !important;
+}

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import intlTelInput from 'intl-tel-input/intlTelInputWithUtils'
 import 'intl-tel-input/build/css/intlTelInput.css'
+import '@/src/styles/iti-dark.css'
 import { UserPlusIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -180,32 +181,6 @@ export default function RegisterModal() {
                             onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                             className="w-full px-3 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
                         />
-                        <style jsx global>{`
-                            .iti { width: 100%; display: block; }
-                            .iti__country-list { 
-                                background-color: #0f1219 !important; 
-                                border: 1px solid #1f2937 !important; 
-                                color: white !important; 
-                                border-radius: 0.5rem !important;
-                                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.25) !important;
-                                width: 100% !important;
-                                max-width: 320px !important;
-                            }
-                            .iti__search-input {
-                                background-color: #1a1e29 !important;
-                                border: 1px solid #2d3748 !important;
-                                color: white !important;
-                                border-radius: 0.375rem !important;
-                            }
-                            .iti__country:hover, .iti__country.iti__highlight { 
-                                background-color: #1f2937 !important; 
-                            }
-                            .iti__selected-flag { background-color: transparent !important; }
-                            .iti__country-name { color: #d1d5db !important; }
-                            .iti__dial-code { color: #9ca3af !important; }
-                            .iti__country.iti__highlight .iti__country-name, .iti__country.iti__highlight .iti__dial-code { color: white !important; }
-                            .iti__divider { border-bottom: 1px solid #1f2937 !important; }
-                        `}</style>
                     </div>
 
                     <div>
