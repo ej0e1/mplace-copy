@@ -5,6 +5,7 @@ import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { orderService } from '../services/orderService'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
+import { getRequirementFlagsByTiming, validateBuyerContactFormat, validateBuyerContactRequirements } from '../utils/buyerContact'
 
 const router = express.Router()
 
@@ -31,6 +32,8 @@ router.post(
     [
         body('orderData').notEmpty().isObject(),
         body('orderData.items').isArray().notEmpty(),
+        body('orderData.buyerContactEmail').optional().isString().isLength({ max: 255 }),
+        body('orderData.buyerWhatsapp').optional().isString().isLength({ max: 20 }),
     ],
     async (req: AuthRequest, res) => {
         try {
@@ -59,7 +62,8 @@ router.post(
             }
 
             const { orderData } = req.body
-            const { items } = orderData
+            const { items, buyerContactEmail, buyerWhatsapp } = orderData
+            validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
 
             // Fetch user info for bill
             const user = await prisma.user.findUnique({
@@ -75,6 +79,13 @@ router.post(
             const productIds = items.map((i: any) => i.productId)
             const products = await prisma.product.findMany({
                 where: { id: { in: productIds }, isActive: true }
+            })
+            const requirementFlags = getRequirementFlagsByTiming(products)
+            validateBuyerContactRequirements({
+                requireEmail: requirementFlags.before.requireEmail,
+                requireWhatsapp: requirementFlags.before.requireWhatsapp,
+                buyerContactEmail,
+                buyerWhatsapp,
             })
 
             let totalUSD = 0
@@ -175,6 +186,8 @@ router.post(
                     items: itemsWithPrices,
                     paymentMethod: 'toyyibpay',
                     toyyibpayBillCode: billCode,
+                    buyerContactEmail,
+                    buyerWhatsapp,
                 })
                 console.log(`Created pending orders for billCode: ${billCode}`)
             } catch (orderError: any) {

@@ -5,6 +5,7 @@ import { body, validationResult } from 'express-validator'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
 import { sanitizeInput } from '../middleware/security'
 import { orderService } from '../services/orderService'
+import { getRequirementFlagsByTiming, normalizeBuyerContact, validateBuyerContactFormat, validateBuyerContactRequirements } from '../utils/buyerContact'
 
 const router = express.Router()
 
@@ -20,6 +21,8 @@ router.post(
     body('items.*.quantity').isInt({ min: 1, max: 100 }), // Max 100 per item
     body('paymentMethod').isIn(['wallet', 'stripe']),
     body('stripePaymentId').optional().isString().isLength({ max: 500 }),
+    body('buyerContactEmail').optional().isString().isLength({ max: 255 }),
+    body('buyerWhatsapp').optional().isString().isLength({ max: 20 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -28,8 +31,9 @@ router.post(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { items, paymentMethod, stripePaymentId } = req.body
+      const { items, paymentMethod, stripePaymentId, buyerContactEmail, buyerWhatsapp } = req.body
       const buyerId = req.userId!
+      validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
 
       const orders = await prisma.$transaction(async (tx) => {
         // Validate and lock products
@@ -146,6 +150,8 @@ router.post(
           items: orderItems,
           paymentMethod,
           stripePaymentId,
+          buyerContactEmail,
+          buyerWhatsapp,
           tx, // Pass transaction context
         })
 
@@ -248,6 +254,84 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
     res.status(500).json({ error: 'Failed to fetch order' })
   }
 })
+
+// Update buyer contact info after payment (for listings configured as "after payment")
+router.post(
+  '/:id/contact-info',
+  authenticate,
+  sanitizeInput,
+  [
+    body('buyerContactEmail').optional().isString().isLength({ max: 255 }),
+    body('buyerWhatsapp').optional().isString().isLength({ max: 20 }),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const orderId = req.params.id
+      const { buyerContactEmail, buyerWhatsapp } = req.body
+      validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
+
+      const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          items: {
+            include: {
+              product: {
+                select: {
+                  requireEmail: true,
+                  requireWhatsapp: true,
+                  requireContactAfterPayment: true,
+                },
+              },
+            },
+          },
+        },
+      })
+
+      if (!order) return res.status(404).json({ error: 'Order not found' })
+      if (order.buyerId !== req.userId && !req.isAdmin) {
+        return res.status(403).json({ error: 'Not authorized' })
+      }
+
+      const requirementFlags = getRequirementFlagsByTiming(order.items.map((item) => item.product))
+      if (!requirementFlags.after.requireEmail && !requirementFlags.after.requireWhatsapp) {
+        return res.status(400).json({ error: 'This order does not require contact info after payment' })
+      }
+
+      const normalizedInput = normalizeBuyerContact({ buyerContactEmail, buyerWhatsapp })
+      const finalEmail = normalizedInput.buyerContactEmail || order.buyerContactEmail || undefined
+      const finalWhatsapp = normalizedInput.buyerWhatsapp || order.buyerWhatsapp || undefined
+
+      validateBuyerContactRequirements({
+        requireEmail: requirementFlags.after.requireEmail,
+        requireWhatsapp: requirementFlags.after.requireWhatsapp,
+        buyerContactEmail: finalEmail,
+        buyerWhatsapp: finalWhatsapp,
+      })
+
+      const updated = await prisma.order.update({
+        where: { id: orderId },
+        data: {
+          buyerContactEmail: finalEmail || null,
+          buyerWhatsapp: finalWhatsapp || null,
+        },
+      })
+
+      return res.json({
+        id: updated.id,
+        buyerContactEmail: updated.buyerContactEmail,
+        buyerWhatsapp: updated.buyerWhatsapp,
+      })
+    } catch (error: any) {
+      console.error('Update order contact info error:', error)
+      res.status(500).json({ error: error.message || 'Failed to update contact info' })
+    }
+  }
+)
 
 // Cancel manual order (Seller only)
 router.post(

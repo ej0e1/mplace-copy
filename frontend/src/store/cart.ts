@@ -11,6 +11,10 @@ interface CartItem {
     price: number
     imageUrl?: string
     stock: number
+    requireEmail?: boolean
+    requireWhatsapp?: boolean
+    requireContactAfterPayment?: boolean
+    contactInstruction?: string | null
   }
 }
 

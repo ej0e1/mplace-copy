@@ -58,6 +58,19 @@ export default function CartPage() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [enabledGateways, setEnabledGateways] = useState<string[]>([])
+  const [buyerContactEmail, setBuyerContactEmail] = useState('')
+  const [buyerWhatsapp, setBuyerWhatsapp] = useState('')
+  const [savingPostPaymentContact, setSavingPostPaymentContact] = useState(false)
+
+  const requireBuyerEmailBefore = validatedItems.some((item) => item?.product?.requireEmail && !item?.product?.requireContactAfterPayment)
+  const requireBuyerWhatsappBefore = validatedItems.some((item) => item?.product?.requireWhatsapp && !item?.product?.requireContactAfterPayment)
+  const requireBuyerEmailAfter = validatedItems.some((item) => item?.product?.requireEmail && item?.product?.requireContactAfterPayment)
+  const requireBuyerWhatsappAfter = validatedItems.some((item) => item?.product?.requireWhatsapp && item?.product?.requireContactAfterPayment)
+  const checkoutInstructionMessages: string[] = Array.from(new Set(
+    validatedItems
+      .map((item) => item?.product?.contactInstruction)
+      .filter((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0)
+  ))
 
   const loadSenangPayOrderSummary = async (orderId: string) => {
     try {
@@ -170,6 +183,12 @@ export default function CartPage() {
     }
   }, [user?.id, isHydrated, router])
 
+  useEffect(() => {
+    if (user?.email) {
+      setBuyerContactEmail((prev) => prev || user.email)
+    }
+  }, [user?.email])
+
   const fetchEnabledGateways = async () => {
     try {
       const res = await api.get('/payment-gateways/enabled')
@@ -244,6 +263,39 @@ export default function CartPage() {
       return
     }
 
+    const normalizedEmail = buyerContactEmail.trim()
+    const normalizedWhatsapp = buyerWhatsapp.trim()
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    const e164Regex = /^\+[1-9]\d{7,14}$/
+
+    if (requireBuyerEmailBefore) {
+      if (!normalizedEmail) {
+        snackbar.error('Seller requires your email to complete checkout')
+        return
+      }
+      if (!emailRegex.test(normalizedEmail)) {
+        snackbar.error('Please enter a valid email address')
+        return
+      }
+    } else if (normalizedEmail && !emailRegex.test(normalizedEmail)) {
+      snackbar.error('Please enter a valid email address')
+      return
+    }
+
+    if (requireBuyerWhatsappBefore) {
+      if (!normalizedWhatsapp) {
+        snackbar.error('Seller requires your WhatsApp number to complete checkout')
+        return
+      }
+      if (!e164Regex.test(normalizedWhatsapp)) {
+        snackbar.error('Enter WhatsApp in E.164 format (e.g. +60123456789)')
+        return
+      }
+    } else if (normalizedWhatsapp && !e164Regex.test(normalizedWhatsapp)) {
+      snackbar.error('Enter WhatsApp in E.164 format (e.g. +60123456789)')
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -265,6 +317,8 @@ export default function CartPage() {
         const res = await api.post('/orders', {
           items: cartItems.map(i => ({ productId: i.productId, quantity: i.quantity })),
           paymentMethod: 'wallet',
+          buyerContactEmail: normalizedEmail || undefined,
+          buyerWhatsapp: normalizedWhatsapp || undefined,
         })
 
         // Fetch the order details to get the keys
@@ -306,6 +360,8 @@ export default function CartPage() {
               productId: item.productId,
               quantity: item.quantity,
             })),
+            buyerContactEmail: normalizedEmail || undefined,
+            buyerWhatsapp: normalizedWhatsapp || undefined,
           },
         })
 
@@ -324,6 +380,8 @@ export default function CartPage() {
               productId: item.productId,
               quantity: item.quantity,
             })),
+            buyerContactEmail: normalizedEmail || undefined,
+            buyerWhatsapp: normalizedWhatsapp || undefined,
           },
         })
 
@@ -340,6 +398,8 @@ export default function CartPage() {
               productId: item.productId,
               quantity: item.quantity,
             })),
+            buyerContactEmail: normalizedEmail || undefined,
+            buyerWhatsapp: normalizedWhatsapp || undefined,
           },
         })
 
@@ -393,6 +453,85 @@ export default function CartPage() {
     setTimeout(() => setCopiedKey(null), 2000)
   }
 
+  const getOrderAfterPaymentRequirements = (order: any) => {
+    const products = Array.isArray(order?.items)
+      ? order.items
+        .map((item: any) => item?.product)
+        .filter((product: any) => product && product.requireContactAfterPayment)
+      : []
+
+    return {
+      requireEmail: products.some((product: any) => product.requireEmail),
+      requireWhatsapp: products.some((product: any) => product.requireWhatsapp),
+      instructionMessages: Array.from(new Set(
+        products
+          .map((product: any) => product.contactInstruction)
+          .filter((msg: any) => typeof msg === 'string' && msg.trim().length > 0)
+      )) as string[],
+    }
+  }
+
+  const submitPostPaymentContactInfo = async () => {
+    if (!orderSuccess) return
+
+    const email = buyerContactEmail.trim()
+    const whatsapp = buyerWhatsapp.trim()
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    const e164Regex = /^\+[1-9]\d{7,14}$/
+
+    const ordersRequiringContact = orderSuccess.orders.filter((order: any) => {
+      const req = getOrderAfterPaymentRequirements(order)
+      const missingEmail = req.requireEmail && !order.buyerContactEmail && !email
+      const missingWhatsapp = req.requireWhatsapp && !order.buyerWhatsapp && !whatsapp
+      return missingEmail || missingWhatsapp
+    })
+
+    if (ordersRequiringContact.length === 0) return
+
+    if (ordersRequiringContact.some((order: any) => getOrderAfterPaymentRequirements(order).requireEmail) && !email) {
+      snackbar.error('Please provide your email')
+      return
+    }
+    if (ordersRequiringContact.some((order: any) => getOrderAfterPaymentRequirements(order).requireWhatsapp) && !whatsapp) {
+      snackbar.error('Please provide your WhatsApp number')
+      return
+    }
+    if (email && !emailRegex.test(email)) {
+      snackbar.error('Please enter a valid email address')
+      return
+    }
+    if (whatsapp && !e164Regex.test(whatsapp)) {
+      snackbar.error('WhatsApp must be in E.164 format (e.g. +60123456789)')
+      return
+    }
+
+    try {
+      setSavingPostPaymentContact(true)
+      await Promise.all(
+        ordersRequiringContact.map((order: any) =>
+          api.post(`/orders/${order.id}/contact-info`, {
+            buyerContactEmail: email || undefined,
+            buyerWhatsapp: whatsapp || undefined,
+          })
+        )
+      )
+
+      setOrderSuccess({
+        ...orderSuccess,
+        orders: orderSuccess.orders.map((order: any) =>
+          ordersRequiringContact.some((target: any) => target.id === order.id)
+            ? { ...order, buyerContactEmail: email || order.buyerContactEmail, buyerWhatsapp: whatsapp || order.buyerWhatsapp }
+            : order
+        ),
+      })
+      snackbar.success('Contact info saved for seller delivery')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to save contact info')
+    } finally {
+      setSavingPostPaymentContact(false)
+    }
+  }
+
   const total = getTotal()
   const canUseWallet = wallet && Number(wallet.balance) >= total
 
@@ -400,6 +539,19 @@ export default function CartPage() {
   if (orderSuccess) {
     const allKeys = orderSuccess.items.flatMap(item => item.keys)
     const hasManualDelivery = orderSuccess.orders.some((o: any) => o.status === 'pending_delivery')
+    const afterPaymentOrderRequirements = orderSuccess.orders.map((order: any) => ({
+      order,
+      requirements: getOrderAfterPaymentRequirements(order),
+    }))
+    const needsPostPaymentContact = afterPaymentOrderRequirements.some(({ order, requirements }) =>
+      (requirements.requireEmail && !order.buyerContactEmail) ||
+      (requirements.requireWhatsapp && !order.buyerWhatsapp)
+    )
+    const requiresPostPaymentEmail = afterPaymentOrderRequirements.some(({ requirements }) => requirements.requireEmail)
+    const requiresPostPaymentWhatsapp = afterPaymentOrderRequirements.some(({ requirements }) => requirements.requireWhatsapp)
+    const afterPaymentInstructionMessages: string[] = Array.from(new Set(
+      afterPaymentOrderRequirements.flatMap(({ requirements }) => requirements.instructionMessages)
+    ))
 
     return (
       <div className="min-h-screen bg-background text-white relative z-10">
@@ -464,6 +616,49 @@ export default function CartPage() {
                   {convertPrice(orderSuccess.totalAmount)}
                 </span>
               </div>
+
+              {needsPostPaymentContact && (
+                <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 space-y-3">
+                  <p className="text-sm text-blue-100 font-medium">
+                    Seller requires this information to deliver your product.
+                  </p>
+                  {afterPaymentInstructionMessages.map((message, idx) => (
+                    <p key={idx} className="text-xs text-blue-200">Note: {message}</p>
+                  ))}
+                  {requiresPostPaymentEmail && (
+                    <div>
+                      <label className="block text-sm font-medium mb-2 text-gray-200">Buyer Email</label>
+                      <input
+                        type="email"
+                        value={buyerContactEmail}
+                        onChange={(e) => setBuyerContactEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full px-3 py-2.5 bg-black/20 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                      />
+                    </div>
+                  )}
+                  {requiresPostPaymentWhatsapp && (
+                    <div>
+                      <label className="block text-sm font-medium mb-2 text-gray-200">Buyer WhatsApp</label>
+                      <input
+                        type="tel"
+                        value={buyerWhatsapp}
+                        onChange={(e) => setBuyerWhatsapp(e.target.value)}
+                        placeholder="+60123456789"
+                        className="w-full px-3 py-2.5 bg-black/20 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={submitPostPaymentContactInfo}
+                    disabled={savingPostPaymentContact}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold hover:bg-accent-cyan/90 disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {savingPostPaymentContact ? 'Saving...' : 'Submit Contact Info'}
+                  </button>
+                </div>
+              )}
 
               {/* Items with Keys */}
               <div className="space-y-4">
@@ -700,6 +895,52 @@ export default function CartPage() {
                 </div>
 
                 <div className="mb-6">
+                  {(requireBuyerEmailBefore || requireBuyerWhatsappBefore || requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
+                    <div className="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3">
+                      <p className="text-xs text-blue-200">
+                        Seller requires contact information to deliver your product.
+                      </p>
+                      {(requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
+                        <p className="text-xs text-blue-300 mt-1">
+                          Some listings will request this after payment.
+                        </p>
+                      )}
+                      {checkoutInstructionMessages.map((message, idx) => (
+                        <p key={idx} className="text-xs text-blue-200 mt-1">Note: {message}</p>
+                      ))}
+                    </div>
+                  )}
+                  {(requireBuyerEmailBefore || requireBuyerWhatsappBefore) && (
+                    <div className="space-y-3 mb-4">
+                      {requireBuyerEmailBefore && (
+                        <div>
+                          <label className="block text-sm font-medium mb-2 text-gray-300">Buyer Email</label>
+                          <input
+                            type="email"
+                            required
+                            value={buyerContactEmail}
+                            onChange={(e) => setBuyerContactEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className="w-full px-3 py-2.5 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                          />
+                        </div>
+                      )}
+                      {requireBuyerWhatsappBefore && (
+                        <div>
+                          <label className="block text-sm font-medium mb-2 text-gray-300">Buyer WhatsApp</label>
+                          <input
+                            type="tel"
+                            required
+                            value={buyerWhatsapp}
+                            onChange={(e) => setBuyerWhatsapp(e.target.value)}
+                            placeholder="+60123456789"
+                            className="w-full px-3 py-2.5 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
+                          />
+                          <p className="text-xs text-gray-500 mt-1">Include country code (E.164 format).</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <label className="block text-sm font-medium mb-3 text-gray-300">Payment Method</label>
                   <div className="space-y-3">
                     <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">

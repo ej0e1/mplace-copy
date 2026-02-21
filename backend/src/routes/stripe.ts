@@ -8,6 +8,7 @@ import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssi
 import { orderService } from '../services/orderService'
 import { convertForStripe, normalizeToUSD, toSmallestUnit, fromSmallestUnit } from '../utils/exchangeRates'
 import { getGatewayCredentials } from '../utils/gatewayCredentials'
+import { getRequirementFlagsByTiming, validateBuyerContactFormat, validateBuyerContactRequirements } from '../utils/buyerContact'
 
 const router = express.Router()
 
@@ -78,6 +79,8 @@ router.post(
   [
     body('orderData').notEmpty().isObject(),
     body('orderData.items').isArray().notEmpty(),
+    body('orderData.buyerContactEmail').optional().isString().isLength({ max: 255 }),
+    body('orderData.buyerWhatsapp').optional().isString().isLength({ max: 20 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -87,12 +90,20 @@ router.post(
       }
 
       const { orderData } = req.body
-      const { items } = orderData
+      const { items, buyerContactEmail, buyerWhatsapp } = orderData
+      validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
 
       // Fetch products to calculate real total in USD and lock in prices
       const productIds = items.map((i: any) => i.productId)
       const products = await prisma.product.findMany({
         where: { id: { in: productIds } }
+      })
+      const requirementFlags = getRequirementFlagsByTiming(products)
+      validateBuyerContactRequirements({
+        requireEmail: requirementFlags.before.requireEmail,
+        requireWhatsapp: requirementFlags.before.requireWhatsapp,
+        buyerContactEmail,
+        buyerWhatsapp,
       })
 
       let totalUSD = 0
@@ -133,7 +144,7 @@ router.post(
         metadata: {
           userId: req.userId!,
           type: 'order_payment',
-          orderData: JSON.stringify({ ...orderData, items: itemsWithPrices }),
+          orderData: JSON.stringify({ ...orderData, items: itemsWithPrices, buyerContactEmail, buyerWhatsapp }),
         },
       })
 

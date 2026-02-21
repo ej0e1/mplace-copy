@@ -91,6 +91,8 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
                     items: cleanItems,
                     paymentMethod: 'stripe',
                     stripePaymentId: session.payment_intent as string,
+                    buyerContactEmail: orderData?.buyerContactEmail,
+                    buyerWhatsapp: orderData?.buyerWhatsapp,
                 })
             }
         }

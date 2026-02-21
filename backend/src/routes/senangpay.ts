@@ -21,6 +21,7 @@ import {
   toSenangPayAmount,
   verifySenangPayWebhookHash,
 } from '../payment/senangpay'
+import { getRequirementFlagsByTiming, validateBuyerContactFormat, validateBuyerContactRequirements } from '../utils/buyerContact'
 
 const router = express.Router()
 const upload = multer()
@@ -41,6 +42,8 @@ router.post(
   [
     body('orderData').notEmpty().isObject(),
     body('orderData.items').isArray().notEmpty(),
+    body('orderData.buyerContactEmail').optional().isString().isLength({ max: 255 }),
+    body('orderData.buyerWhatsapp').optional().isString().isLength({ max: 20 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -66,6 +69,9 @@ router.post(
 
       const { orderData } = req.body
       const items = Array.isArray(orderData?.items) ? orderData.items : []
+      const buyerContactEmail = orderData?.buyerContactEmail
+      const buyerWhatsapp = orderData?.buyerWhatsapp
+      validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
       if (items.length === 0) {
         return res.status(400).json({ error: 'No items provided' })
       }
@@ -82,6 +88,13 @@ router.post(
       const productIds = items.map((i: any) => i.productId)
       const products = await prisma.product.findMany({
         where: { id: { in: productIds }, isActive: true }
+      })
+      const requirementFlags = getRequirementFlagsByTiming(products)
+      validateBuyerContactRequirements({
+        requireEmail: requirementFlags.before.requireEmail,
+        requireWhatsapp: requirementFlags.before.requireWhatsapp,
+        buyerContactEmail,
+        buyerWhatsapp,
       })
 
       let totalAmount = 0
@@ -118,6 +131,8 @@ router.post(
         items: itemsWithPrices,
         paymentMethod: 'senangpay',
         senangpayOrderId: orderId,
+        buyerContactEmail,
+        buyerWhatsapp,
       })
 
       const successReturnUrl = `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}senangpay=return&order_id=${encodeURIComponent(orderId)}`
@@ -229,7 +244,14 @@ router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res
         items: {
           include: {
             product: {
-              select: { id: true, title: true },
+              select: {
+                id: true,
+                title: true,
+                requireEmail: true,
+                requireWhatsapp: true,
+                requireContactAfterPayment: true,
+                contactInstruction: true,
+              },
             },
             keys: {
               select: { keyValue: true, soldAt: true },
@@ -257,7 +279,13 @@ router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res
 
     return res.json({
       orderRef: orderId,
-      orders: orders.map((o) => ({ id: o.id, status: o.status })),
+      orders: orders.map((o) => ({
+        id: o.id,
+        status: o.status,
+        buyerContactEmail: o.buyerContactEmail,
+        buyerWhatsapp: o.buyerWhatsapp,
+        items: o.items,
+      })),
       totalAmount,
       items,
     })

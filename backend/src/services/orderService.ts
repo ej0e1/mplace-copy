@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { assignKeysToOrderItem } from '../utils/keyAssignment'
+import { getRequirementFlagsByTiming, normalizeBuyerContact, validateBuyerContactRequirements } from '../utils/buyerContact'
 
 // Shared type for order items input
 export interface CreateOrderItemInput {
@@ -23,6 +24,8 @@ export const orderService = {
         toyyibpayRefNo,
         senangpayOrderId,
         senangpayTransactionId,
+        buyerContactEmail,
+        buyerWhatsapp,
         tx, // Optional transaction client, if already in a transaction
     }: {
         firstName?: string,
@@ -34,6 +37,8 @@ export const orderService = {
         toyyibpayRefNo?: string
         senangpayOrderId?: string
         senangpayTransactionId?: string
+        buyerContactEmail?: string
+        buyerWhatsapp?: string
         tx?: any // PrismaTransactionClient
     }) {
         // Helper to run in provided transaction or new one
@@ -56,6 +61,7 @@ export const orderService = {
 
             const orderItemsData: any[] = []
             let totalAmount = 0
+            const requirementProducts: Array<{ requireEmail?: boolean; requireWhatsapp?: boolean; requireContactAfterPayment?: boolean }> = []
 
             for (const item of items) {
                 const product = products.find((p: any) => p.id === item.productId)
@@ -83,6 +89,11 @@ export const orderService = {
                 const price = Number(product.price)
                 const itemTotal = price * item.quantity
                 totalAmount += itemTotal
+                requirementProducts.push({
+                    requireEmail: product.requireEmail,
+                    requireWhatsapp: product.requireWhatsapp,
+                    requireContactAfterPayment: product.requireContactAfterPayment,
+                })
 
                 orderItemsData.push({
                     productId: product.id,
@@ -94,6 +105,14 @@ export const orderService = {
                     productTitle: product.title, // For error msgs or logging
                 })
             }
+            const normalizedContact = normalizeBuyerContact({ buyerContactEmail, buyerWhatsapp })
+            const requirementFlags = getRequirementFlagsByTiming(requirementProducts)
+            validateBuyerContactRequirements({
+                requireEmail: requirementFlags.before.requireEmail,
+                requireWhatsapp: requirementFlags.before.requireWhatsapp,
+                buyerContactEmail: normalizedContact.buyerContactEmail || undefined,
+                buyerWhatsapp: normalizedContact.buyerWhatsapp || undefined,
+            })
 
             // 2. Calculate Fees
             const platformConfig = await prisma.platformConfig.findFirst()
@@ -143,6 +162,8 @@ export const orderService = {
                         toyyibpayRefNo,
                         senangpayOrderId,
                         senangpayTransactionId,
+                        buyerContactEmail: normalizedContact.buyerContactEmail,
+                        buyerWhatsapp: normalizedContact.buyerWhatsapp,
                         status: orderStatus,
                         paidAt: (paymentMethod === 'wallet' || paymentMethod === 'stripe') ? new Date() : null,
                         deliveredAt, // Set immediately for AUTO
@@ -276,7 +297,17 @@ export const orderService = {
                     include: {
                         items: {
                             include: {
-                                product: { select: { id: true, title: true, imageUrl: true } },
+                                product: {
+                                    select: {
+                                        id: true,
+                                        title: true,
+                                        imageUrl: true,
+                                        requireEmail: true,
+                                        requireWhatsapp: true,
+                                        requireContactAfterPayment: true,
+                                        contactInstruction: true,
+                                    }
+                                },
                                 keys: { select: { keyValue: true, soldAt: true } },
                             },
                         },
@@ -302,12 +333,16 @@ export const orderService = {
         paymentMethod,
         toyyibpayBillCode,
         senangpayOrderId,
+        buyerContactEmail,
+        buyerWhatsapp,
     }: {
         buyerId: string
         items: CreateOrderItemInput[]
         paymentMethod: 'toyyibpay' | 'senangpay'
         toyyibpayBillCode?: string
         senangpayOrderId?: string
+        buyerContactEmail?: string
+        buyerWhatsapp?: string
     }) {
         const { prisma } = await import('../utils/prisma')
 
@@ -319,6 +354,7 @@ export const orderService = {
             })
 
             const orderItemsData: any[] = []
+            const requirementProducts: Array<{ requireEmail?: boolean; requireWhatsapp?: boolean; requireContactAfterPayment?: boolean }> = []
 
             for (const item of items) {
                 const product = products.find((p) => p.id === item.productId)
@@ -339,6 +375,11 @@ export const orderService = {
                 if (availableStock < item.quantity) {
                     throw new Error(`Insufficient stock for ${product.title}`)
                 }
+                requirementProducts.push({
+                    requireEmail: product.requireEmail,
+                    requireWhatsapp: product.requireWhatsapp,
+                    requireContactAfterPayment: product.requireContactAfterPayment,
+                })
 
                 orderItemsData.push({
                     productId: product.id,
@@ -350,6 +391,14 @@ export const orderService = {
                     productTitle: product.title,
                 })
             }
+            const normalizedContact = normalizeBuyerContact({ buyerContactEmail, buyerWhatsapp })
+            const requirementFlags = getRequirementFlagsByTiming(requirementProducts)
+            validateBuyerContactRequirements({
+                requireEmail: requirementFlags.before.requireEmail,
+                requireWhatsapp: requirementFlags.before.requireWhatsapp,
+                buyerContactEmail: normalizedContact.buyerContactEmail || undefined,
+                buyerWhatsapp: normalizedContact.buyerWhatsapp || undefined,
+            })
 
             // 2. Calculate Fees
             const platformConfig = await tx.platformConfig.findFirst()
@@ -383,6 +432,8 @@ export const orderService = {
                         paymentMethod,
                         toyyibpayBillCode,
                         senangpayOrderId,
+                        buyerContactEmail: normalizedContact.buyerContactEmail,
+                        buyerWhatsapp: normalizedContact.buyerWhatsapp,
                         status: 'pending', // Explicitly pending
                         items: {
                             create: sellerItems.map((item: any) => ({

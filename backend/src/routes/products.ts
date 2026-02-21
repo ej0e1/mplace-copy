@@ -202,6 +202,10 @@ router.post(
     body('deliveryType').optional().isIn(['AUTO', 'MANUAL']),
     body('manualStock').optional().isInt({ min: 0, max: 999999 }),
     body('warrantyHours').optional().isInt({ min: 0, max: 87600 }), // Max 10 years
+    body('requireEmail').optional().isBoolean(),
+    body('requireWhatsapp').optional().isBoolean(),
+    body('requireContactAfterPayment').optional().isBoolean(),
+    body('contactInstruction').optional({ values: 'falsy' }).trim().isLength({ max: 500 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -211,7 +215,22 @@ router.post(
         return res.status(400).json({ error: `Validation failed: ${errorMessages}`, errors: errors.array() })
       }
 
-      const { title, description, price, imageUrl, categoryId, region, deliveryText, regionText, deliveryType, manualStock } = req.body
+      const {
+        title,
+        description,
+        price,
+        imageUrl,
+        categoryId,
+        region,
+        deliveryText,
+        regionText,
+        deliveryType,
+        manualStock,
+        requireEmail,
+        requireWhatsapp,
+        requireContactAfterPayment,
+        contactInstruction,
+      } = req.body
 
       // Fetch platform default currency for normalization
       const config = await prisma.platformConfig.findFirst()
@@ -240,6 +259,10 @@ router.post(
 
           deliveryType: deliveryType || 'AUTO',
           manualStock: deliveryType === 'MANUAL' ? parseInt(manualStock || 0) : 0,
+          requireEmail: !!requireEmail,
+          requireWhatsapp: !!requireWhatsapp,
+          requireContactAfterPayment: !!requireContactAfterPayment,
+          contactInstruction: contactInstruction || null,
           warrantyHours: req.body.warrantyHours ? parseInt(req.body.warrantyHours) : 24,
           categoryId,
           sellerId: req.userId!,
@@ -283,6 +306,10 @@ router.put(
     body('warrantyHours').optional().isInt({ min: 0, max: 87600 }),
     body('isActive').optional().isBoolean(),
     body('manualStock').optional().isInt({ min: 0, max: 999999 }),
+    body('requireEmail').optional().isBoolean(),
+    body('requireWhatsapp').optional().isBoolean(),
+    body('requireContactAfterPayment').optional().isBoolean(),
+    body('contactInstruction').optional({ values: 'falsy' }).trim().isLength({ max: 500 }),
   ],
   async (req: AuthRequest, res) => {
     try {
@@ -305,7 +332,7 @@ router.put(
         return res.status(403).json({ error: 'Not authorized' })
       }
 
-      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType, manualStock } =
+      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType, manualStock, requireEmail, requireWhatsapp, requireContactAfterPayment, contactInstruction } =
         req.body
 
       // Determine the final delivery type (from body or existing)
@@ -352,6 +379,10 @@ router.put(
           ...(regionText !== undefined && { regionText: regionText || null }),
           ...(deliveryType !== undefined && { deliveryType }),
           ...(manualStock !== undefined && { manualStock: parseInt(manualStock) }),
+          ...(requireEmail !== undefined && { requireEmail: !!requireEmail }),
+          ...(requireWhatsapp !== undefined && { requireWhatsapp: !!requireWhatsapp }),
+          ...(requireContactAfterPayment !== undefined && { requireContactAfterPayment: !!requireContactAfterPayment }),
+          ...(contactInstruction !== undefined && { contactInstruction: contactInstruction || null }),
           ...(req.body.warrantyHours !== undefined && { warrantyHours: parseInt(req.body.warrantyHours) }),
           ...(categoryId !== undefined && { categoryId }),
           ...(isActive !== undefined && { isActive }),

@@ -429,6 +429,10 @@ function ListingsTab() {
     deliveryType: 'AUTO' as 'AUTO' | 'MANUAL',
     manualStock: 0,
     warrantyDays: 1,
+    requireEmail: false,
+    requireWhatsapp: false,
+    requireContactAfterPayment: false,
+    contactInstruction: '',
   })
 
 
@@ -512,6 +516,10 @@ function ListingsTab() {
         deliveryType: formData.deliveryType,
         manualStock: formData.deliveryType === 'MANUAL' ? formData.manualStock : 0,
         warrantyHours: (formData.warrantyDays || 0) * 24,
+        requireEmail: formData.requireEmail,
+        requireWhatsapp: formData.requireWhatsapp,
+        requireContactAfterPayment: formData.requireContactAfterPayment,
+        contactInstruction: formData.contactInstruction || null,
       }
 
       if (editing) {
@@ -545,6 +553,10 @@ function ListingsTab() {
       deliveryType: 'AUTO',
       manualStock: 0,
       warrantyDays: 1,
+      requireEmail: false,
+      requireWhatsapp: false,
+      requireContactAfterPayment: false,
+      contactInstruction: '',
     })
   }
 
@@ -570,6 +582,10 @@ function ListingsTab() {
       deliveryType: product.deliveryType || 'AUTO',
       manualStock: product.manualStock || 0,
       warrantyDays: Math.floor((product.warrantyHours || 0) / 24),
+      requireEmail: !!product.requireEmail,
+      requireWhatsapp: !!product.requireWhatsapp,
+      requireContactAfterPayment: !!product.requireContactAfterPayment,
+      contactInstruction: product.contactInstruction || '',
     })
     setShowForm(true)
   }
@@ -696,6 +712,18 @@ function ListingsTab() {
 
   const handleToggleActive = async (product: any) => {
     const willEnable = !product.isActive
+    if (!willEnable) {
+      const result = await confirmAction({
+        title: 'Disable Listing',
+        description: 'This listing will be hidden from buyers until you enable it again.',
+        confirmText: 'Disable Listing',
+        cancelText: 'Cancel',
+        variant: 'warning',
+      })
+
+      if (!result.confirmed) return
+    }
+
     try {
       await api.put(`/products/${product.id}`, { isActive: willEnable })
       snackbar.success(willEnable ? 'Listing enabled' : 'Listing disabled')
@@ -706,10 +734,15 @@ function ListingsTab() {
   }
 
   const getListingStatus = (listing: any) => {
-    if (listing.isDeleted) return { label: 'Archived', className: 'bg-gray-500/20 text-gray-400 border-gray-500/30' }
+    if (listing.isDeleted) return { label: 'Draft', className: 'bg-slate-500/20 text-slate-300 border-slate-500/30' }
     if (!listing.isActive) return { label: 'Disabled', className: 'bg-amber-500/20 text-amber-400 border-amber-500/30' }
     return { label: 'Active', className: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' }
   }
+
+  const totalSales = listings.reduce((sum, item) => sum + Number(item._count?.orderItems || 0), 0)
+  const activeCount = listings.filter((item) => item.isActive && !item.isDeleted).length
+  const disabledCount = listings.filter((item) => !item.isDeleted && !item.isActive).length
+  const draftCount = listings.filter((item) => item.isDeleted).length
 
   return (
     <div className="animate-slide-up">
@@ -727,6 +760,25 @@ function ListingsTab() {
           <PlusIcon className="w-5 h-5" />
           Create Listing
         </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <div className="glass rounded-xl border border-card-border/70 p-4">
+          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Listings</p>
+          <p className="text-xl font-bold text-white">{listings.length}</p>
+        </div>
+        <div className="glass rounded-xl border border-card-border/70 p-4">
+          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Active</p>
+          <p className="text-xl font-bold text-emerald-400">{activeCount}</p>
+        </div>
+        <div className="glass rounded-xl border border-card-border/70 p-4">
+          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Disabled / Draft</p>
+          <p className="text-xl font-bold text-amber-400">{disabledCount} / {draftCount}</p>
+        </div>
+        <div className="glass rounded-xl border border-card-border/70 p-4">
+          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Total Sales</p>
+          <p className="text-xl font-bold text-purple-300">{totalSales}</p>
+        </div>
       </div>
 
       {/* Split layout: Table (left) | Form panel (right). On mobile: stack, form below or slide-over */}
@@ -787,6 +839,29 @@ function ListingsTab() {
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button
+                                onClick={() => handleEdit(listing)}
+                                disabled={listing.isDeleted}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isDeleted
+                                  ? 'text-gray-600 border-gray-700 cursor-not-allowed'
+                                  : 'text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/20'
+                                  }`}
+                                title="Edit listing"
+                              >
+                                Edit
+                              </button>
+                              {!listing.isDeleted && (
+                                <button
+                                  onClick={() => handleToggleActive(listing)}
+                                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isActive
+                                    ? 'text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
+                                    : 'text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                    }`}
+                                  title={listing.isActive ? 'Disable listing' : 'Enable listing'}
+                                >
+                                  {listing.isActive ? 'Disable' : 'Enable'}
+                                </button>
+                              )}
+                              <button
                                 onClick={() => handleUploadKeys(listing)}
                                 disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
                                 title={listing.deliveryType === 'MANUAL' ? 'Manual delivery - no keys' : 'Upload keys'}
@@ -804,29 +879,6 @@ function ListingsTab() {
                               >
                                 <Squares2X2Icon className="w-4 h-4" />
                               </button>
-                              <button
-                                onClick={() => handleEdit(listing)}
-                                disabled={listing.isDeleted}
-                                className={`p-2 rounded-lg transition-colors ${listing.isDeleted
-                                  ? 'text-gray-600 cursor-not-allowed'
-                                  : 'text-purple-400 hover:bg-purple-500/20'
-                                  }`}
-                                title="Edit"
-                              >
-                                <PencilIcon className="w-4 h-4" />
-                              </button>
-                              {!listing.isDeleted && (
-                                <button
-                                  onClick={() => handleToggleActive(listing)}
-                                  className={`p-2 rounded-lg transition-colors ${listing.isActive
-                                    ? 'text-amber-400 hover:bg-amber-500/20'
-                                    : 'text-emerald-400 hover:bg-emerald-500/20'
-                                    }`}
-                                  title={listing.isActive ? 'Disable' : 'Enable'}
-                                >
-                                  {listing.isActive ? <NoSymbolIcon className="w-4 h-4" /> : <CheckCircleIcon className="w-4 h-4" />}
-                                </button>
-                              )}
                               {listing.isDeleted ? (
                                 <button
                                   onClick={() => handlePermanentDelete(listing)}
@@ -869,8 +921,7 @@ function ListingsTab() {
         </div>
 
         {/* Right: Edit/Create form panel - collapsible on mobile */}
-        {showForm && (
-          <div className="w-full xl:w-[420px] xl:flex-shrink-0 glass rounded-2xl border border-card-border overflow-hidden flex flex-col max-h-[85vh] xl:max-h-none">
+        <div className={`${showForm ? 'flex' : 'hidden'} xl:flex w-full xl:w-[420px] xl:flex-shrink-0 glass rounded-2xl border border-card-border overflow-hidden flex-col max-h-[85vh] xl:max-h-none`}>
             <div className="px-4 sm:px-6 py-4 border-b border-card-border flex items-center justify-between flex-shrink-0">
               <h3 className="text-lg font-semibold text-white">
                 {editing ? 'Edit Product' : 'Create Product'}
@@ -937,7 +988,7 @@ function ListingsTab() {
                 </section>
 
                 {/* Pricing & Warranty */}
-                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                <section className="space-y-4 pt-4 border-t border-card-border/50 rounded-xl bg-white/[0.02] p-3">
                   <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Pricing & Warranty</h4>
                   <div>
                     <label className="block text-sm font-medium mb-2 text-gray-300">Price ({getAdminSymbol()})</label>
@@ -979,7 +1030,7 @@ function ListingsTab() {
                 </section>
 
                 {/* Delivery Settings */}
-                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                <section className="space-y-4 pt-4 border-t border-card-border/50 rounded-xl bg-white/[0.02] p-3">
                   <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Delivery Settings</h4>
                   <div>
                     <label className="block text-sm font-medium mb-2 text-gray-300">Delivery Type</label>
@@ -1018,8 +1069,65 @@ function ListingsTab() {
                 </section>
 
                 {/* Buyer Requirements */}
-                <section className="space-y-4 pt-4 border-t border-card-border/50">
+                <section className="space-y-4 pt-4 border-t border-card-border/50 rounded-xl bg-white/[0.02] p-3">
                   <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider border-b border-card-border pb-2">Buyer Requirements</h4>
+                  <label className="flex items-start gap-3 rounded-xl border border-card-border bg-white/[0.02] p-3 cursor-pointer hover:border-purple-500/40 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={formData.requireEmail}
+                      onChange={(e) => setFormData({ ...formData, requireEmail: e.target.checked })}
+                      className="mt-1 h-4 w-4 rounded border-card-border bg-white/5"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-white">Require buyer email confirmation</p>
+                      <p className="text-xs text-gray-500 mt-1">Buyer must provide a valid email during checkout.</p>
+                    </div>
+                  </label>
+                  <label className="flex items-start gap-3 rounded-xl border border-card-border bg-white/[0.02] p-3 cursor-pointer hover:border-purple-500/40 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={formData.requireWhatsapp}
+                      onChange={(e) => setFormData({ ...formData, requireWhatsapp: e.target.checked })}
+                      className="mt-1 h-4 w-4 rounded border-card-border bg-white/5"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-white">Require buyer WhatsApp number</p>
+                      <p className="text-xs text-gray-500 mt-1">Buyer must provide WhatsApp in E.164 format (e.g. +60123456789).</p>
+                    </div>
+                  </label>
+                  <div className="rounded-xl border border-card-border bg-white/[0.02] p-3">
+                    <p className="text-sm font-medium text-white mb-2">When to collect required contact</p>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="requireContactTiming"
+                        checked={!formData.requireContactAfterPayment}
+                        onChange={() => setFormData({ ...formData, requireContactAfterPayment: false })}
+                        className="h-4 w-4"
+                      />
+                      Require contact BEFORE payment
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="requireContactTiming"
+                        checked={formData.requireContactAfterPayment}
+                        onChange={() => setFormData({ ...formData, requireContactAfterPayment: true })}
+                        className="h-4 w-4"
+                      />
+                      Require contact AFTER payment
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Custom Instruction (optional)</label>
+                    <textarea
+                      value={formData.contactInstruction}
+                      onChange={(e) => setFormData({ ...formData, contactInstruction: e.target.value })}
+                      placeholder="Example: Please include the same WhatsApp used for your purchase."
+                      rows={3}
+                      className="w-full px-4 py-2.5 bg-white/5 border border-card-border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 resize-none"
+                    />
+                  </div>
                   <div>
                     <label className="block text-sm font-medium mb-2 text-gray-300">Region Text (optional)</label>
                     <input
@@ -1034,7 +1142,7 @@ function ListingsTab() {
               </div>
 
               {/* Form actions - sticky at bottom */}
-              <div className="p-4 sm:p-6 pt-0 border-t border-card-border flex-shrink-0 flex flex-wrap gap-3">
+              <div className="p-4 sm:p-6 pt-4 border-t border-card-border flex-shrink-0 flex flex-wrap gap-3 bg-background/30">
                 <button
                   type="submit"
                   disabled={formSaving}
@@ -1062,7 +1170,6 @@ function ListingsTab() {
               </div>
             </form>
           </div>
-        )}
       </div>
 
       {/* Enhanced Key Upload Modal */}
@@ -1585,6 +1692,16 @@ function OrdersTab() {
                   <p className="text-sm text-gray-400">
                     Buyer: {order.buyer.firstName} {order.buyer.lastName}
                   </p>
+                  {order.buyerContactEmail && (
+                    <p className="text-sm text-gray-400">
+                      Buyer Email: <span className="text-gray-200">{order.buyerContactEmail}</span>
+                    </p>
+                  )}
+                  {order.buyerWhatsapp && (
+                    <p className="text-sm text-gray-400">
+                      Buyer WhatsApp: <span className="text-gray-200">{order.buyerWhatsapp}</span>
+                    </p>
+                  )}
                   <p className="text-sm text-gray-400">
                     {new Date(order.createdAt).toLocaleDateString()}
                   </p>
@@ -1749,6 +1866,16 @@ function ManualOrdersTab() {
                       <span className="text-gray-500">Buyer:</span>{' '}
                       {item.order?.buyer?.firstName} {item.order?.buyer?.lastName} ({item.order?.buyer?.email})
                     </p>
+                    {item.order?.buyerContactEmail && (
+                      <p className="text-gray-300">
+                        <span className="text-gray-500">Buyer Email:</span> {item.order.buyerContactEmail}
+                      </p>
+                    )}
+                    {item.order?.buyerWhatsapp && (
+                      <p className="text-gray-300">
+                        <span className="text-gray-500">Buyer WhatsApp:</span> {item.order.buyerWhatsapp}
+                      </p>
+                    )}
                     <p className="text-gray-300">
                       <span className="text-gray-500">Quantity:</span> {item.quantity}
                     </p>
