@@ -1953,9 +1953,23 @@ function SettingsTab() {
   const [dataLoading, setDataLoading] = useState(true)
 
   useEffect(() => {
-    // Simulate data loading to show skeleton on mount
-    const timer = setTimeout(() => setDataLoading(false), 800)
-    return () => clearTimeout(timer)
+    // Always fetch fresh profile from server so phone/bank fields are never stale
+    api.get('/auth/me')
+      .then((res) => {
+        const fresh = res.data
+        updateUser(fresh)
+        setFormData({
+          email: fresh.email || '',
+          firstName: fresh.firstName || '',
+          lastName: fresh.lastName || '',
+          phoneNumber: fresh.phoneNumber || '',
+          bankName: fresh.bankName || '',
+          accountHolderName: fresh.accountHolderName || '',
+          accountNumber: fresh.accountNumber || '',
+        })
+      })
+      .catch(console.error)
+      .finally(() => setDataLoading(false))
   }, [])
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
