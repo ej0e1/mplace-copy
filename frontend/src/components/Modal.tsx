@@ -29,7 +29,7 @@ export default function Modal({ isOpen, onClose, children, maxWidth = 'max-w-md'
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
             <div className="fixed inset-0" onClick={onClose} />
-            <div className={`bg-[#0f1219] w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-800 flex flex-col shadow-2xl relative z-10 animate-slide-up`}>
+            <div className={`bg-[#0f1219] w-full ${maxWidth} rounded-2xl border border-gray-800 shadow-2xl relative z-10 animate-slide-up flex flex-col overflow-hidden`}>
                 <button
                     onClick={onClose}
                     className="absolute right-4 top-4 text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-lg z-20"
@@ -37,7 +37,7 @@ export default function Modal({ isOpen, onClose, children, maxWidth = 'max-w-md'
                     <XMarkIcon className="w-5 h-5" />
                 </button>
 
-                <div className="p-6 sm:p-8">
+                <div className="p-6 sm:p-8 overflow-y-auto max-h-[90vh]">
                     {children}
                 </div>
             </div>
