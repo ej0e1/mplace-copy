@@ -743,54 +743,58 @@ export function CategoriesTab() {
 
 export function OrdersTab() {
   const snackbar = useSnackbar()
-  const { getAdminSymbol, convertPrice } = useCurrencyStore()
-  const adminSymbol = getAdminSymbol()
+  const { convertPrice } = useCurrencyStore()
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [gatewayFilter, setGatewayFilter] = useState('all')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [viewAll, setViewAll] = useState(false)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalCount, setTotalCount] = useState(0)
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null)
   const [rechecking, setRechecking] = useState<string | null>(null)
   const [recheckResult, setRecheckResult] = useState<any>(null)
+  const pageSize = 10
 
   useEffect(() => {
     fetchOrders()
-  }, [])
+  }, [currentPage, statusFilter, gatewayFilter, viewAll])
 
-  const fetchOrders = async () => {
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setCurrentPage(1)
+      fetchOrders(1)
+    }, 300)
+
+    return () => clearTimeout(timeout)
+  }, [searchQuery])
+
+  const fetchOrders = async (pageOverride?: number) => {
     try {
-      const res = await api.get('/admin/orders')
-      setOrders(res.data)
+      setLoading(true)
+      const pageToLoad = pageOverride || currentPage
+      const res = await api.get('/admin/orders', {
+        params: {
+          page: pageToLoad,
+          limit: pageSize,
+          viewAll,
+          q: searchQuery || undefined,
+          status: statusFilter,
+          gateway: gatewayFilter,
+        }
+      })
+      setOrders(res.data.orders || [])
+      setTotalPages(res.data.pagination?.totalPages || 1)
+      setTotalCount(res.data.pagination?.totalCount || 0)
     } catch (error) {
       console.error('Failed to fetch orders:', error)
+      snackbar.error('Failed to fetch orders')
     } finally {
       setLoading(false)
     }
   }
-
-  // Filter orders based on search and status
-  const filteredOrders = orders.filter((order) => {
-    const matchesStatus = statusFilter === 'all' || order.status === statusFilter
-    const matchesGateway = gatewayFilter === 'all' || order.paymentMethod === gatewayFilter
-
-    if (!searchQuery.trim()) return matchesStatus
-
-    const query = searchQuery.toLowerCase()
-    const orderId = order.id.toLowerCase()
-    const buyerName = `${order.buyer.firstName} ${order.buyer.lastName}`.toLowerCase()
-    const buyerEmail = order.buyer.email?.toLowerCase() || ''
-    const sellerName = `${order.seller.firstName} ${order.seller.lastName}`.toLowerCase()
-    const sellerEmail = order.seller.email?.toLowerCase() || ''
-
-    const matchesSearch = orderId.includes(query) ||
-      buyerName.includes(query) ||
-      buyerEmail.includes(query) ||
-      sellerName.includes(query) ||
-      sellerEmail.includes(query)
-
-    return matchesStatus && matchesGateway && matchesSearch
-  })
 
   // Recheck payment status (read only)
   const handleRecheckPayment = async (orderId: string) => {
@@ -808,12 +812,22 @@ export function OrdersTab() {
   }
 
   // Get unique statuses and gateways for filter
-  const statuses = ['all', ...Array.from(new Set(orders.map(o => o.status)))]
+  const statuses = ['all', 'pending', 'processing', 'pending_delivery', 'completed', 'cancelled', 'refunded', 'cancelled_refunded']
   const gateways = ['all', 'wallet', 'stripe', 'toyyibpay', 'senangpay']
 
   // Calculate stats
-  const totalRevenue = filteredOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-  const totalFees = filteredOrders.reduce((sum, o) => sum + Number(o.platformFee || 0), 0)
+  const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+  const totalFees = orders.reduce((sum, o) => sum + Number(o.platformFee || 0), 0)
+
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return
+    setCurrentPage(page)
+  }
+
+  const toggleViewAll = () => {
+    setViewAll((prev) => !prev)
+    setCurrentPage(1)
+  }
 
   return (
     <div className="animate-slide-up">
@@ -824,10 +838,10 @@ export function OrdersTab() {
         <div className="flex gap-4 text-sm">
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
             <span className="text-gray-400">Orders:</span>{' '}
-            <span className="font-bold text-white">{filteredOrders.length}</span>
+            <span className="font-bold text-white">{totalCount}</span>
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
-            <span className="text-gray-400">Revenue:</span>{' '}
+            <span className="text-gray-400">{viewAll ? 'All Revenue:' : 'Page Revenue:'}</span>{' '}
             <span className="font-bold text-green-400">{convertPrice(totalRevenue)}</span>
           </div>
           <div className="glass px-4 py-2 rounded-lg border border-card-border">
@@ -851,7 +865,10 @@ export function OrdersTab() {
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value)
+            setCurrentPage(1)
+          }}
           className="px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
         >
           {statuses.map((status) => (
@@ -862,7 +879,10 @@ export function OrdersTab() {
         </select>
         <select
           value={gatewayFilter}
-          onChange={(e) => setGatewayFilter(e.target.value)}
+          onChange={(e) => {
+            setGatewayFilter(e.target.value)
+            setCurrentPage(1)
+          }}
           className="px-4 py-3 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white"
         >
           {gateways.map((gw) => (
@@ -871,6 +891,13 @@ export function OrdersTab() {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          onClick={toggleViewAll}
+          className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg text-sm font-medium transition-colors"
+        >
+          {viewAll ? 'Paginated (10/page)' : 'View All'}
+        </button>
       </div>
 
       {loading ? (
@@ -879,7 +906,7 @@ export function OrdersTab() {
             <div key={i} className="h-32 glass rounded-2xl border border-card-border"></div>
           ))}
         </div>
-      ) : filteredOrders.length === 0 ? (
+      ) : orders.length === 0 ? (
         <div className="text-center py-12 glass rounded-2xl border border-card-border">
           <p className="text-gray-400">
             {searchQuery || statusFilter !== 'all' ? 'No orders match your search' : 'No orders yet'}
@@ -887,7 +914,7 @@ export function OrdersTab() {
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredOrders.map((order) => (
+          {orders.map((order) => (
             <div key={order.id} className="glass rounded-2xl border border-card-border overflow-hidden">
               {/* Order Header - Clickable */}
               <div
@@ -1055,6 +1082,25 @@ export function OrdersTab() {
               )}
             </div>
           ))}
+
+          {!viewAll && totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  className={`min-w-[36px] px-3 py-1.5 rounded-lg text-sm border transition-colors ${
+                    currentPage === pageNum
+                      ? 'bg-purple-500/25 border-purple-400/60 text-white'
+                      : 'bg-white/5 border-card-border text-gray-300 hover:bg-white/10'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

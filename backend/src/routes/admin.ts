@@ -7,6 +7,7 @@ import { sanitizeInput, strictRateLimiter } from '../middleware/security'
 import Stripe from 'stripe'
 import axios from 'axios'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
+import { Prisma } from '@prisma/client'
 
 
 const router = express.Router()
@@ -26,7 +27,7 @@ router.get('/notifications/counts', async (req: AuthRequest, res) => {
     ] = await Promise.all([
       prisma.user.count({ where: { isReviewed: false } }),
       prisma.sellerApplication.count({ where: { status: 'pending' } }),
-      prisma.order.count({ where: { isViewedByAdmin: false } }),
+      prisma.order.count({ where: { isRead: false } }),
       prisma.withdrawal.count({ where: { status: 'pending' } }),
       prisma.dispute.count({ where: { status: 'escalated' } })
     ])
@@ -56,8 +57,8 @@ router.post('/notifications/mark-viewed', async (req: AuthRequest, res) => {
       })
     } else if (type === 'orders') {
       await prisma.order.updateMany({
-        where: { isViewedByAdmin: false },
-        data: { isViewedByAdmin: true }
+        where: { isRead: false },
+        data: { isRead: true }
       })
     }
 
@@ -132,35 +133,84 @@ router.get('/transactions', async (req: AuthRequest, res) => {
 // Get all orders
 router.get('/orders', async (req: AuthRequest, res) => {
   try {
-    const orders = await prisma.order.findMany({
-      include: {
-        buyer: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-        seller: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-        items: {
-          include: {
-            product: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    })
+    const page = Math.max(parseInt(String(req.query.page || '1'), 10) || 1, 1)
+    const limitRaw = parseInt(String(req.query.limit || '10'), 10) || 10
+    const limit = Math.min(Math.max(limitRaw, 1), 100)
+    const viewAll = req.query.viewAll === 'true'
+    const searchQuery = String(req.query.q || '').trim()
+    const statusFilter = String(req.query.status || 'all').trim()
+    const gatewayFilter = String(req.query.gateway || 'all').trim()
 
-    res.json(orders)
+    const where: Prisma.OrderWhereInput = {}
+
+    if (statusFilter !== 'all') {
+      where.status = statusFilter as any
+    }
+
+    if (gatewayFilter !== 'all') {
+      where.paymentMethod = gatewayFilter
+    }
+
+    if (searchQuery) {
+      where.OR = [
+        { id: { contains: searchQuery, mode: 'insensitive' } },
+        { buyer: { firstName: { contains: searchQuery, mode: 'insensitive' } } },
+        { buyer: { lastName: { contains: searchQuery, mode: 'insensitive' } } },
+        { buyer: { email: { contains: searchQuery, mode: 'insensitive' } } },
+        { seller: { firstName: { contains: searchQuery, mode: 'insensitive' } } },
+        { seller: { lastName: { contains: searchQuery, mode: 'insensitive' } } },
+        { seller: { email: { contains: searchQuery, mode: 'insensitive' } } },
+      ]
+    }
+
+    const [totalCount, orders] = await Promise.all([
+      prisma.order.count({ where }),
+      prisma.order.findMany({
+        where,
+        include: {
+          buyer: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+          seller: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+          items: {
+            include: {
+              product: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        ...(viewAll ? {} : { skip: (page - 1) * limit, take: limit }),
+      }),
+      prisma.order.updateMany({
+        where: { isRead: false },
+        data: { isRead: true }
+      }),
+    ])
+
+    const totalPages = viewAll ? 1 : Math.max(Math.ceil(totalCount / limit), 1)
+
+    res.json({
+      orders,
+      pagination: {
+        page: viewAll ? 1 : page,
+        limit: viewAll ? totalCount : limit,
+        totalCount,
+        totalPages,
+        viewAll,
+      },
+    })
   } catch (error) {
     console.error('Get orders error:', error)
     res.status(500).json({ error: 'Failed to fetch orders' })

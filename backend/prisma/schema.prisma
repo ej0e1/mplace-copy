@@ -229,7 +229,7 @@ model Order {
   buyerId       String      @map("buyer_id")
   sellerId      String      @map("seller_id")
   status        OrderStatus @default(pending)
-  isViewedByAdmin Boolean   @default(false) @map("is_viewed_by_admin") // For admin "New Order" notifications
+  isRead        Boolean     @default(false) @map("is_read") // For admin unread order notifications
   totalAmount   Decimal     @map("total_amount") @db.Decimal(16, 8)
   platformFee   Decimal     @map("platform_fee") @db.Decimal(16, 8)
   sellerAmount  Decimal     @map("seller_amount") @db.Decimal(16, 8)
