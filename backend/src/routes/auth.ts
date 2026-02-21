@@ -2,7 +2,7 @@ import express from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { body, validationResult } from 'express-validator'
-import { sendEmail } from '../utils/mailer'
+import { sendEmail } from '../services/mailService'
 import { prisma } from '../utils/prisma'
 import { authenticate, AuthRequest } from '../middleware/auth'
 import { authRateLimiter, sanitizeInput } from '../middleware/security'
@@ -81,6 +81,14 @@ router.post(
         }
       }
 
+      // Generate Email Verification Token
+      const verificationToken = crypto.randomBytes(32).toString('hex')
+      const verificationTokenHash = crypto
+        .createHash('sha256')
+        .update(verificationToken)
+        .digest('hex')
+      const verificationExpires = new Date(Date.now() + 3600000) // 1 hour
+
       console.log('Creating user in database...')
       const user = await prisma.user.create({
         data: {
@@ -94,6 +102,10 @@ router.post(
           acceptedPrivacyVersion: req.body.acceptedPrivacyVersion,
           acceptedTermsAt: new Date(),
           acceptedPrivacyAt: new Date(),
+
+          isEmailVerified: false,
+          emailVerificationToken: verificationTokenHash,
+          emailVerificationExpires: verificationExpires,
 
           acceptedMarketingEmails: req.body.acceptedMarketingEmails || false,
           preferredCurrency: systemCurrency,
@@ -115,21 +127,29 @@ router.post(
       })
 
       console.log('User created successfully:', user.id)
-      console.log('Generating JWT token...')
+      // Send verification email
+      const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${verificationToken}`
+      const verifyHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2>Verify Your Email</h2>
+          <p>Welcome to YONKO! Please verify your email address to activate your account.</p>
+          <p>
+            <a href="${verifyUrl}" style="background-color: #00D1FF; color: #000; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Verify Email</a>
+          </p>
+          <p style="font-size: 12px; color: #666; margin-top: 20px;">Link expires in 1 hour.</p>
+        </div>
+      `
 
-      const token = jwt.sign(
-        {
-          userId: user.id,
-          email: user.email,
-          isSeller: user.isSeller,
-          isAdmin: user.isAdmin,
-        },
-        process.env.JWT_SECRET!,
-        { expiresIn: '7d' }
-      )
+      // Fire and forget email sending so it doesn't block response
+      sendEmail(
+        email,
+        'Verify your email address - YONKO',
+        verifyHtml,
+        `Please verify your email here: ${verifyUrl}`
+      ).catch(err => console.error('Failed to send verification email:', err));
 
       console.log('Registration successful for:', email)
-      res.status(201).json({ user, token })
+      res.status(201).json({ message: 'Registration successful. Please check your email to verify your account.' })
     } catch (error: any) {
       console.error('Register error:', error)
       console.error('Error code:', error.code)
@@ -187,6 +207,11 @@ router.post(
         return res.status(401).json({ error: 'Invalid credentials' })
       }
 
+      // Check if email is verified
+      if (!user.isEmailVerified) {
+        return res.status(403).json({ error: 'Please verify your email address before logging in. Check your inbox.' })
+      }
+
       // Check if user is banned
       if (user.isBanned) {
         return res.status(403).json({
@@ -228,6 +253,55 @@ router.post(
     } catch (error) {
       console.error('Login error:', error)
       res.status(500).json({ error: 'Login failed' })
+    }
+  }
+)
+
+// Verify Email
+router.post(
+  '/verify-email',
+  authRateLimiter,
+  sanitizeInput,
+  [
+    body('token').notEmpty(),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { token } = req.body
+      const tokenHash = crypto
+        .createHash('sha256')
+        .update(token)
+        .digest('hex')
+
+      const user = await prisma.user.findFirst({
+        where: {
+          emailVerificationToken: tokenHash,
+          emailVerificationExpires: { gt: new Date() },
+        },
+      })
+
+      if (!user) {
+        return res.status(400).json({ error: 'Invalid or expired verification link' })
+      }
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          isEmailVerified: true,
+          emailVerificationToken: null,
+          emailVerificationExpires: null,
+        },
+      })
+
+      res.json({ message: 'Email verified successfully. You can now log in.' })
+    } catch (error) {
+      console.error('Verify email error:', error)
+      res.status(500).json({ error: 'Verification failed' })
     }
   }
 )
@@ -552,8 +626,8 @@ router.post(
         await sendEmail(
           email,
           'Reset your password',
-          `Use this link to reset your password: ${resetUrl}`,
-          emailHtml
+          emailHtml,
+          `Use this link to reset your password: ${resetUrl}`
         )
         console.log('Reset email sent to:', email)
       } catch (err: any) {

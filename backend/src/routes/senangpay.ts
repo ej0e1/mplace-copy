@@ -6,7 +6,7 @@ import { authenticate, AuthRequest } from '../middleware/auth'
 import { sanitizeInput } from '../middleware/security'
 import { prisma } from '../utils/prisma'
 import { orderService } from '../services/orderService'
-import { sendEmail } from '../utils/mailer'
+import { sendEmail } from '../services/mailService'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
 import { convertCurrency } from '../utils/exchangeRates'
 import {

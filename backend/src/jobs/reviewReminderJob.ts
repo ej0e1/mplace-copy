@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { prisma } from '../utils/prisma'
-import { sendEmail } from '../utils/mailer'
+import { sendEmail } from '../services/mailService'
 
 const REVIEW_REMINDER_DELAY_MS = 3 * 24 * 60 * 60 * 1000
 const JOB_INTERVAL_MS = 6 * 60 * 60 * 1000

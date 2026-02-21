@@ -79,6 +79,10 @@ model User {
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
   // Auth fields
+  isEmailVerified       Boolean   @default(false) @map("is_email_verified")
+  emailVerificationToken String?  @map("email_verification_token")
+  emailVerificationExpires DateTime? @map("email_verification_expires")
+
   resetPasswordToken    String?   @map("reset_password_token")
   resetPasswordExpires  DateTime? @map("reset_password_expires")
   acceptedTermsVersion  String?   @map("accepted_terms_version")
