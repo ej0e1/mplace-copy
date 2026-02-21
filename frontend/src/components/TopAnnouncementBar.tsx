@@ -10,6 +10,8 @@ function withAlpha(hex: string, alpha = 'CC') {
   return `${hex}${alpha}`
 }
 
+let globalAnnouncementPromise: Promise<SiteAnnouncement | null> | null = null
+
 export default function TopAnnouncementBar() {
   const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(null)
   const [loading, setLoading] = useState(true)
@@ -21,31 +23,36 @@ export default function TopAnnouncementBar() {
 
     const fetchAnnouncement = async () => {
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-        const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
+        if (!globalAnnouncementPromise) {
+          globalAnnouncementPromise = (async () => {
+            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+            const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {}
 
-        const adminResponse = await fetch('/api/admin/announcement', {
-          headers,
-          cache: 'no-store',
-        })
-        if (adminResponse.ok) {
-          const data = await adminResponse.json()
-          if (mounted) setAnnouncement(data)
-          return
+            const adminResponse = await fetch('/api/admin/announcement', {
+              headers,
+              cache: 'no-store',
+            })
+            if (adminResponse.ok) {
+              const data = await adminResponse.json()
+              return data
+            }
+
+            // Public fallback for non-admin/guest users.
+            const publicResponse = await fetch('/api/config/public', {
+              cache: 'no-store',
+            })
+            if (publicResponse.ok) {
+              const data = await publicResponse.json()
+              return data.announcement ?? null
+            }
+            return null
+          })()
         }
 
-        // Public fallback for non-admin/guest users.
-        const publicResponse = await fetch('/api/config/public', {
-          cache: 'no-store',
-        })
-        if (publicResponse.ok) {
-          const data = await publicResponse.json()
-          if (mounted) setAnnouncement(data.announcement ?? null)
-          return
-        }
-
-        if (mounted) setAnnouncement(null)
+        const data = await globalAnnouncementPromise
+        if (mounted) setAnnouncement(data)
       } catch {
+        globalAnnouncementPromise = null
         if (mounted) {
           setAnnouncement(null)
         }
@@ -60,6 +67,7 @@ export default function TopAnnouncementBar() {
     fetchAnnouncement()
     const onAnnouncementUpdated = () => {
       setDismissed(false)
+      globalAnnouncementPromise = null
       fetchAnnouncement()
     }
     window.addEventListener('announcement:updated', onAnnouncementUpdated)

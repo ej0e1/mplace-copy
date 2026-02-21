@@ -82,12 +82,12 @@ export default function ProductDetailPage() {
     if (params.id) {
       const requestedPage = Number(searchParams.get('reviewPage') || '1')
       const initialPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1
-      fetchProduct()
-      fetchReviews(initialPage, false)
+      fetchProduct(initialPage)
     }
-  }, [params.id, searchParams])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id]) // Intentionally omitting searchParams to prevent complete refetches on pagination
 
-  const fetchProduct = async () => {
+  const fetchProduct = async (reviewPage: number) => {
     setLoading(true)
     try {
       const res = await api.get(`/products/${params.id}`)
@@ -99,13 +99,15 @@ export default function ProductDetailPage() {
       setError('Failed to load product. Please try again.')
     } finally {
       setLoading(false)
+      // Defer review fetching so main render isn't blocked by a heavy concurrent DB query
+      void fetchReviews(reviewPage, false)
     }
   }
 
   const fetchRelatedProducts = async (currentProduct: Product) => {
     try {
       const res = await api.get('/products', {
-        params: { category: currentProduct.category.slug },
+        params: { category: currentProduct.category.slug, limit: 5 },
       })
       const related = ((res.data || []) as Product[])
         .filter((item) => item.id !== currentProduct.id)
@@ -221,7 +223,7 @@ export default function ProductDetailPage() {
         <div className="text-center">
           <p className="text-gray-400 mb-4">{error}</p>
           <button
-            onClick={() => fetchProduct()}
+            onClick={() => fetchProduct(1)}
             className="px-4 py-2 rounded-lg bg-accent-cyan text-black font-semibold"
           >
             Retry

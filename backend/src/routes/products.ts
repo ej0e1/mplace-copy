@@ -33,9 +33,11 @@ const getProductByIdOrSlug = async (identifier: string) => {
 // Get all products (with filters)
 router.get('/', async (req, res) => {
   try {
-    const { category, search, sort = 'popular' } = req.query
+    const { category, search, sort = 'popular', limit } = req.query
 
     // Sanitize and validate inputs
+    const parsedLimit = limit ? Math.min(Math.max(parseInt(String(limit), 10) || 0, 1), 100) : undefined
+
     const sanitizedCategory = typeof category === 'string' ? category.trim().substring(0, 100) : undefined
     const sanitizedSearch = typeof search === 'string' ? search.trim().substring(0, 200) : undefined
     const sanitizedSort = typeof sort === 'string' && ['popular', 'price_low', 'price_high'].includes(sort) ? sort : 'popular'
@@ -79,6 +81,7 @@ router.get('/', async (req, res) => {
         },
       },
       orderBy,
+      ...(parsedLimit ? { take: parsedLimit } : {}),
     })
 
     res.json(products)
@@ -163,6 +166,9 @@ router.get('/:id', async (req, res) => {
     if (!productIdentifier || typeof productIdentifier !== 'string' || productIdentifier.length > 200) {
       return res.status(400).json({ error: 'Invalid product ID' })
     }
+
+    // Cache the product data for 60 seconds
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120')
 
     const product = await getProductByIdOrSlug(productIdentifier)
 
