@@ -86,9 +86,24 @@
 
 /* ─── Search container ──────────────────────────────── */
 .iti__search-container {
+    position: relative !important;
     padding: 10px 10px 6px !important;
     background-color: #0f1115 !important;
     border-bottom: 1px solid #1e293b !important;
+}
+
+/* Search icon via pseudo-element on the container */
+.iti__search-container::before {
+    content: '\1F50E' !important;
+    /* 🔎 using a CSS content trick */
+    position: absolute !important;
+    left: 22px !important;
+    top: 50% !important;
+    transform: translateY(-30%) !important;
+    font-size: 13px !important;
+    color: #64748b !important;
+    pointer-events: none !important;
+    line-height: 1 !important;
 }
 
 /* ─── Search input ───────────────────────────────────── */
@@ -100,7 +115,8 @@
     border-radius: 8px !important;
     color: #e2e8f0 !important;
     font-size: 0.85rem !important;
-    padding: 8px 12px !important;
+    /* 40px left to clear icon, 12px right */
+    padding: 8px 12px 8px 36px !important;
     outline: none !important;
     box-sizing: border-box !important;
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4) !important;
