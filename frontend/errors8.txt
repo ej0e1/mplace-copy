@@ -1,0 +1,15 @@
+﻿app/seller/_components/ManageKeysModal.tsx(10,29): error TS2552: Cannot find name 'useConfirm'. Did you mean 'confirm'?
+app/seller/_components/ManageKeysModal.tsx(37,12): error TS2304: Cannot find name 'axios'.
+app/seller/_tabs/DisputesTab.tsx(27,12): error TS2304: Cannot find name 'axios'.
+app/seller/_tabs/ListingsTab.tsx(434,36): error TS2304: Cannot find name 'ClipboardDocumentListIcon'.
+app/seller/_tabs/ListingsTab.tsx(491,34): error TS2304: Cannot find name 'Squares2X2Icon'.
+app/seller/_tabs/ListingsTab.tsx(507,36): error TS2304: Cannot find name 'NoSymbolIcon'.
+app/seller/_tabs/ListingsTab.tsx(520,18): error TS2304: Cannot find name 'ClipboardDocumentListIcon'.
+app/seller/_tabs/OrdersTab.tsx(25,12): error TS2304: Cannot find name 'axios'.
+app/seller/_tabs/OrdersTab.tsx(89,12): error TS2304: Cannot find name 'ShoppingBagIcon'.
+app/seller/_tabs/SettingsTab.tsx(10,32): error TS2304: Cannot find name 'useAuthStore'.
+app/seller/_tabs/SettingsTab.tsx(138,18): error TS2304: Cannot find name 'BanknotesIcon'.
+app/seller/_tabs/WithdrawalsTab.tsx(13,20): error TS2304: Cannot find name 'useAuthStore'.
+app/seller/_tabs/WithdrawalsTab.tsx(14,29): error TS2304: Cannot find name 'useConfirm'.
+app/seller/_tabs/WithdrawalsTab.tsx(151,14): error TS2304: Cannot find name 'WalletIcon'.
+app/seller/_tabs/WithdrawalsTab.tsx(163,16): error TS2304: Cannot find name 'InformationCircleIcon'.
