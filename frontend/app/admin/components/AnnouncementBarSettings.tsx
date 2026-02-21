@@ -10,6 +10,7 @@ import {
   type SiteAnnouncementPayload,
 } from '@/src/types/announcement'
 import { ANNOUNCEMENT_ICON_OPTIONS, getAnnouncementIcon } from '@/src/components/announcement/icons'
+import { fetchPublicConfig, invalidatePublicConfigCache } from '@/src/lib/publicConfig'
 
 const FONT_SIZES: SiteAnnouncementPayload['fontSize'][] = ['12px', '14px', '16px', '18px', '20px']
 const FONT_WEIGHTS: SiteAnnouncementPayload['fontWeight'][] = ['normal', 'medium', 'bold']
@@ -76,6 +77,8 @@ export default function AnnouncementBarSettings() {
       setAnnouncementId(res.data.id)
       setForm(toPayload(res.data))
       if (typeof window !== 'undefined') {
+        invalidatePublicConfigCache(true)
+        void fetchPublicConfig(true).catch(() => null)
         window.dispatchEvent(new CustomEvent('announcement:updated'))
       }
       snackbar.success('Announcement updated')

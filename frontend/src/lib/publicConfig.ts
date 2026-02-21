@@ -20,12 +20,35 @@ export interface PublicConfig {
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000
+const PUBLIC_CONFIG_UPDATE_KEY = 'public-config-updated-at'
 
 let cachedConfig: PublicConfig | null = null
 let cachedAt = 0
 let inflightConfigPromise: Promise<PublicConfig> | null = null
+let knownUpdateToken: string | null = null
+
+function getStorageUpdateToken(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return localStorage.getItem(PUBLIC_CONFIG_UPDATE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function syncInvalidationFromStorage() {
+  const storageToken = getStorageUpdateToken()
+  if (storageToken !== knownUpdateToken) {
+    knownUpdateToken = storageToken
+    cachedConfig = null
+    cachedAt = 0
+    inflightConfigPromise = null
+  }
+}
 
 export async function fetchPublicConfig(force = false): Promise<PublicConfig> {
+  syncInvalidationFromStorage()
+
   const now = Date.now()
   const isFresh = cachedConfig && now - cachedAt < CACHE_TTL_MS
   if (!force && isFresh) {
@@ -57,5 +80,24 @@ export async function fetchPublicConfig(force = false): Promise<PublicConfig> {
 }
 
 export function getCachedPublicConfig(): PublicConfig | null {
+  syncInvalidationFromStorage()
   return cachedConfig
+}
+
+export function invalidatePublicConfigCache(broadcast = false): void {
+  cachedConfig = null
+  cachedAt = 0
+  inflightConfigPromise = null
+
+  if (typeof window === 'undefined') return
+
+  const token = String(Date.now())
+  knownUpdateToken = token
+  if (broadcast) {
+    try {
+      localStorage.setItem(PUBLIC_CONFIG_UPDATE_KEY, token)
+    } catch {
+      // Ignore storage write issues.
+    }
+  }
 }

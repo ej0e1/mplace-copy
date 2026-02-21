@@ -4,14 +4,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { DEFAULT_ANNOUNCEMENT, type SiteAnnouncement } from '@/src/types/announcement'
 import { getAnnouncementIcon } from '@/src/components/announcement/icons'
-import { fetchPublicConfig, getCachedPublicConfig } from '@/src/lib/publicConfig'
+import { fetchPublicConfig, getCachedPublicConfig, invalidatePublicConfigCache } from '@/src/lib/publicConfig'
 
 function withAlpha(hex: string, alpha = 'CC') {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex
   return `${hex}${alpha}`
 }
-
-let globalAnnouncementPromise: Promise<SiteAnnouncement | null> | null = null
 
 export default function TopAnnouncementBar() {
   const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(
@@ -24,17 +22,12 @@ export default function TopAnnouncementBar() {
   useEffect(() => {
     let mounted = true
 
-    const fetchAnnouncement = async () => {
+    const fetchAnnouncement = async (force = false) => {
       try {
-        if (!globalAnnouncementPromise) {
-          globalAnnouncementPromise = fetchPublicConfig()
-            .then((config) => (config.announcement as SiteAnnouncement | null) || null)
-        }
-
-        const data = await globalAnnouncementPromise
+        const config = await fetchPublicConfig(force)
+        const data = (config.announcement as SiteAnnouncement | null) || null
         if (mounted) setAnnouncement(data)
       } catch {
-        globalAnnouncementPromise = null
         if (mounted) {
           setAnnouncement(null)
         }
@@ -49,15 +42,23 @@ export default function TopAnnouncementBar() {
     fetchAnnouncement()
     const onAnnouncementUpdated = () => {
       setDismissed(false)
-      globalAnnouncementPromise = null
-      void fetchPublicConfig(true).catch(() => null)
-      fetchAnnouncement()
+      invalidatePublicConfigCache()
+      void fetchAnnouncement(true)
     }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'public-config-updated-at') return
+      setDismissed(false)
+      invalidatePublicConfigCache()
+      void fetchAnnouncement(true)
+    }
+
     window.addEventListener('announcement:updated', onAnnouncementUpdated)
+    window.addEventListener('storage', onStorage)
 
     return () => {
       mounted = false
       window.removeEventListener('announcement:updated', onAnnouncementUpdated)
+      window.removeEventListener('storage', onStorage)
     }
   }, [])
 
