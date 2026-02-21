@@ -45,6 +45,8 @@ import {
   CheckIcon,
   ClipboardDocumentIcon,
   XMarkIcon,
+  DevicePhoneMobileIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -287,6 +289,7 @@ export function UsersTab() {
   const [users, setUsers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [editingUser, setEditingUser] = useState<string | null>(null)
+  const [deletingUser, setDeletingUser] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({
     email: '',
     password: '',
@@ -421,13 +424,40 @@ export function UsersTab() {
     }
   }
 
+  const handleDeleteUser = async (userId: string) => {
+    const userToDelete = users.find((u) => u.id === userId)
+    if (!userToDelete) return
+
+    const result = await confirmAction({
+      title: 'Delete User',
+      description: `Permanently delete ${userToDelete.firstName} ${userToDelete.lastName}? This action cannot be undone.`,
+      confirmText: 'Delete User',
+      cancelText: 'Cancel',
+      variant: 'danger',
+    })
+
+    if (!result.confirmed) return
+
+    setDeletingUser(userId)
+    try {
+      await api.delete(`/admin/users/${userId}`)
+      setUsers((prev) => prev.filter((u) => u.id !== userId))
+      snackbar.success('User deleted successfully')
+    } catch (error: any) {
+      snackbar.error(error.response?.data?.error || 'Failed to delete user')
+    } finally {
+      setDeletingUser(null)
+    }
+  }
+
   // Filter users based on search query
   const filteredUsers = users.filter((user) => {
     if (!searchQuery.trim()) return true
     const query = searchQuery.toLowerCase()
     const fullName = `${user.firstName} ${user.lastName}`.toLowerCase()
     const email = user.email.toLowerCase()
-    return fullName.includes(query) || email.includes(query)
+    const phone = (user.phoneNumber || '').toLowerCase()
+    return fullName.includes(query) || email.includes(query) || phone.includes(query)
   })
 
   return (
@@ -438,7 +468,7 @@ export function UsersTab() {
           <div className="relative">
             <input
               type="text"
-              placeholder="Search by name or email..."
+              placeholder="Search by name, email, or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full px-4 py-2 pl-10 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500 text-sm"
@@ -488,6 +518,10 @@ export function UsersTab() {
                     )}
                   </div>
                   <p className="text-sm text-gray-400">{user.email}</p>
+                  <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+                    <DevicePhoneMobileIcon className="h-4 w-4 text-gray-600" />
+                    <span className="font-mono">{user.phoneNumber || 'No phone number'}</span>
+                  </div>
                   <p className="text-sm text-gray-500 mt-1">
                     Balance: {convertPrice(Number(user.wallet?.balance || 0))}
                   </p>
@@ -539,6 +573,17 @@ export function UsersTab() {
                         }`}
                     >
                       {user.isBanned ? 'Unban' : 'Ban'}
+                    </button>
+                  )}
+                  {!user.isAdmin && !(currentUser && user.id === currentUser.id) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUser(user.id)}
+                      disabled={deletingUser === user.id}
+                      className="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 disabled:opacity-60 inline-flex items-center gap-1"
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                      {deletingUser === user.id ? 'Deleting...' : 'Delete'}
                     </button>
                   )}
                 </div>

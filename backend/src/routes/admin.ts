@@ -76,6 +76,7 @@ router.get('/users', async (req: AuthRequest, res) => {
       select: {
         id: true,
         email: true,
+        phoneNumber: true,
         firstName: true,
         lastName: true,
         isSeller: true,
@@ -418,6 +419,7 @@ router.put('/users/:id', strictRateLimiter, sanitizeInput, async (req: AuthReque
       select: {
         id: true,
         email: true,
+        phoneNumber: true,
         firstName: true,
         lastName: true,
         isSeller: true,
@@ -439,6 +441,86 @@ router.put('/users/:id', strictRateLimiter, sanitizeInput, async (req: AuthReque
       return res.status(400).json({ error: 'Email already exists' })
     }
     res.status(500).json({ error: 'Failed to update user' })
+  }
+})
+
+// Delete user (Admin only, guarded)
+router.delete('/users/:id', strictRateLimiter, sanitizeInput, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params
+
+    if (!id || typeof id !== 'string' || id.length > 100) {
+      return res.status(400).json({ error: 'Invalid user ID' })
+    }
+
+    if (id === req.userId) {
+      return res.status(400).json({ error: 'You cannot delete your own admin account' })
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        isAdmin: true,
+      },
+    })
+
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    if (existing.isAdmin) {
+      return res.status(400).json({ error: 'Admin accounts cannot be deleted' })
+    }
+
+    const [
+      productCount,
+      buyerOrderCount,
+      sellerOrderCount,
+      transactionCount,
+      withdrawalCount,
+      buyerDisputeCount,
+      sellerDisputeCount,
+    ] = await Promise.all([
+      prisma.product.count({ where: { sellerId: id } }),
+      prisma.order.count({ where: { buyerId: id } }),
+      prisma.order.count({ where: { sellerId: id } }),
+      prisma.transaction.count({ where: { userId: id } }),
+      prisma.withdrawal.count({ where: { userId: id } }),
+      prisma.dispute.count({ where: { buyerId: id } }),
+      prisma.dispute.count({ where: { sellerId: id } }),
+    ])
+
+    const hasBusinessHistory =
+      productCount > 0 ||
+      buyerOrderCount > 0 ||
+      sellerOrderCount > 0 ||
+      transactionCount > 0 ||
+      withdrawalCount > 0 ||
+      buyerDisputeCount > 0 ||
+      sellerDisputeCount > 0
+
+    if (hasBusinessHistory) {
+      return res.status(400).json({
+        error: 'Cannot delete this user because they have existing marketplace records. Ban the user instead.',
+      })
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({
+        where: { referredBy: id },
+        data: { referredBy: null },
+      })
+
+      await tx.cart.deleteMany({ where: { userId: id } })
+      await tx.wallet.deleteMany({ where: { userId: id } })
+      await tx.user.delete({ where: { id } })
+    })
+
+    res.json({ success: true })
+  } catch (error) {
+    console.error('Delete user error:', error)
+    res.status(500).json({ error: 'Failed to delete user' })
   }
 })
 
