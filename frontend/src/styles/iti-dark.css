@@ -1,66 +1,101 @@
 /**
- * Premium Dark Theme Override for intl-tel-input
- * Matches Stripe/Vercel-style SaaS modal aesthetics.
+ * Premium Dark Theme for intl-tel-input v26
+ * Fixes: clipping inside modal overflow:hidden, narrow width, cramped layout, ugly scrollbar.
+ * Strategy: Use position:fixed on dropdown so it escapes modal's overflow clipping context.
  */
 
-/* ─── Wrapper ───────────────────────────────────────── */
+/* ─── Wrapper ─────────────────────────────────────────── */
 .iti {
     display: block !important;
     width: 100% !important;
+    position: relative !important;
 }
 
-/* ─── Selected flag button ───────────────────────────── */
+/* ─── Flag container (the clickable button) ──────────── */
+.iti__flag-container {
+    position: absolute !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    padding: 0 !important;
+}
+
+/* ─── Selected country button ─────────────────────────── */
 .iti__selected-country {
     background: transparent !important;
-    padding-left: 10px !important;
+    padding: 0 10px !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    border-right: 1px solid #1f2937 !important;
+    border-radius: 8px 0 0 8px !important;
+    cursor: pointer !important;
 }
 
 .iti__selected-country:hover {
-    background: rgba(255, 255, 255, 0.05) !important;
-}
-
-.iti--separate-dial-code .iti__selected-flag {
-    background: transparent !important;
+    background: rgba(255, 255, 255, 0.04) !important;
 }
 
 .iti__selected-dial-code {
     color: #9ca3af !important;
     font-size: 0.85rem !important;
-    margin-left: 6px !important;
 }
 
 /* ─── Arrow ──────────────────────────────────────────── */
 .iti__arrow {
-    border-top-color: #6b7280 !important;
+    border-top: 5px solid #6b7280 !important;
+    border-left: 4px solid transparent !important;
+    border-right: 4px solid transparent !important;
+    margin-left: 4px !important;
 }
 
 .iti__arrow--up {
-    border-bottom-color: #6b7280 !important;
+    border-top: none !important;
+    border-bottom: 5px solid #6b7280 !important;
 }
 
-/* ─── Dropdown container ─────────────────────────────── */
+/* ─── CRITICAL: Use position:fixed so dropdown escapes modal overflow:hidden ── */
 .iti__dropdown-content {
+    position: fixed !important;
+    z-index: 99999 !important;
     background-color: #0f1115 !important;
     border: 1px solid #1f2937 !important;
     border-radius: 10px !important;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+    box-shadow:
+        0 24px 48px rgba(0, 0, 0, 0.7),
+        0 8px 16px rgba(0, 0, 0, 0.4),
+        0 0 0 1px rgba(255, 255, 255, 0.04) !important;
     overflow: hidden !important;
-    z-index: 9999 !important;
-    width: 100% !important;
-    max-width: 360px !important;
+    min-width: 300px !important;
+    width: 300px !important;
+    animation: itiDropdown 0.15s ease !important;
 }
 
-/* ─── Search box ─────────────────────────────────────── */
+@keyframes itiDropdown {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ─── Search input ───────────────────────────────────── */
 .iti__search-input {
+    display: block !important;
+    width: 100% !important;
     background-color: #161b24 !important;
     border: none !important;
     border-bottom: 1px solid #1f2937 !important;
-    border-radius: 0 !important;
     color: #e5e7eb !important;
     font-size: 0.85rem !important;
     padding: 10px 14px !important;
-    width: 100% !important;
     outline: none !important;
+    box-sizing: border-box !important;
 }
 
 .iti__search-input::placeholder {
@@ -68,22 +103,26 @@
 }
 
 .iti__search-input:focus {
-    border-bottom-color: #3b82f6 !important;
     background-color: #1a1f2a !important;
+    border-bottom-color: #3b82f6 !important;
 }
 
 /* ─── Country list ───────────────────────────────────── */
 .iti__country-list {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 4px 0 !important;
+    max-height: 200px !important;
+    overflow-y: auto !important;
     background-color: #0f1115 !important;
     border: none !important;
-    max-height: 220px !important;
-    padding: 4px 0 !important;
 
-    /* Custom dark scrollbar */
+    /* Custom dark scrollbar (Firefox) */
     scrollbar-width: thin !important;
     scrollbar-color: #2c3440 transparent !important;
 }
 
+/* Custom dark scrollbar (WebKit: Chrome, Safari, Edge) */
 .iti__country-list::-webkit-scrollbar {
     width: 6px !important;
 }
@@ -101,14 +140,15 @@
     background-color: #374151 !important;
 }
 
-/* ─── Country item ───────────────────────────────────── */
+/* ─── Individual country row ─────────────────────────── */
 .iti__country {
-    padding: 8px 14px !important;
-    cursor: pointer !important;
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
-    transition: background 0.12s ease !important;
+    padding: 8px 14px !important;
+    cursor: pointer !important;
+    background: transparent !important;
+    transition: background-color 0.1s ease !important;
 }
 
 .iti__country:hover,
@@ -121,32 +161,34 @@
     color: #d1d5db !important;
     font-size: 0.85rem !important;
     font-weight: 400 !important;
+    white-space: nowrap !important;
+    flex: 1 !important;
 }
 
 .iti__dial-code {
     color: #6b7280 !important;
     font-size: 0.8rem !important;
-    margin-left: auto !important;
+    flex-shrink: 0 !important;
 }
 
-.iti__country.iti__highlight .iti__country-name,
-.iti__country:hover .iti__country-name {
+.iti__country:hover .iti__country-name,
+.iti__country.iti__highlight .iti__country-name {
     color: #f9fafb !important;
 }
 
-.iti__country.iti__highlight .iti__dial-code,
-.iti__country:hover .iti__dial-code {
+.iti__country:hover .iti__dial-code,
+.iti__country.iti__highlight .iti__dial-code {
     color: #9ca3af !important;
 }
 
-/* ─── Divider (preferred / all countries) ────────────── */
+/* ─── Divider ─────────────────────────────────────────── */
 .iti__divider {
     border-top: 1px solid #1f2937 !important;
     margin: 4px 0 !important;
     padding: 0 !important;
 }
 
-/* ─── Flag ────────────────────────────────────────────── */
-.iti__flag {
+/* ─── Ensure flags are not cramped ───────────────────── */
+.iti__flag-box {
     flex-shrink: 0 !important;
 }
