@@ -1,16 +1,18 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { KeyIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
+import { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { CheckCircleIcon, KeyIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCartStore } from '@/src/store/cart'
 import { useUIStore } from '@/src/store/ui'
 import Modal from '../Modal'
 
-export default function LoginModal() {
+function LoginContent() {
     const router = useRouter()
+    const searchParams = useSearchParams()
+    const justRegistered = searchParams.get('registered') === '1'
     const { setAuth } = useAuthStore()
     const { isLoginOpen, closeAll, openRegister, openResetPassword } = useUIStore()
 
@@ -56,6 +58,16 @@ export default function LoginModal() {
                     Welcome back! Sign in to your account
                 </p>
             </div>
+
+            {justRegistered && (
+                <div className="flex items-start gap-3 bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-lg mb-6">
+                    <CheckCircleIcon className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm leading-snug">
+                        Account created successfully!{' '}
+                        <span className="text-green-300 font-medium">Please verify your email before logging in.</span>
+                    </p>
+                </div>
+            )}
 
             {error && (
                 <div className={`px-4 py-3 rounded-lg mb-6 ${error === 'Account banned'
@@ -128,5 +140,13 @@ export default function LoginModal() {
                 </p>
             </div>
         </Modal>
+    )
+}
+
+export default function LoginModal() {
+    return (
+        <Suspense fallback={null}>
+            <LoginContent />
+        </Suspense>
     )
 }

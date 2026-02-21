@@ -93,10 +93,9 @@ export default function RegisterModal() {
                 payload.referralCode = formData.referralCode
             }
 
-            const res = await api.post('/auth/register', payload)
-            setAuth(res.data.user, res.data.token)
+            await api.post('/auth/register', payload)
             closeAll()
-            router.push('/dashboard')
+            router.push('/login?registered=1')
         } catch (err: any) {
             console.error('Registration error:', err)
             const errorMessage = err.response?.data?.error ||
