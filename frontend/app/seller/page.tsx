@@ -213,36 +213,16 @@ export default function SellerDashboardPage() {
           </div>
         </div>
 
-        {/* Seller Stats - 4 cards grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
-          <SellerStatCard
-            title="Total Sales"
-            value={dashboardData.totalSales.toString()}
-            icon={ChartBarIcon}
-            gradient="from-emerald-500 to-teal-600"
-          />
-          <SellerStatCard
-            title="Revenue"
-            value={convertPrice(Number(dashboardData.totalRevenue))}
-            icon={CurrencyDollarIcon}
-            gradient="from-violet-500 to-purple-600"
-          />
-          <SellerStatCard
-            title="Active Listings"
-            value={dashboardData.activeListings.toString()}
-            icon={BuildingStorefrontIcon}
-            gradient="from-cyan-500 to-blue-600"
-          />
-          <SellerStatCard
-            title="Pending Orders"
-            value={(dashboardData.pendingOrdersCount ?? 0).toString()}
-            icon={ClockIcon}
-            gradient="from-amber-500 to-orange-500"
-          />
+        {/* Stats - single row, 4 cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <SellerStatCard title="Total Sales" value={dashboardData.totalSales.toString()} icon={ChartBarIcon} />
+          <SellerStatCard title="Revenue" value={convertPrice(Number(dashboardData.totalRevenue))} icon={CurrencyDollarIcon} />
+          <SellerStatCard title="Active Listings" value={dashboardData.activeListings.toString()} icon={BuildingStorefrontIcon} />
+          <SellerStatCard title="Pending Orders" value={(dashboardData.pendingOrdersCount ?? 0).toString()} icon={ClockIcon} />
         </div>
 
-        {/* Modern Tabs - Scrollable on Mobile */}
-        <div className="flex gap-1 mb-6 sm:mb-8 glass rounded-xl p-1 border-purple-900/50 overflow-x-auto scrollbar-hide">
+        {/* Tabs */}
+        <div className="flex gap-1 mb-6 overflow-x-auto scrollbar-hide">
           <div className="flex gap-1 min-w-max">
             {[
               { id: 'dashboard', label: 'Dashboard', icon: Squares2X2Icon },
@@ -258,9 +238,9 @@ export default function SellerDashboardPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm ${activeTab === tab.id
-                    ? 'bg-accent-cyan text-black'
-                    : 'text-gray-400 hover:text-white hover:bg-card'
+                  className={`px-3 sm:px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2 whitespace-nowrap text-sm ${activeTab === tab.id
+                    ? 'bg-purple-600 text-white'
+                    : 'text-gray-400 hover:text-white hover:bg-white/5'
                     }`}
                 >
                   <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -278,62 +258,11 @@ export default function SellerDashboardPage() {
         </div>
 
         {activeTab === 'dashboard' && dashboardData && (
-          <div className="space-y-8 animate-slide-up">
-            {/* Available Balance - Prominent Display */}
-            <div className="glass rounded-2xl p-6 sm:p-8 border-2 border-purple-800/50 bg-gradient-to-br from-purple-950/50 to-purple-900/30">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex-1">
-                  <p className="text-sm text-gray-400 mb-2">Available Balance</p>
-                  <p className="text-3xl sm:text-4xl lg:text-5xl font-bold text-purple-400 mb-2">
-                    {convertPrice(Number(dashboardData.availableBalance))}
-                  </p>
-                  <p className="text-xs sm:text-sm text-gray-500">
-                    This is your withdrawable balance. Funds from sales are automatically added here.
-                  </p>
-                </div>
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shadow-lg">
-                  <WalletIcon className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
-                </div>
-              </div>
-              <div className="mt-6 pt-6 border-t border-purple-900/50">
-                <button
-                  onClick={() => setActiveTab('withdrawals')}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all text-white"
-                >
-                  <WalletIcon className="w-5 h-5" />
-                  Request Withdrawal
-                </button>
-              </div>
-            </div>
-
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              <StatCard
-                title="Total Revenue"
-                value={convertPrice(Number(dashboardData.totalRevenue))}
-                icon={CurrencyDollarIcon}
-                gradient="from-green-500 to-emerald-600"
-              />
-              <StatCard
-                title="Money on Hold"
-                value={convertPrice(Number(dashboardData.moneyOnHold))}
-                icon={ClockIcon}
-                gradient="from-yellow-500 to-orange-600"
-              />
-              <StatCard
-                title="Active Listings"
-                value={dashboardData.activeListings.toString()}
-                icon={BuildingStorefrontIcon}
-                gradient="from-purple-600 to-purple-800"
-              />
-              <StatCard
-                title="Total Sales"
-                value={dashboardData.totalSales.toString()}
-                icon={ShoppingBagIcon}
-                gradient="from-purple-500 to-pink-600"
-              />
-            </div>
-          </div>
+          <DashboardTab
+            dashboardData={dashboardData}
+            convertPrice={convertPrice}
+            setActiveTab={setActiveTab}
+          />
         )}
 
         {activeTab === 'listings' && <ListingsTab />}
@@ -347,44 +276,153 @@ export default function SellerDashboardPage() {
   )
 }
 
-// Compact stat card for header (4-card grid)
-function SellerStatCard({ title, value, icon: Icon, gradient }: {
+// Compact stat card - clean, minimal
+function SellerStatCard({ title, value, icon: Icon }: {
   title: string
   value: string
   icon: any
-  gradient: string
+  gradient?: string
 }) {
   return (
-    <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-card-border/80 hover:border-white/10 transition-all">
+    <div className="rounded-xl p-4 border border-card-border bg-card/50">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs sm:text-sm text-gray-500 mb-0.5">{title}</p>
-          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white truncate">{value}</p>
+          <p className="text-xs text-gray-500 mb-1">{title}</p>
+          <p className="text-lg font-semibold text-white truncate">{value}</p>
         </div>
-        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center bg-gradient-to-br ${gradient} flex-shrink-0`}>
-          <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+        <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
+          <Icon className="w-4 h-4 text-gray-400" />
         </div>
       </div>
     </div>
   )
 }
 
-// Stat Card Component
-function StatCard({ title, value, icon: Icon, gradient }: {
-  title: string
-  value: string
-  icon: any
-  gradient: string
+// Dashboard tab: Wallet + Recent Orders + Quick Actions
+function DashboardTab({
+  dashboardData,
+  convertPrice,
+  setActiveTab,
+}: {
+  dashboardData: any
+  convertPrice: (amount: number) => string
+  setActiveTab: (tab: string) => void
 }) {
+  const [recentOrders, setRecentOrders] = useState<any[]>([])
+  const [ordersLoading, setOrdersLoading] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api.get('/seller/orders', { signal: controller.signal })
+      .then(res => setRecentOrders((res.data || []).slice(0, 5)))
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setOrdersLoading(false) })
+    return () => controller.abort()
+  }, [])
+
   return (
-    <div className="glass rounded-2xl p-6 border border-card-border hover:border-purple-800/70 transition-all">
-      <div className="flex items-center justify-between mb-4">
-        <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
-          <Icon className="w-7 h-7 text-white" />
+    <div className="space-y-6 animate-slide-up">
+      {/* Wallet + Quick Actions row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Compact Wallet - medium size */}
+        <div className="glass rounded-xl border border-card-border p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+              <WalletIcon className="w-5 h-5 text-purple-400" />
+            </div>
+            <h3 className="font-semibold text-white">Wallet</h3>
+          </div>
+          <div className="space-y-3 mb-4">
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-400">Available Balance</span>
+              <span className="font-semibold text-white">{convertPrice(Number(dashboardData.availableBalance))}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-400">Money on Hold</span>
+              <span className="font-semibold text-amber-400">{convertPrice(Number(dashboardData.moneyOnHold))}</span>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab('withdrawals')}
+            className="w-full py-2.5 rounded-lg text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white transition-colors"
+          >
+            Request Withdrawal
+          </button>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="lg:col-span-2 glass rounded-xl border border-card-border p-6">
+          <h3 className="font-semibold text-white mb-4">Quick Actions</h3>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => setActiveTab('listings')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-card-border hover:border-purple-500/50 hover:bg-purple-500/10 text-gray-300 hover:text-white transition-colors"
+            >
+              <PlusIcon className="w-4 h-4" />
+              Create Listing
+            </button>
+            <button
+              onClick={() => setActiveTab('orders')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-card-border hover:border-purple-500/50 hover:bg-purple-500/10 text-gray-300 hover:text-white transition-colors"
+            >
+              <ShoppingBagIcon className="w-4 h-4" />
+              View Orders
+            </button>
+            <button
+              onClick={() => setActiveTab('withdrawals')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-card-border hover:border-purple-500/50 hover:bg-purple-500/10 text-gray-300 hover:text-white transition-colors"
+            >
+              <WalletIcon className="w-4 h-4" />
+              Withdrawals
+            </button>
+          </div>
         </div>
       </div>
-      <h3 className="text-sm text-gray-400 mb-1">{title}</h3>
-      <p className="text-3xl font-bold">{value}</p>
+
+      {/* Recent Orders */}
+      <div className="glass rounded-xl border border-card-border overflow-hidden">
+        <div className="px-6 py-4 border-b border-card-border flex items-center justify-between">
+          <h3 className="font-semibold text-white">Recent Orders</h3>
+          <button
+            onClick={() => setActiveTab('orders')}
+            className="text-sm text-purple-400 hover:text-purple-300 font-medium"
+          >
+            View all
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          {ordersLoading ? (
+            <div className="p-8 space-y-3 animate-pulse">
+              {[1, 2, 3].map(i => <div key={i} className="h-12 bg-white/5 rounded-lg" />)}
+            </div>
+          ) : recentOrders.length > 0 ? (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-white/5">
+                <tr>
+                  <th className="px-6 py-3 font-medium text-gray-400">Order</th>
+                  <th className="px-6 py-3 font-medium text-gray-400">Buyer</th>
+                  <th className="px-6 py-3 font-medium text-gray-400">Amount</th>
+                  <th className="px-6 py-3 font-medium text-gray-400">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-card-border">
+                {recentOrders.map((order) => (
+                  <tr key={order.id} className="hover:bg-white/[0.02]">
+                    <td className="px-6 py-3 font-mono text-gray-300">#{order.id.slice(0, 8)}</td>
+                    <td className="px-6 py-3 text-gray-300">{order.buyer?.firstName} {order.buyer?.lastName}</td>
+                    <td className="px-6 py-3 font-semibold text-green-400">{convertPrice(Number(order.sellerAmount || 0))}</td>
+                    <td className="px-6 py-3">
+                      <span className="capitalize text-gray-400">{order.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="py-12 text-center text-gray-500">No orders yet</div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -397,8 +435,9 @@ function ListingsTab() {
   const { categories, fetchCategories } = useCategoryStore()
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
+  const [showFormModal, setShowFormModal] = useState(false)
   const [editing, setEditing] = useState<any>(null)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'disabled'>('all')
 
   // Enhanced Key Upload State
   const [showKeyUpload, setShowKeyUpload] = useState(false)
@@ -529,7 +568,7 @@ function ListingsTab() {
         await api.post('/products', payload)
         snackbar.success('Product created successfully')
       }
-      setShowForm(false)
+      setShowFormModal(false)
       setEditing(null)
       resetForm()
       fetchListings()
@@ -587,7 +626,7 @@ function ListingsTab() {
       requireContactAfterPayment: !!product.requireContactAfterPayment,
       contactInstruction: product.contactInstruction || '',
     })
-    setShowForm(true)
+    setShowFormModal(true)
   }
 
   const handleUploadKeys = (product: any) => {
@@ -739,64 +778,52 @@ function ListingsTab() {
     return { label: 'Active', className: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' }
   }
 
-  const totalSales = listings.reduce((sum, item) => sum + Number(item._count?.orderItems || 0), 0)
-  const activeCount = listings.filter((item) => item.isActive && !item.isDeleted).length
-  const disabledCount = listings.filter((item) => !item.isDeleted && !item.isActive).length
-  const draftCount = listings.filter((item) => item.isDeleted).length
+  const filteredListings = listings.filter((l) => {
+    if (statusFilter === 'active') return l.isActive && !l.isDeleted
+    if (statusFilter === 'disabled') return !l.isActive && !l.isDeleted
+    if (statusFilter === 'draft') return l.isDeleted
+    return true
+  })
 
   return (
     <div className="animate-slide-up">
-      {/* Section header */}
+      {/* Section header + Create button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">My Listings</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-white">My Listings</h2>
         <button
-          onClick={() => {
-            setShowForm(true)
-            setEditing(null)
-            resetForm()
-          }}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 via-purple-600 to-purple-700 hover:from-violet-600 hover:via-purple-700 hover:to-purple-800 shadow-lg shadow-purple-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-background"
+          onClick={() => { setShowFormModal(true); setEditing(null); resetForm() }}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white transition-colors"
         >
-          <PlusIcon className="w-5 h-5" />
+          <PlusIcon className="w-4 h-4" />
           Create Listing
         </button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <div className="glass rounded-xl border border-card-border/70 p-4">
-          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Listings</p>
-          <p className="text-xl font-bold text-white">{listings.length}</p>
+      {/* Filter + Table - full width (form in modal) */}
+      <div className="glass rounded-xl border border-card-border overflow-hidden">
+        <div className="px-6 py-4 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            {(['all', 'active', 'draft', 'disabled'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setStatusFilter(f)}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${statusFilter === f
+                  ? 'bg-purple-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                {f.charAt(0).toUpperCase() + f.slice(1)}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="glass rounded-xl border border-card-border/70 p-4">
-          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Active</p>
-          <p className="text-xl font-bold text-emerald-400">{activeCount}</p>
-        </div>
-        <div className="glass rounded-xl border border-card-border/70 p-4">
-          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Disabled / Draft</p>
-          <p className="text-xl font-bold text-amber-400">{disabledCount} / {draftCount}</p>
-        </div>
-        <div className="glass rounded-xl border border-card-border/70 p-4">
-          <p className="text-xs uppercase tracking-wider text-gray-500 mb-1">Total Sales</p>
-          <p className="text-xl font-bold text-purple-300">{totalSales}</p>
-        </div>
-      </div>
-
-      {/* Split layout: Table (left) | Form panel (right). On mobile: stack, form below or slide-over */}
-      <div className="flex flex-col xl:flex-row gap-6 xl:gap-8">
-        {/* Left: Listings table */}
-        <div className={`flex-1 min-w-0 ${showForm ? 'xl:max-w-[55%]' : ''}`}>
-          <div className="glass rounded-2xl border border-card-border overflow-hidden">
-            <div className="px-4 sm:px-6 py-4 border-b border-card-border">
-              <h3 className="text-lg font-semibold text-white">Listings</h3>
-              <p className="text-sm text-gray-500 mt-0.5">Manage your products</p>
-            </div>
-            {loading ? (
+        {loading ? (
               <div className="p-8 space-y-4 animate-pulse">
                 {[1, 2, 3, 4, 5].map(i => (
                   <div key={i} className="h-12 bg-white/5 rounded-lg" />
                 ))}
               </div>
-            ) : listings.length > 0 ? (
+            ) : filteredListings.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead className="bg-white/5">
@@ -810,7 +837,7 @@ function ListingsTab() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-card-border">
-                    {listings.map((listing) => {
+                    {filteredListings.map((listing) => {
                       const status = getListingStatus(listing)
                       return (
                         <tr key={listing.id} className="hover:bg-white/[0.02] transition-colors">
@@ -907,29 +934,40 @@ function ListingsTab() {
             ) : (
               <div className="text-center py-16 px-4">
                 <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-                <p className="text-gray-400 mb-2">No listings yet</p>
-                <button
-                  onClick={() => { setShowForm(true); setEditing(null); resetForm() }}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-purple-400 hover:text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors"
-                >
-                  <PlusIcon className="w-4 h-4" />
-                  Create your first listing
-                </button>
+                <p className="text-gray-400 mb-2">
+                  {listings.length === 0 ? 'No listings yet' : 'No listings match this filter'}
+                </p>
+                {listings.length === 0 && (
+                  <button
+                    onClick={() => { setShowFormModal(true); setEditing(null); resetForm() }}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-purple-400 hover:text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors"
+                  >
+                    <PlusIcon className="w-4 h-4" />
+                    Create your first listing
+                  </button>
+                )}
               </div>
             )}
-          </div>
         </div>
 
-        {/* Right: Edit/Create form panel - collapsible on mobile */}
-        <div className={`${showForm ? 'flex' : 'hidden'} xl:flex w-full xl:w-[420px] xl:flex-shrink-0 glass rounded-2xl border border-card-border overflow-hidden flex-col max-h-[85vh] xl:max-h-none`}>
+      {/* Create/Edit Form Modal */}
+      {showFormModal && (
+        <div
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          onClick={() => { setShowFormModal(false); setEditing(null); resetForm() }}
+        >
+          <div
+            className="glass rounded-xl border border-card-border w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="px-4 sm:px-6 py-4 border-b border-card-border flex items-center justify-between flex-shrink-0">
               <h3 className="text-lg font-semibold text-white">
                 {editing ? 'Edit Product' : 'Create Product'}
               </h3>
               <button
                 type="button"
-                onClick={() => { setShowForm(false); setEditing(null); resetForm() }}
-                className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors xl:hidden"
+                onClick={() => { setShowFormModal(false); setEditing(null); resetForm() }}
+                className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
                 aria-label="Close"
               >
                 <XMarkIcon className="w-5 h-5" />
@@ -1146,7 +1184,7 @@ function ListingsTab() {
                 <button
                   type="submit"
                   disabled={formSaving}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-gradient-to-r from-violet-500 via-purple-600 to-purple-700 hover:from-violet-600 hover:via-purple-700 hover:to-purple-800 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-purple-500/25 transition-all focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-background"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                 >
                   {formSaving ? (
                     <>
@@ -1162,15 +1200,16 @@ function ListingsTab() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setShowForm(false); setEditing(null); resetForm() }}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-gray-300 border border-card-border hover:border-gray-500 hover:bg-white/5 transition-all focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-background"
+                  onClick={() => { setShowFormModal(false); setEditing(null); resetForm() }}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-gray-300 border border-card-border hover:border-gray-500 hover:bg-white/5 transition-colors"
                 >
                   Cancel
                 </button>
               </div>
             </form>
           </div>
-      </div>
+        </div>
+      )}
 
       {/* Enhanced Key Upload Modal */}
       {showKeyUpload && selectedProduct && (
