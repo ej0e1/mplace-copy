@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect } from 'react'
 import {
     ChartBarIcon,
     UsersIcon,
@@ -39,7 +40,16 @@ const navItems = [
 
 export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarProps) {
     const pathname = usePathname()
-    const { counts } = useAdminNotifications()
+    const { counts, markAsViewed } = useAdminNotifications()
+
+    useEffect(() => {
+        if (pathname === '/admin/users' && counts.users > 0) {
+            markAsViewed('users')
+        }
+        if (pathname === '/admin/orders' && counts.orders > 0) {
+            markAsViewed('orders')
+        }
+    }, [pathname, counts.users, counts.orders, markAsViewed])
 
     const isActive = (href: string) => {
         if (href === '/admin') return pathname === '/admin'
