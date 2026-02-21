@@ -1,4 +1,5 @@
 import express from 'express'
+import { isValidPhoneNumber, parsePhoneNumber } from 'libphonenumber-js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { body, validationResult } from 'express-validator'
@@ -27,6 +28,11 @@ router.post(
     body('acceptedTermsVersion').isString().notEmpty().withMessage('Terms version is required'),
     body('acceptedPrivacyVersion').isString().notEmpty().withMessage('Privacy version is required'),
     body('acceptedMarketingEmails').optional().isBoolean(),
+    body('phoneNumber').optional().trim().custom((value) => {
+      if (!value) return true
+      if (isValidPhoneNumber(value)) return true
+      throw new Error('Invalid international phone number format')
+    }),
   ],
   async (req, res) => {
     try {
@@ -38,7 +44,7 @@ router.post(
         return res.status(400).json({ errors: errors.array() })
       }
 
-      const { email, password, firstName, lastName, referralCode } = req.body
+      const { email, password, firstName, lastName, referralCode, phoneNumber } = req.body
 
       // Check if JWT_SECRET is set
       if (!process.env.JWT_SECRET) {
@@ -102,6 +108,8 @@ router.post(
           acceptedPrivacyVersion: req.body.acceptedPrivacyVersion,
           acceptedTermsAt: new Date(),
           acceptedPrivacyAt: new Date(),
+
+          phoneNumber: phoneNumber ? parsePhoneNumber(phoneNumber).format('E.164') : null,
 
           isEmailVerified: false,
           emailVerificationToken: verificationTokenHash,
@@ -463,7 +471,11 @@ router.put(
     body('email').optional().isEmail().normalizeEmail().isLength({ max: 255 }),
     body('firstName').optional().trim().isLength({ max: 100 }).escape(),
     body('lastName').optional().trim().isLength({ max: 100 }).escape(),
-    body('phoneNumber').optional().trim().isLength({ max: 20 }).escape(),
+    body('phoneNumber').optional().trim().custom((value) => {
+      if (!value) return true
+      if (isValidPhoneNumber(value)) return true
+      throw new Error('Invalid international phone number format')
+    }),
     body('bankName').optional().trim().isLength({ max: 100 }).escape(),
     body('accountHolderName').optional().trim().isLength({ max: 100 }).escape(),
     body('accountNumber').optional().trim().isLength({ max: 50 }).escape(),
@@ -487,7 +499,9 @@ router.put(
       }
       if (firstName) updateData.firstName = firstName
       if (lastName) updateData.lastName = lastName
-      if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber
+      if (phoneNumber !== undefined) {
+        updateData.phoneNumber = phoneNumber ? parsePhoneNumber(phoneNumber).format('E.164') : null
+      }
       if (req.body.bankName !== undefined) updateData.bankName = req.body.bankName
       if (req.body.accountHolderName !== undefined) updateData.accountHolderName = req.body.accountHolderName
       if (req.body.accountNumber !== undefined) updateData.accountNumber = req.body.accountNumber

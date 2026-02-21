@@ -83,6 +83,10 @@ model User {
   emailVerificationToken String?  @map("email_verification_token")
   emailVerificationExpires DateTime? @map("email_verification_expires")
 
+  isPhoneVerified       Boolean   @default(false) @map("is_phone_verified")
+  phoneVerificationCode String?  @map("phone_verification_code")
+  phoneVerificationExpires DateTime? @map("phone_verification_expires")
+
   resetPasswordToken    String?   @map("reset_password_token")
   resetPasswordExpires  DateTime? @map("reset_password_expires")
   acceptedTermsVersion  String?   @map("accepted_terms_version")

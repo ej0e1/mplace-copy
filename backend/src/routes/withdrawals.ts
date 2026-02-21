@@ -44,11 +44,15 @@ router.post(
 
       // Use transaction to reserve funds atomically
       const result = await prisma.$transaction(async (tx) => {
-        // 1. Fetch user to check bank details
+        // 1. Fetch user to check bank details and phone verification
         const user = await tx.user.findUnique({
           where: { id: req.userId! },
-          select: { bankName: true, accountHolderName: true, accountNumber: true }
+          select: { bankName: true, accountHolderName: true, accountNumber: true, isPhoneVerified: true }
         })
+
+        if (!user?.isPhoneVerified) {
+          throw new Error('Please verify your phone number before making a withdrawal.')
+        }
 
         if (!user?.bankName || !user?.accountNumber || !user?.accountHolderName) {
           throw new Error('Please complete your bank details in Settings before withdrawing.')

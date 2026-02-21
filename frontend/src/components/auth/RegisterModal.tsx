@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import intlTelInput from 'intl-tel-input'
+import 'intl-tel-input/build/css/intlTelInput.css'
 import { UserPlusIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
@@ -21,7 +23,10 @@ export default function RegisterModal() {
         referralCode: '',
         acceptedTerms: false,
         marketing: false,
+        phoneNumber: '',
     })
+    const phoneInputRef = useRef<HTMLInputElement>(null)
+    const [iti, setIti] = useState<any>(null)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
     const [config, setConfig] = useState<any>(null)
@@ -37,6 +42,28 @@ export default function RegisterModal() {
         }
     }, [isRegisterOpen, config])
 
+    useEffect(() => {
+        if (isRegisterOpen && phoneInputRef.current) {
+            const instance = intlTelInput(phoneInputRef.current, {
+                initialCountry: 'auto',
+                geoIpLookup: (callback) => {
+                    fetch('https://ipapi.co/json')
+                        .then((res) => res.json())
+                        .then((data) => callback(data.country_code?.toLowerCase() || 'my'))
+                        .catch(() => callback('my'))
+                },
+            })
+            // Load utils script for formatting/validation (V24+ method)
+            if (!(window as any).intlTelInputUtils) {
+                (intlTelInput as any).loadUtils('https://cdn.jsdelivr.net/npm/intl-tel-input@26.5.1/build/js/utils.js')
+            }
+            setIti(instance)
+            return () => {
+                instance.destroy()
+            }
+        }
+    }, [isRegisterOpen])
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError('')
@@ -49,6 +76,12 @@ export default function RegisterModal() {
                 return
             }
 
+            if (iti && formData.phoneNumber && !iti.isValidNumber()) {
+                setError('Invalid phone number format')
+                setLoading(false)
+                return
+            }
+
             const payload: any = {
                 email: formData.email,
                 password: formData.password,
@@ -57,6 +90,7 @@ export default function RegisterModal() {
                 acceptedTermsVersion: config?.termsVersion || '1.0',
                 acceptedPrivacyVersion: config?.privacyVersion || '1.0',
                 acceptedMarketingEmails: formData.marketing,
+                phoneNumber: iti && formData.phoneNumber ? iti.getNumber() : undefined,
             }
             if (formData.referralCode) {
                 payload.referralCode = formData.referralCode
@@ -137,6 +171,27 @@ export default function RegisterModal() {
                             placeholder="you@example.com"
                             className="w-full px-3 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
                         />
+                    </div>
+
+                    <div className="phone-input-container">
+                        <label className="block text-xs font-medium mb-1.5 text-gray-300">
+                            Phone Number <span className="text-gray-500">(Optional)</span>
+                        </label>
+                        <input
+                            ref={phoneInputRef}
+                            type="tel"
+                            value={formData.phoneNumber}
+                            onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
+                        />
+                        <style jsx global>{`
+                            .iti { width: 100%; display: block; }
+                            .iti__country-list { background-color: #0f1219; border: 1px solid #1f2937; color: white; width: 300px; }
+                            .iti__country:hover { background-color: #1f2937; }
+                            .iti__selected-flag { background-color: transparent !important; }
+                            .iti__country-name, .iti__dial-code { color: #9ca3af; }
+                            .iti__country.iti__highlight .iti__country-name, .iti__country.iti__highlight .iti__dial-code { color: white; }
+                        `}</style>
                     </div>
 
                     <div>
