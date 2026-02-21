@@ -68,13 +68,15 @@ export default function RegisterModal() {
         setLoading(true)
 
         try {
+            const rawPhoneInput = (phoneInputRef.current?.value || formData.phoneNumber || '').trim()
+
             if (!formData.acceptedTerms) {
                 setError('You must agree to the Terms of Service and Privacy Policy')
                 setLoading(false)
                 return
             }
 
-            if (iti && formData.phoneNumber && !iti.isValidNumber()) {
+            if (iti && rawPhoneInput && !iti.isValidNumber()) {
                 setError('Invalid phone number format')
                 setLoading(false)
                 return
@@ -88,7 +90,7 @@ export default function RegisterModal() {
                 acceptedTermsVersion: config?.termsVersion || '1.0',
                 acceptedPrivacyVersion: config?.privacyVersion || '1.0',
                 acceptedMarketingEmails: formData.marketing,
-                phoneNumber: iti && formData.phoneNumber ? iti.getNumber() : undefined,
+                phoneNumber: rawPhoneInput ? (iti?.getNumber() || rawPhoneInput) : undefined,
             }
             if (formData.referralCode) {
                 payload.referralCode = formData.referralCode

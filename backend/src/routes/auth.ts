@@ -1,5 +1,5 @@
 import express from 'express'
-import { isValidPhoneNumber, parsePhoneNumber } from 'libphonenumber-js'
+import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { body, validationResult } from 'express-validator'
@@ -10,6 +10,25 @@ import { authRateLimiter, sanitizeInput } from '../middleware/security'
 import crypto from 'crypto'
 
 const router = express.Router()
+
+function normalizePhoneNumber(raw?: string | null): string | null {
+  const value = (raw || '').trim()
+  if (!value) return null
+
+  // Prefer explicit international format first.
+  const international = parsePhoneNumberFromString(value)
+  if (international?.isValid()) {
+    return international.format('E.164')
+  }
+
+  // Fallback for local numbers entered without country code.
+  const localMy = parsePhoneNumberFromString(value, 'MY')
+  if (localMy?.isValid()) {
+    return localMy.format('E.164')
+  }
+
+  return null
+}
 
 // Register
 router.post(
@@ -30,7 +49,7 @@ router.post(
     body('acceptedMarketingEmails').optional().isBoolean(),
     body('phoneNumber').optional().trim().custom((value) => {
       if (!value) return true
-      if (isValidPhoneNumber(value)) return true
+      if (normalizePhoneNumber(value)) return true
       throw new Error('Invalid international phone number format')
     }),
   ],
@@ -109,7 +128,7 @@ router.post(
           acceptedTermsAt: new Date(),
           acceptedPrivacyAt: new Date(),
 
-          phoneNumber: phoneNumber ? parsePhoneNumber(phoneNumber).format('E.164') : null,
+          phoneNumber: normalizePhoneNumber(phoneNumber),
 
           isEmailVerified: false,
           emailVerificationToken: verificationTokenHash,
@@ -473,7 +492,7 @@ router.put(
     body('lastName').optional().trim().isLength({ max: 100 }).escape(),
     body('phoneNumber').optional().trim().custom((value) => {
       if (!value) return true
-      if (isValidPhoneNumber(value)) return true
+      if (normalizePhoneNumber(value)) return true
       throw new Error('Invalid international phone number format')
     }),
     body('bankName').optional().trim().isLength({ max: 100 }).escape(),
@@ -500,7 +519,7 @@ router.put(
       if (firstName) updateData.firstName = firstName
       if (lastName) updateData.lastName = lastName
       if (phoneNumber !== undefined) {
-        updateData.phoneNumber = phoneNumber ? parsePhoneNumber(phoneNumber).format('E.164') : null
+        updateData.phoneNumber = normalizePhoneNumber(phoneNumber)
       }
       if (req.body.bankName !== undefined) updateData.bankName = req.body.bankName
       if (req.body.accountHolderName !== undefined) updateData.accountHolderName = req.body.accountHolderName
