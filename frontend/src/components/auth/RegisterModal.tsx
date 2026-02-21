@@ -169,7 +169,7 @@ export default function RegisterModal() {
                         />
                     </div>
 
-                    <div className="phone-input-container">
+                    <div className="phone-input-container w-full">
                         <label className="block text-xs font-medium mb-1.5 text-gray-300">
                             Phone Number <span className="text-gray-500">(Optional)</span>
                         </label>
@@ -182,11 +182,29 @@ export default function RegisterModal() {
                         />
                         <style jsx global>{`
                             .iti { width: 100%; display: block; }
-                            .iti__country-list { background-color: #0f1219; border: 1px solid #1f2937; color: white; width: 300px; }
-                            .iti__country:hover { background-color: #1f2937; }
+                            .iti__country-list { 
+                                background-color: #0f1219; 
+                                border: 1px solid #1f2937; 
+                                color: white; 
+                                border-radius: 0.5rem;
+                                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.25);
+                                width: 100%;
+                                max-width: 320px;
+                            }
+                            .iti__search-input {
+                                background-color: #1a1e29;
+                                border: 1px solid #2d3748;
+                                color: white;
+                                border-radius: 0.375rem;
+                            }
+                            .iti__country:hover, .iti__country.iti__highlight { 
+                                background-color: #1f2937; 
+                            }
                             .iti__selected-flag { background-color: transparent !important; }
-                            .iti__country-name, .iti__dial-code { color: #9ca3af; }
+                            .iti__country-name { color: #d1d5db; }
+                            .iti__dial-code { color: #9ca3af; }
                             .iti__country.iti__highlight .iti__country-name, .iti__country.iti__highlight .iti__dial-code { color: white; }
+                            .iti__divider { border-bottom: 1px solid #1f2937; }
                         `}</style>
                     </div>
 
