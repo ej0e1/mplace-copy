@@ -98,7 +98,7 @@ export default function SellerDashboardPage() {
     fetchDashboardData(controller.signal)
 
     return () => controller.abort()
-  }, [user, isHydrated, router])
+  }, [user?.id, isHydrated, router])
 
 
   if (loading) {
@@ -1819,6 +1819,7 @@ function DisputesTab() {
 }
 
 function WithdrawalsTab() {
+  const MIN_WITHDRAWAL_AMOUNT = 20
   const snackbar = useSnackbar()
   const { user } = useAuthStore()
   const { confirmAction } = useConfirm()
@@ -1875,6 +1876,11 @@ function WithdrawalsTab() {
 
   const handleRequest = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+
+    if (parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT) {
+      snackbar.error(`Minimum withdrawal amount is RM${MIN_WITHDRAWAL_AMOUNT}`)
+      return
+    }
 
     // 1. Check if bank details exist
     if (!user?.bankName || !user?.accountNumber || !user?.accountHolderName) {
@@ -2005,7 +2011,7 @@ function WithdrawalsTab() {
               <input
                 type="number"
                 step="0.01"
-                min="1"
+                min={MIN_WITHDRAWAL_AMOUNT}
                 max={balance}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -2022,12 +2028,12 @@ function WithdrawalsTab() {
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              You can withdraw up to {convertPrice(balance)}
+              Minimum RM{MIN_WITHDRAWAL_AMOUNT}. You can withdraw up to {convertPrice(balance)}
             </p>
           </div>
           <button
             type="submit"
-            disabled={loading || !amount || parseFloat(amount) > balance || parseFloat(amount) < 1 || !user?.bankName}
+            disabled={loading || !amount || parseFloat(amount) > balance || parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT || !user?.bankName}
             className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? 'Requesting...' : 'Request Withdrawal'}

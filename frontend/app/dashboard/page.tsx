@@ -1431,6 +1431,7 @@ function LibraryTab({ onOpenDisputes }: { onOpenDisputes: () => void }) {
 
 // Withdrawals Tab Component
 function WithdrawalsTab() {
+  const MIN_WITHDRAWAL_AMOUNT = 20
   const snackbar = useSnackbar()
   const { user } = useAuthStore()
   const { confirmAction } = useConfirm()
@@ -1458,6 +1459,11 @@ function WithdrawalsTab() {
 
   const handleRequest = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+
+    if (parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT) {
+      snackbar.error(`Minimum withdrawal amount is RM${MIN_WITHDRAWAL_AMOUNT}`)
+      return
+    }
 
     // 1. Check if bank details exist
     if (!user?.bankName || !user?.accountNumber || !user?.accountHolderName) {
@@ -1597,7 +1603,7 @@ function WithdrawalsTab() {
           <input
             type="number"
             step="0.01"
-            min="1"
+            min={MIN_WITHDRAWAL_AMOUNT}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder={`Amount (${adminDefault})`}
@@ -1606,12 +1612,15 @@ function WithdrawalsTab() {
           />
           <button
             type="submit"
-            disabled={loading || !user?.bankName}
+            disabled={loading || !user?.bankName || !amount || parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT}
             className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50"
           >
             {loading ? 'Requesting...' : 'Request Withdrawal'}
           </button>
         </form>
+        <p className="text-xs text-gray-500 mt-2">
+          Minimum withdrawal is RM{MIN_WITHDRAWAL_AMOUNT}.
+        </p>
       </div>
 
       {withdrawals.length > 0 && (

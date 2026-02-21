@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { loadStripe } from '@stripe/stripe-js'
-import { CreditCardIcon } from '@heroicons/react/24/outline'
+import { CreditCardIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useCurrencyStore } from '@/src/store/currency'
@@ -22,6 +22,7 @@ interface PublicGateway {
 }
 
 export default function WalletPage() {
+  const MIN_TOPUP_AMOUNT = 1
   const snackbar = useSnackbar()
   const router = useRouter()
   const { user, isHydrated } = useAuthStore((state) => ({
@@ -92,8 +93,8 @@ export default function WalletPage() {
 
   const handleAddFunds = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (parseFloat(amount) < 1) {
-      snackbar.warning(`Minimum amount is ${adminSymbol}1`)
+    if (parseFloat(amount) < MIN_TOPUP_AMOUNT) {
+      snackbar.warning(`Minimum amount is ${adminSymbol}${MIN_TOPUP_AMOUNT}`)
       return
     }
     if (!selectedGateway) {
@@ -161,7 +162,17 @@ export default function WalletPage() {
       <Navigation />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-2xl">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8">Add Funds to Wallet</h1>
+        <div className="mb-6 sm:mb-8 flex items-center justify-between gap-4">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold">Add Funds to Wallet</h1>
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard')}
+            aria-label="Back to dashboard"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-card-border bg-card/60 text-gray-300 hover:text-white hover:border-gray-500 transition-colors"
+          >
+            <XMarkIcon className="h-5 w-5" />
+          </button>
+        </div>
 
         <div className="glass rounded-2xl p-4 sm:p-6 mb-6 border border-card-border">
           <h2 className="text-lg sm:text-xl font-semibold mb-4">Current Balance</h2>
@@ -181,7 +192,7 @@ export default function WalletPage() {
               <input
                 type="number"
                 step="0.01"
-                min="1"
+                min={MIN_TOPUP_AMOUNT}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="Enter amount"
