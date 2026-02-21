@@ -29,16 +29,20 @@ export default function Modal({ isOpen, onClose, children, maxWidth = 'max-w-md'
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
             <div className="fixed inset-0" onClick={onClose} />
-            <div className={`bg-[#0f1219] w-full ${maxWidth} rounded-2xl border border-gray-800 shadow-2xl relative z-10 animate-slide-up flex flex-col overflow-hidden`}>
-                <button
-                    onClick={onClose}
-                    className="absolute right-4 top-4 text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-lg z-20"
-                >
-                    <XMarkIcon className="w-5 h-5" />
-                </button>
+            <div className={`bg-[#0f1219] w-full ${maxWidth} rounded-2xl border border-gray-800 shadow-xl relative z-10 animate-slide-up flex flex-col overflow-hidden max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-4rem)]`}>
+                <div className="absolute right-3 top-3 z-20">
+                    <button
+                        onClick={onClose}
+                        className="text-gray-400 hover:text-white transition-colors p-1.5 hover:bg-white/10 rounded-lg bg-[#0f1219]/60 backdrop-blur-md"
+                    >
+                        <XMarkIcon className="w-5 h-5" />
+                    </button>
+                </div>
 
-                <div className="p-6 sm:p-8 overflow-y-auto max-h-[90vh]">
-                    {children}
+                <div className="overflow-y-auto w-full custom-scrollbar">
+                    <div className="p-5 sm:p-7 flex flex-col">
+                        {children}
+                    </div>
                 </div>
             </div>
         </div>
