@@ -59,8 +59,8 @@ export default function ProductCard({ product }: { product: Product }) {
     const isLowStock = product.stock > 0 && product.stock < 10
 
     return (
-        <div
-            onClick={() => router.push(`/products/${product.slug || product.id}`)}
+        <Link
+            href={`/products/${product.slug || product.id}`}
             className="glass-hover rounded-xl overflow-hidden group cursor-pointer relative flex h-[160px] flex-col border border-card-border/60 bg-card/40 backdrop-blur-sm"
         >
             <div className="flex h-full flex-col p-3">
@@ -127,9 +127,12 @@ export default function ProductCard({ product }: { product: Product }) {
                         <span className="text-[11px]">{product.stock} in stock</span>
                     </div>
                     <button
-                        onClick={handleAddToCart}
+                        onClick={(e) => {
+                            e.preventDefault()
+                            handleAddToCart(e)
+                        }}
                         disabled={product.stock === 0 || !user}
-                        className="bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-black font-semibold py-1.5 px-3 rounded-lg transition-all text-[11px] flex items-center justify-center gap-1.5"
+                        className="bg-accent-cyan hover:bg-accent-cyan/90 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-black font-semibold py-1.5 px-3 rounded-lg transition-all text-[11px] flex items-center justify-center gap-1.5 relative z-10"
                     >
                         <ShoppingBagIcon className="w-3.5 h-3.5" />
                         {product.stock === 0
@@ -140,6 +143,6 @@ export default function ProductCard({ product }: { product: Product }) {
                     </button>
                 </div>
             </div>
-        </div>
+        </Link>
     )
 }
