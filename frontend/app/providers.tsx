@@ -11,7 +11,7 @@ import { useCurrencyStore } from '@/src/store/currency'
 import { useAuthStore } from '@/src/store/auth'
 import { fetchPublicConfig, primePublicConfigCache, type PublicConfig } from '@/src/lib/publicConfig'
 
-const PUBLIC_CONFIG_REFRESH_MS = 60 * 1000
+const PUBLIC_CONFIG_REFRESH_MS = 10 * 1000
 
 export function Providers({
   children,

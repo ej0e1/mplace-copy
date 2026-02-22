@@ -6,8 +6,6 @@ import { DEFAULT_ANNOUNCEMENT, type SiteAnnouncement } from '@/src/types/announc
 import { getAnnouncementIcon } from '@/src/components/announcement/icons'
 import { fetchPublicConfig, getCachedPublicConfig, invalidatePublicConfigCache } from '@/src/lib/publicConfig'
 
-const ANNOUNCEMENT_REFRESH_MS = 60 * 1000
-
 function withAlpha(hex: string, alpha = 'CC') {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex
   return `${hex}${alpha}`
@@ -47,31 +45,22 @@ export default function TopAnnouncementBar() {
       invalidatePublicConfigCache()
       void fetchAnnouncement(true)
     }
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== 'public-config-updated-at') return
-      setDismissed(false)
-      invalidatePublicConfigCache()
-      void fetchAnnouncement(true)
-    }
     const onPublicConfigUpdated = () => {
       setDismissed(false)
-      invalidatePublicConfigCache()
-      void fetchAnnouncement(true)
+      const latest = getCachedPublicConfig()?.announcement as SiteAnnouncement | null
+      if (mounted) {
+        setAnnouncement(latest || null)
+        setLoading(false)
+      }
     }
 
     window.addEventListener('announcement:updated', onAnnouncementUpdated)
     window.addEventListener('public-config:updated', onPublicConfigUpdated)
-    window.addEventListener('storage', onStorage)
-    const intervalId = window.setInterval(() => {
-      void fetchAnnouncement(true)
-    }, ANNOUNCEMENT_REFRESH_MS)
 
     return () => {
       mounted = false
       window.removeEventListener('announcement:updated', onAnnouncementUpdated)
       window.removeEventListener('public-config:updated', onPublicConfigUpdated)
-      window.removeEventListener('storage', onStorage)
-      window.clearInterval(intervalId)
     }
   }, [])
 

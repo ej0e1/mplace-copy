@@ -6,7 +6,7 @@ const router = express.Router()
 
 router.get('/public', async (req, res) => {
   try {
-    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120')
+    res.setHeader('Cache-Control', 'no-store')
 
     let [config, announcement, exchangeRates] = await Promise.all([
       prisma.platformConfig.findFirst(),
