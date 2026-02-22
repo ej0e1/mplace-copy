@@ -792,6 +792,41 @@ export default function CartPage() {
             <div className="lg:col-span-2 space-y-4">
               {[1, 2].map((i) => <CartItemSkeleton key={i} />)}
             </div>
+                    {(requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
+                      <p className="text-xs text-gray-400 italic">Some listings will request this after payment.</p>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {requireBuyerEmailBefore && (
+                        <div className="group">
+                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer Email</label>
+                          <input
+                            type="email"
+                            required
+                            value={buyerContactEmail}
+                            onChange={(e) => setBuyerContactEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
+                          />
+                        </div>
+                      )}
+                      {requireBuyerWhatsappBefore && (
+                        <div className="group">
+                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer WhatsApp</label>
+                          <input
+                            type="tel"
+                            required
+                            value={buyerWhatsapp}
+                            onChange={(e) => setBuyerWhatsapp(e.target.value)}
+                            placeholder="+60123456789"
+                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
+                          />
+                          <p className="text-xs text-gray-500 mt-1.5 ml-1">Include country code (E.164 format).</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             <div className="lg:col-span-1">
               <CartSummarySkeleton />
             </div>
@@ -868,6 +903,62 @@ export default function CartPage() {
                   </div>
                 )
               })}
+
+              {/* Buyer Contact Information */}
+              {(requireBuyerEmailBefore || requireBuyerWhatsappBefore) && (
+                <div className="glass rounded-2xl border border-card-border overflow-hidden">
+                  <div className="px-5 py-4 border-b border-card-border bg-gradient-to-r from-blue-500/10 to-transparent flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+                      <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" /></svg>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Contact Information</h3>
+                      <p className="text-xs text-gray-400">Required by seller to deliver your product</p>
+                    </div>
+                  </div>
+                  <div className="p-5 space-y-4">
+                    {checkoutInstructionMessages.length > 0 && (
+                      <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
+                        {checkoutInstructionMessages.map((message, idx) => (
+                          <p key={idx} className="text-xs text-blue-200">Note: {message}</p>
+                        ))}
+                      </div>
+                    )}
+                    {(requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
+                      <p className="text-xs text-gray-400 italic">Some listings will request this after payment.</p>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {requireBuyerEmailBefore && (
+                        <div className="group">
+                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer Email</label>
+                          <input
+                            type="email"
+                            required
+                            value={buyerContactEmail}
+                            onChange={(e) => setBuyerContactEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
+                          />
+                        </div>
+                      )}
+                      {requireBuyerWhatsappBefore && (
+                        <div className="group">
+                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer WhatsApp</label>
+                          <input
+                            type="tel"
+                            required
+                            value={buyerWhatsapp}
+                            onChange={(e) => setBuyerWhatsapp(e.target.value)}
+                            placeholder="+60123456789"
+                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
+                          />
+                          <p className="text-xs text-gray-500 mt-1.5 ml-1">Include country code (E.164 format).</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-1">
@@ -895,52 +986,6 @@ export default function CartPage() {
                 </div>
 
                 <div className="mb-6">
-                  {(requireBuyerEmailBefore || requireBuyerWhatsappBefore || requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
-                    <div className="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3">
-                      <p className="text-xs text-blue-200">
-                        Seller requires contact information to deliver your product.
-                      </p>
-                      {(requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
-                        <p className="text-xs text-blue-300 mt-1">
-                          Some listings will request this after payment.
-                        </p>
-                      )}
-                      {checkoutInstructionMessages.map((message, idx) => (
-                        <p key={idx} className="text-xs text-blue-200 mt-1">Note: {message}</p>
-                      ))}
-                    </div>
-                  )}
-                  {(requireBuyerEmailBefore || requireBuyerWhatsappBefore) && (
-                    <div className="space-y-3 mb-4">
-                      {requireBuyerEmailBefore && (
-                        <div>
-                          <label className="block text-sm font-medium mb-2 text-gray-300">Buyer Email</label>
-                          <input
-                            type="email"
-                            required
-                            value={buyerContactEmail}
-                            onChange={(e) => setBuyerContactEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="w-full px-3 py-2.5 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-                          />
-                        </div>
-                      )}
-                      {requireBuyerWhatsappBefore && (
-                        <div>
-                          <label className="block text-sm font-medium mb-2 text-gray-300">Buyer WhatsApp</label>
-                          <input
-                            type="tel"
-                            required
-                            value={buyerWhatsapp}
-                            onChange={(e) => setBuyerWhatsapp(e.target.value)}
-                            placeholder="+60123456789"
-                            className="w-full px-3 py-2.5 bg-white/5 border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-white placeholder-gray-500"
-                          />
-                          <p className="text-xs text-gray-500 mt-1">Include country code (E.164 format).</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
                   <label className="block text-sm font-medium mb-3 text-gray-300">Payment Method</label>
                   <div className="space-y-3">
                     <label className="flex items-center gap-3 p-3 glass rounded-lg border border-card-border cursor-pointer hover:border-gray-500 transition-all">
