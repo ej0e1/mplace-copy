@@ -175,6 +175,7 @@ export default function MarketplacePage() {
                 <button
                   key={c.slug}
                   onClick={() => {
+                    if (selectedCategory === c.slug) return
                     setSelectedCategory(c.slug)
                     setLoading(true) // Immediate visual feedback
                     setError(null)
@@ -193,7 +194,9 @@ export default function MarketplacePage() {
               <select
                 value={sort}
                 onChange={(e) => {
-                  setSort(e.target.value)
+                  const newSort = e.target.value
+                  if (sort === newSort) return
+                  setSort(newSort)
                   setLoading(true) // Immediate visual feedback
                   setError(null)
                 }}

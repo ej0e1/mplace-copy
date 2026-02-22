@@ -51,6 +51,15 @@ function ProgressBarInner() {
 
                 // Ignore if it's the exact same page and search params
                 if (targetPathname === currentPathname && targetSearch === currentSearch) {
+                    // If there's a different hash, let the browser handle the jump
+                    if (url.hash && url.hash !== window.location.hash) {
+                        return
+                    }
+                    e.preventDefault()
+                    // Replicate standard Link behavior: scroll to top if not a hash link
+                    if (!url.hash) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }
                     return
                 }
 
