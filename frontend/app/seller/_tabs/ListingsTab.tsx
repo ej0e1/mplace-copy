@@ -643,26 +643,80 @@ export function ListingsTab() {
                   </div>
                 </section>
 
-                {/* Product Variants */}
+                {/* Pricing & Warranty */}
                 <section className="space-y-5 pt-2">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center">
-                        <Squares2X2Icon className="w-5 h-5 text-indigo-400" />
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                        <CurrencyDollarIcon className="w-5 h-5 text-emerald-400" />
                       </div>
-                      <h4 className="text-base font-semibold text-white tracking-wide">Product Variants (Optional)</h4>
+                      <h4 className="text-base font-semibold text-white tracking-wide">Pricing, Warranty & Variants</h4>
                     </div>
                     <button
                       type="button"
                       onClick={() => setFormData({
                         ...formData,
-                        variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price || '0', stock: formData.deliveryType === 'MANUAL' ? 0 : 0, warrantyDays: formData.warrantyDays || 1 }]
+                        variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price || '0', stock: 0, warrantyDays: formData.warrantyDays || 1 }]
                       })}
                       className="text-sm font-medium text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors"
                     >
                       <PlusIcon className="w-4 h-4" />
                       Add Variant
                     </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="group">
+                      <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Price ({getAdminSymbol()})</label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                          <span className="text-gray-500 font-medium">{getAdminSymbol()}</span>
+                        </div>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={formData.price}
+                          onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                          required
+                          className="w-full pl-11 pr-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-white placeholder-gray-600 transition-all font-medium"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="group">
+                      <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Warranty Duration</label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={formData.warrantyDays}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value)
+                            setFormData({ ...formData, warrantyDays: isNaN(val) ? 0 : val })
+                          }}
+                          className="w-full px-4 pr-16 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-white transition-all font-medium"
+                        />
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium border-l border-white/10 pl-3">days</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-2 ml-1">Set 0 for no warranty. Default: 1 day.</p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl p-4 bg-gradient-to-br from-white/[0.03] to-transparent border border-white/5 flex items-start gap-4">
+                    <div className="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
+                      <InformationCircleIcon className="w-5 h-5 text-cyan-400" />
+                    </div>
+                    <div>
+                      <h5 className="text-sm font-medium text-white mb-1">Stock Management</h5>
+                      <p className="text-sm text-gray-400 leading-relaxed">
+                        {formData.deliveryType === 'AUTO'
+                          ? 'For automatic delivery, stock is calculated automatically from the valid keys you upload after creating this product.'
+                          : 'For manual delivery, stock is managed by the manual value you set below.'}
+                      </p>
+                    </div>
                   </div>
 
                   {formData.variants.length > 0 && (
@@ -680,7 +734,7 @@ export function ListingsTab() {
                                 setFormData({ ...formData, variants: newVariants })
                               }}
                               required
-                              placeholder="e.g. Standard Edition"
+                              placeholder="e.g. 1 Month"
                               className="w-full px-3 py-2.5 text-sm bg-black/20 border border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-white transition-all"
                             />
                           </div>
@@ -746,75 +800,11 @@ export function ListingsTab() {
                       <div className="rounded-xl p-3 bg-indigo-500/5 border border-indigo-500/10 flex items-start gap-3 mt-4">
                         <InformationCircleIcon className="w-5 h-5 text-indigo-400 flex-shrink-0 mt-0.5" />
                         <p className="text-xs text-gray-400 leading-relaxed">
-                          If variants are provided, buyers must select one before purchasing. The base price and base manual stock limit (if manual) configured below will act as fallback defaults.
+                          Optional variants live inside Pricing & Warranty. Buyers must choose one variant when variants exist.
                         </p>
                       </div>
                     </div>
                   )}
-                </section>
-
-                {/* Pricing & Warranty */}
-                <section className="space-y-5 pt-2">
-                  <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                      <CurrencyDollarIcon className="w-5 h-5 text-emerald-400" />
-                    </div>
-                    <h4 className="text-base font-semibold text-white tracking-wide">Pricing & Warranty</h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div className="group">
-                      <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Price ({getAdminSymbol()})</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                          <span className="text-gray-500 font-medium">{getAdminSymbol()}</span>
-                        </div>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={formData.price}
-                          onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                          required
-                          className="w-full pl-11 pr-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-white placeholder-gray-600 transition-all font-medium"
-                          placeholder="0.00"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="group">
-                      <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Warranty Duration</label>
-                      <div className="relative">
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          value={formData.warrantyDays}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value)
-                            setFormData({ ...formData, warrantyDays: isNaN(val) ? 0 : val })
-                          }}
-                          className="w-full px-4 pr-16 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-white transition-all font-medium"
-                        />
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium border-l border-white/10 pl-3">days</span>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-2 ml-1">Set 0 for no warranty. Default: 1 day.</p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl p-4 bg-gradient-to-br from-white/[0.03] to-transparent border border-white/5 flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
-                      <InformationCircleIcon className="w-5 h-5 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h5 className="text-sm font-medium text-white mb-1">Stock Management</h5>
-                      <p className="text-sm text-gray-400 leading-relaxed">
-                        {formData.deliveryType === 'AUTO'
-                          ? 'For automatic delivery, stock is calculated automatically from the valid keys you upload after creating this product.'
-                          : 'For manual delivery, stock is managed by the manual value you set below.'}
-                      </p>
-                    </div>
-                  </div>
                 </section>
 
                 {/* Delivery Settings */}
