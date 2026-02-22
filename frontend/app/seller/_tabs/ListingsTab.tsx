@@ -112,9 +112,16 @@ export function ListingsTab() {
       const effectiveManualStock = formData.deliveryType === 'MANUAL'
         ? (formData.variants.length > 0 ? variantStockTotal : formData.manualStock)
         : 0
+      const hasVariants = formData.variants.length > 0
+      const effectivePrice = hasVariants
+        ? (() => {
+            const prices = formData.variants.map((v: any) => parseFloat(v.price)).filter((n) => !isNaN(n) && n >= 0)
+            return prices.length > 0 ? Math.min(...prices) : 0
+          })()
+        : parseFloat(formData.price) || 0
       const payload: any = {
         title: formData.title,
-        price: parseFloat(formData.price),
+        price: effectivePrice,
         categoryId: formData.categoryId,
         description: formData.description || null,
         imageUrl: formData.imageUrl || null,
@@ -327,8 +334,11 @@ export function ListingsTab() {
 
   const nextStep = () => {
     if (currentStep === 1) {
-      if (!formData.title || !formData.categoryId || !formData.price || Number(formData.price) <= 0) {
-        snackbar.error('Please fill in required basic details (Title, Category, Valid Price)'); return
+      const hasVariants = formData.variants.length > 0
+      const needsPrice = !hasVariants && (!formData.price || Number(formData.price) <= 0)
+      if (!formData.title || !formData.categoryId || needsPrice) {
+        snackbar.error(hasVariants ? 'Please fill in Title and Category' : 'Please fill in required basic details (Title, Category, Valid Price)')
+        return
       }
     }
     setCurrentStep(prev => Math.min(prev + 1, 3))
@@ -559,21 +569,28 @@ export function ListingsTab() {
                             ))}
                           </select>
                         </div>
-                        <div className="group">
-                          <label className="block text-sm font-semibold mb-2 text-gray-400 group-focus-within:text-purple-400 transition-colors uppercase tracking-wider text-[11px]">Price ({getAdminSymbol()})</label>
-                          <div className="relative">
-                            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">{getAdminSymbol()}</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={formData.price}
-                              onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                              required
-                              className="w-full pl-12 pr-5 py-4 bg-white/[0.03] border border-white/10 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 text-white transition-all font-bold"
-                              placeholder="0.00"
-                            />
+                        {formData.variants.length === 0 && (
+                          <div className="group">
+                            <label className="block text-sm font-semibold mb-2 text-gray-400 group-focus-within:text-purple-400 transition-colors uppercase tracking-wider text-[11px]">Price ({getAdminSymbol()})</label>
+                            <div className="relative">
+                              <span className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-500 font-bold">{getAdminSymbol()}</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={formData.price}
+                                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                                required
+                                className="w-full pl-12 pr-5 py-4 bg-white/[0.03] border border-white/10 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 text-white transition-all font-bold"
+                                placeholder="0.00"
+                              />
+                            </div>
                           </div>
-                        </div>
+                        )}
+                        {formData.variants.length > 0 && (
+                          <div className="group md:col-span-2">
+                            <p className="text-sm text-gray-500 italic">Pricing is set per variant in Step 3.</p>
+                          </div>
+                        )}
                       </div>
 
                       <div className="group">
@@ -664,7 +681,10 @@ export function ListingsTab() {
                         <h4 className="font-bold text-lg text-white">Product Variants ({formData.variants.length})</h4>
                         <button
                           type="button"
-                          onClick={() => setFormData({ ...formData, variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price, stock: 0, warrantyDays: formData.warrantyDays }] })}
+                          onClick={() => {
+                            const defaultPrice = formData.price || (formData.variants[0]?.price ?? '0')
+                            setFormData({ ...formData, variants: [...formData.variants, { id: undefined, variantName: '', price: defaultPrice, stock: 0, warrantyDays: formData.warrantyDays }] })
+                          }}
                           className="px-4 py-2 rounded-xl bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 transition-all text-sm font-bold flex items-center gap-2"
                         >
                           <PlusIcon className="w-4 h-4" /> Add Variant
@@ -749,7 +769,21 @@ export function ListingsTab() {
                         </div>
                         <div>
                           <p className="text-[10px] text-gray-500 uppercase tracking-widest">Pricing</p>
-                          <p className="text-purple-400 font-bold">{formData.price} {getAdminSymbol()}</p>
+                          {formData.variants.length > 0 ? (
+                            <div className="space-y-1">
+                              <p className="text-purple-400 font-bold">
+                                From {formData.variants.reduce((min, v) => {
+                                  const p = parseFloat(v.price)
+                                  return !isNaN(p) && p >= 0 && (min === null || p < min) ? p : min
+                                }, null as number | null) ?? 0} {getAdminSymbol()}
+                              </p>
+                              <p className="text-xs text-gray-500 truncate" title={formData.variants.map((v: any) => `${v.variantName}: ${v.price}`).join(', ')}>
+                                {formData.variants.map((v: any) => `${v.variantName}: ${v.price}`).join(' • ')}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-purple-400 font-bold">{formData.price} {getAdminSymbol()}</p>
+                          )}
                         </div>
                       </div>
                     </div>
