@@ -62,6 +62,7 @@ async function proxyRequest(request: Request, path: string) {
             method: request.method,
             headers,
             body,
+            cache: 'no-store',
         })
 
         const data = await response.json().catch(() => null)
