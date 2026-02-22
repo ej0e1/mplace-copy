@@ -792,41 +792,6 @@ export default function CartPage() {
             <div className="lg:col-span-2 space-y-4">
               {[1, 2].map((i) => <CartItemSkeleton key={i} />)}
             </div>
-                    {(requireBuyerEmailAfter || requireBuyerWhatsappAfter) && (
-                      <p className="text-xs text-gray-400 italic">Some listings will request this after payment.</p>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {requireBuyerEmailBefore && (
-                        <div className="group">
-                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer Email</label>
-                          <input
-                            type="email"
-                            required
-                            value={buyerContactEmail}
-                            onChange={(e) => setBuyerContactEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
-                          />
-                        </div>
-                      )}
-                      {requireBuyerWhatsappBefore && (
-                        <div className="group">
-                          <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-blue-400 transition-colors">Buyer WhatsApp</label>
-                          <input
-                            type="tel"
-                            required
-                            value={buyerWhatsapp}
-                            onChange={(e) => setBuyerWhatsapp(e.target.value)}
-                            placeholder="+60123456789"
-                            className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 text-white placeholder-gray-600 transition-all"
-                          />
-                          <p className="text-xs text-gray-500 mt-1.5 ml-1">Include country code (E.164 format).</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
             <div className="lg:col-span-1">
               <CartSummarySkeleton />
             </div>
