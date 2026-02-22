@@ -130,22 +130,22 @@ function SnackbarItem({ snackbar, onDismiss, index }: { snackbar: Snackbar & { e
   return (
     <div
       className={`
-        pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-full shadow-2xl
+        pointer-events-auto flex items-start gap-3 px-5 py-4 rounded-2xl shadow-2xl
         ${config.bg} text-white font-medium
         animate-snackbar-in
         ${snackbar.exiting ? 'animate-snackbar-out' : ''}
         backdrop-blur-xl border border-white/20
-        min-w-[200px] max-w-[90vw] sm:max-w-md
+        min-w-[280px] max-w-[500px] w-fit break-words whitespace-normal text-sm leading-relaxed
       `}
       style={{
         animationDelay: `${index * 50}ms`,
       }}
     >
-      <Icon className="w-5 h-5 flex-shrink-0" />
-      <span className="flex-1 text-sm sm:text-base truncate">{snackbar.message}</span>
+      <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" />
+      <span className="flex-1">{snackbar.message}</span>
       <button
         onClick={onDismiss}
-        className="flex-shrink-0 p-1 hover:bg-white/20 rounded-full transition-colors"
+        className="flex-shrink-0 p-1 hover:bg-white/20 rounded-full transition-colors mt-0.5"
       >
         <XMarkIcon className="w-4 h-4" />
       </button>
