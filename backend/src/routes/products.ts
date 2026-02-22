@@ -4,7 +4,7 @@ import { authenticate, requireSeller, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { deleteValidationService } from '../services/deleteValidation'
-import { normalizeToUSD } from '../utils/exchangeRates'
+import { normalizeToBase } from '../utils/exchangeRates'
 import { generateUniqueProductSlug } from '../utils/slug'
 
 const router = express.Router()
@@ -241,12 +241,12 @@ router.post(
 
       // Fetch platform default currency for normalization
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency || 'USD'
-      const normalizedPrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+      const platformCurrency = config?.defaultCurrency || 'MYR'
+      const normalizedPrice = await normalizeToBase(parseFloat(price), platformCurrency)
 
       const normalizedVariants = Array.isArray(variants) ? await Promise.all(variants.map(async (v: any) => ({
         variantName: v.variantName,
-        price: await normalizeToUSD(parseFloat(v.price), platformCurrency),
+        price: await normalizeToBase(parseFloat(v.price), platformCurrency),
         stock: parseInt(v.stock || 0),
         warrantyHours: v.warrantyHours !== undefined && v.warrantyHours !== null ? parseInt(v.warrantyHours) : null,
       }))) : []
@@ -383,10 +383,10 @@ router.put(
       let normalizedUpdatePrice = undefined
       let updatedSlug = undefined
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency || 'USD'
+      const platformCurrency = config?.defaultCurrency || 'MYR'
 
       if (price !== undefined) {
-        normalizedUpdatePrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+        normalizedUpdatePrice = await normalizeToBase(parseFloat(price), platformCurrency)
       }
       if (title !== undefined) {
         updatedSlug = await generateUniqueProductSlug(prisma, title, existingProduct.id)
@@ -400,7 +400,7 @@ router.put(
         });
 
         for (const v of variants) {
-          const normalizedVariantPrice = await normalizeToUSD(parseFloat(v.price), platformCurrency)
+          const normalizedVariantPrice = await normalizeToBase(parseFloat(v.price), platformCurrency)
           const variantData = {
             variantName: v.variantName,
             price: normalizedVariantPrice,

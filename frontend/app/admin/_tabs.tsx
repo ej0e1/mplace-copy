@@ -2067,23 +2067,15 @@ export function SellerApplicationsTab({ onUpdate }: { onUpdate: () => void }) {
   )
 }
 
-const CURRENCY_OPTIONS = [
-  { code: 'USD', name: 'US Dollar' },
-  { code: 'EUR', name: 'Euro' },
-  { code: 'GBP', name: 'British Pound' },
-  { code: 'JPY', name: 'Japanese Yen' },
-  { code: 'CAD', name: 'Canadian Dollar' },
-  { code: 'AUD', name: 'Australian Dollar' },
-  { code: 'CHF', name: 'Swiss Franc' },
-  { code: 'CNY', name: 'Chinese Yuan' },
-  { code: 'INR', name: 'Indian Rupee' },
-  { code: 'MYR', name: 'Malaysian Ringgit' },
-  { code: 'SGD', name: 'Singapore Dollar' },
-  { code: 'HKD', name: 'Hong Kong Dollar' },
-  { code: 'THB', name: 'Thai Baht' },
-  { code: 'IDR', name: 'Indonesian Rupiah' },
-  { code: 'PHP', name: 'Philippine Peso' },
-]
+const CURRENCY_OPTIONS = (() => {
+  const supportedValuesOf = (Intl as any).supportedValuesOf as ((key: string) => string[]) | undefined
+  const codes = typeof supportedValuesOf === 'function' ? supportedValuesOf('currency') : ['MYR']
+  const displayNames = new Intl.DisplayNames(undefined, { type: 'currency' })
+
+  return codes
+    .map((code) => ({ code, name: displayNames.of(code) || code }))
+    .sort((a, b) => a.code.localeCompare(b.code))
+})()
 
 export function ConfigTab() {
   const snackbar = useSnackbar()
@@ -2091,7 +2083,7 @@ export function ConfigTab() {
   const [config, setConfig] = useState<any>(null)
   const [platformFee, setPlatformFee] = useState('')
   const [referralBonus, setReferralBonus] = useState('')
-  const [defaultCurrency, setDefaultCurrency] = useState('USD')
+  const [defaultCurrency, setDefaultCurrency] = useState('')
   const [termsContent, setTermsContent] = useState('')
   const [privacyContent, setPrivacyContent] = useState('')
   const [loading, setLoading] = useState(true)
@@ -2107,7 +2099,7 @@ export function ConfigTab() {
       setConfig(res.data)
       setPlatformFee(res.data.platformFee.toString())
       setReferralBonus(res.data.referralBonus.toString())
-      setDefaultCurrency(res.data.defaultCurrency || 'USD')
+      setDefaultCurrency(res.data.defaultCurrency || '')
       setTermsContent(res.data.termsContent || '')
       setPrivacyContent(res.data.privacyContent || '')
     } catch (error) {

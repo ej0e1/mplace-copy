@@ -5,7 +5,9 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
+import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
+import { formatCurrency } from '@/src/lib/currency'
 import {
   CheckCircleIcon,
   ClockIcon,
@@ -22,6 +24,7 @@ interface PaymentStatus {
 export default function PaymentSuccessPage() {
   const searchParams = useSearchParams()
   const { user, isHydrated } = useAuthStore((s) => ({ user: s.user, isHydrated: s.isHydrated }))
+  const { currency } = useCurrencyStore()
 
   const [status, setStatus] = useState<PaymentStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -157,7 +160,7 @@ export default function PaymentSuccessPage() {
               {status?.totalAmountMYR && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-400">Amount</span>
-                  <span className="font-semibold text-accent-cyan">RM {status.totalAmountMYR.toFixed(2)}</span>
+                  <span className="font-semibold text-accent-cyan">{formatCurrency(status.totalAmountMYR, currency)}</span>
                 </div>
               )}
               {status?.paid_at && (

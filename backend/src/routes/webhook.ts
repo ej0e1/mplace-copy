@@ -2,7 +2,7 @@ import express from 'express'
 import Stripe from 'stripe'
 import { prisma } from '../utils/prisma'
 import { orderService } from '../services/orderService'
-import { normalizeToUSD, fromSmallestUnit } from '../utils/exchangeRates'
+import { normalizeToBase, fromSmallestUnit } from '../utils/exchangeRates'
 import { getGatewayCredentials } from '../utils/gatewayCredentials'
 
 const router = express.Router()
@@ -38,11 +38,11 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
 
             if (session.metadata?.type === 'wallet_deposit' && session.metadata?.userId) {
                 const userId = session.metadata.userId
-                const sessionCurrency = session.currency?.toUpperCase() || 'USD'
+                const sessionCurrency = session.currency?.toUpperCase() || 'MYR'
                 const amountInSessionCurrency = fromSmallestUnit(session.amount_total || 0, sessionCurrency)
 
-                // Normalize amount to USD for storage
-                const amountInUSD = await normalizeToUSD(amountInSessionCurrency, sessionCurrency)
+                // Normalize amount to configured base currency for storage
+                const amountInBase = await normalizeToBase(amountInSessionCurrency, sessionCurrency)
 
                 await prisma.$transaction(async (tx) => {
                     const wallet = await tx.wallet.findUnique({
@@ -56,7 +56,7 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
                     await tx.wallet.update({
                         where: { userId },
                         data: {
-                            balance: { increment: amountInUSD },
+                            balance: { increment: amountInBase },
                         },
                     })
 
@@ -65,7 +65,7 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
                             userId,
                             walletId: wallet.id,
                             type: 'deposit',
-                            amount: amountInUSD,
+                            amount: amountInBase,
                             description: `Wallet deposit via Stripe (${amountInSessionCurrency} ${sessionCurrency})`,
                             stripePaymentId: session.payment_intent as string,
                         },

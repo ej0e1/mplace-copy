@@ -18,7 +18,7 @@ router.get('/public', async (req, res) => {
         data: {
           platformFee: 5,
           referralBonus: 5,
-          defaultCurrency: 'USD',
+          defaultCurrency: 'MYR',
         },
       })
     }

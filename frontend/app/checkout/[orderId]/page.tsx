@@ -5,8 +5,10 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
+import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
+import { formatCurrency } from '@/src/lib/currency'
 import {
     CreditCardIcon,
     ShieldCheckIcon,
@@ -24,7 +26,6 @@ interface CheckoutData {
     orderId: string
     senangpayOrderId: string | null
     status: string
-    totalAmountUSD: number
     totalAmountMYR: number
     items: OrderItem[]
 }
@@ -33,6 +34,7 @@ export default function CheckoutPage() {
     const params = useParams()
     const router = useRouter()
     const snackbar = useSnackbar()
+    const { currency } = useCurrencyStore()
     const orderId = params.orderId as string
     const { user, isHydrated } = useAuthStore((s) => ({ user: s.user, isHydrated: s.isHydrated }))
 
@@ -276,7 +278,7 @@ export default function CheckoutPage() {
                                 <div className="border-t border-card-border pt-4 space-y-2">
                                     <div className="flex justify-between text-xl font-bold">
                                         <span>Total</span>
-                                        <span className="text-accent-cyan">RM {checkout?.totalAmountMYR?.toFixed(2) || '0.00'}</span>
+                                        <span className="text-accent-cyan">{formatCurrency(checkout?.totalAmountMYR || 0, currency)}</span>
                                     </div>
                                 </div>
 
@@ -300,7 +302,7 @@ export default function CheckoutPage() {
                                     ) : (
                                         <>
                                             <LockClosedIcon className="w-5 h-5" />
-                                            Pay Now — RM {checkout?.totalAmountMYR?.toFixed(2) || '0.00'}
+                                            Pay Now — {formatCurrency(checkout?.totalAmountMYR || 0, currency)}
                                         </>
                                     )}
                                 </button>

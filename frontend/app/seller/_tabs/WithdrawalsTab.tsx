@@ -8,18 +8,20 @@ import { useConfirm } from '@/src/hooks/useConfirm'
 import api from '@/src/lib/api'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useCurrencyStore } from '@/src/store/currency'
+import { formatCurrency } from '@/src/lib/currency'
 
 export function WithdrawalsTab() {
   const MIN_WITHDRAWAL_AMOUNT = 20
   const snackbar = useSnackbar()
   const { user } = useAuthStore()
   const { confirmAction } = useConfirm()
-  const { convertPrice } = useCurrencyStore()
+  const { convertPrice, getConvertedAmount, currency, getAdminSymbol } = useCurrencyStore()
   const [withdrawals, setWithdrawals] = useState<any[]>([])
   const [balance, setBalance] = useState<number>(0)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [dataLoading, setDataLoading] = useState(true)
+  const availableBalance = Number(getConvertedAmount(balance).toFixed(2))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,7 +71,7 @@ export function WithdrawalsTab() {
     if (e) e.preventDefault()
 
     if (parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT) {
-      snackbar.error(`Minimum withdrawal amount is RM${MIN_WITHDRAWAL_AMOUNT}`)
+      snackbar.error(`Minimum withdrawal amount is ${getAdminSymbol()}${MIN_WITHDRAWAL_AMOUNT}`)
       return
     }
 
@@ -82,7 +84,7 @@ export function WithdrawalsTab() {
     // 2. Confirmation
     const result = await confirmAction({
       title: 'Confirm Withdrawal',
-      description: `You are about to withdraw ${convertPrice(Number(amount))} to your ${user.bankName} account (${maskAccountNumber(user.accountNumber)}). Is this correct?`,
+      description: `You are about to withdraw ${formatCurrency(Number(amount), currency)} to your ${user.bankName} account (${maskAccountNumber(user.accountNumber)}). Is this correct?`,
       confirmText: 'Confirm Withdrawal',
       cancelText: 'Cancel',
       variant: 'info'
@@ -203,7 +205,7 @@ export function WithdrawalsTab() {
                 type="number"
                 step="0.01"
                 min={MIN_WITHDRAWAL_AMOUNT}
-                max={balance}
+                max={availableBalance}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder={`Max: ${convertPrice(balance)}`}
@@ -212,19 +214,19 @@ export function WithdrawalsTab() {
               />
               <button
                 type="button"
-                onClick={() => setAmount(balance.toFixed(2))}
+                onClick={() => setAmount(availableBalance.toFixed(2))}
                 className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-card-border rounded-lg font-medium transition-all text-sm"
               >
                 Max
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              Minimum RM{MIN_WITHDRAWAL_AMOUNT}. You can withdraw up to {convertPrice(balance)}
+              Minimum {getAdminSymbol()}{MIN_WITHDRAWAL_AMOUNT}. You can withdraw up to {convertPrice(balance)}
             </p>
           </div>
           <button
             type="submit"
-            disabled={loading || !amount || parseFloat(amount) > balance || parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT || !user?.bankName}
+            disabled={loading || !amount || parseFloat(amount) > availableBalance || parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT || !user?.bankName}
             className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 hover:from-purple-700 hover:to-purple-900 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? 'Requesting...' : 'Request Withdrawal'}

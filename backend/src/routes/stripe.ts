@@ -6,7 +6,7 @@ import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
 import { assignKeysToOrderItem, validateKeyAvailability } from '../utils/keyAssignment'
 import { orderService } from '../services/orderService'
-import { convertForStripe, normalizeToUSD, toSmallestUnit, fromSmallestUnit } from '../utils/exchangeRates'
+import { convertForStripe, toSmallestUnit, fromSmallestUnit } from '../utils/exchangeRates'
 import { getGatewayCredentials } from '../utils/gatewayCredentials'
 import { getRequirementFlagsByTiming, validateBuyerContactFormat, validateBuyerContactRequirements } from '../utils/buyerContact'
 
@@ -34,7 +34,7 @@ router.post(
       const { amount } = req.body
 
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency?.toLowerCase() || 'usd'
+      const platformCurrency = (config?.defaultCurrency || 'MYR').toLowerCase()
 
       // Amount from frontend is in platform (display) currency
       const amountInSmallestUnit = toSmallestUnit(parseFloat(amount), platformCurrency)
@@ -93,7 +93,7 @@ router.post(
       const { items, buyerContactEmail, buyerWhatsapp } = orderData
       validateBuyerContactFormat({ buyerContactEmail, buyerWhatsapp })
 
-      // Fetch products to calculate real total in USD and lock in prices
+      // Fetch products to calculate real total in base currency and lock in prices.
       const productIds = items.map((i: any) => i.productId)
       const products = await prisma.product.findMany({
         where: { id: { in: productIds } },
@@ -107,24 +107,24 @@ router.post(
         buyerWhatsapp,
       })
 
-      let totalUSD = 0
+      let totalAmountBase = 0
       const itemsWithPrices = items.map((item: any) => {
         const product = products.find(p => p.id === item.productId)
         if (!product) return item
         const variant = item.variantId ? product.variants.find((v: any) => v.id === item.variantId) : null
         const activePrice = variant ? Number(variant.price) : Number(product.price)
-        totalUSD += activePrice * item.quantity
+        totalAmountBase += activePrice * item.quantity
         return {
           ...item,
-          price: activePrice // Storing base USD price
+          price: activePrice // Storing base price
         }
       })
 
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency?.toUpperCase() || 'USD'
+      const platformCurrency = (config?.defaultCurrency || 'MYR').toUpperCase()
 
-      // Convert USD total to platform currency for Stripe
-      const amountInCents = await convertForStripe(totalUSD, platformCurrency)
+      // Convert base total to platform currency for Stripe.
+      const amountInCents = await convertForStripe(totalAmountBase, platformCurrency)
 
       const stripeClient = await getStripeClient()
       const session = await stripeClient.checkout.sessions.create({

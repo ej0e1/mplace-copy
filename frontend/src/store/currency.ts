@@ -5,36 +5,35 @@ import { fetchPublicConfig } from '@/src/lib/publicConfig'
  * PLATFORM CURRENCY LOGIC:
  * - Admin-configured default currency is the single source of truth.
  * - No user or seller overrides are allowed.
- * - Fallback is USD if config is unavailable.
+ * - Values are hydrated from server config (with cached snapshot fallback).
  */
+const CURRENCY_CACHE_KEY = 'platform-currency-cache-v1'
 
-// Currency symbol mapping
-export const CURRENCY_SYMBOLS: Record<string, string> = {
-  MYR: 'RM',
-  USD: '$',
-  SGD: 'S$',
-  EUR: '€',
-  GBP: '£',
-  JPY: '¥',
-  AUD: 'A$',
-  CAD: 'C$',
-  CNY: '¥',
-  HKD: 'HK$',
-  INR: '₹',
-  THB: '฿',
-  IDR: 'Rp',
-  PHP: '₱',
+function normalizeCurrencyCode(code?: string): string {
+  return (code || '').trim().toUpperCase()
 }
 
-export const getCurrencySymbol = (code: string): string => {
-  return CURRENCY_SYMBOLS[code] || code
+function readCurrencyCache(): { currency: string; rates: Record<string, number> } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(CURRENCY_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { currency?: string; rates?: Record<string, number> }
+    const currency = normalizeCurrencyCode(parsed.currency)
+    if (!currency) return null
+    return { currency, rates: parsed.rates || {} }
+  } catch {
+    return null
+  }
 }
 
-// Hardcoded fallback rates (approximate, USD-based) used when API is unreachable
-const FALLBACK_RATES: Record<string, number> = {
-  USD: 1, MYR: 4.47, SGD: 1.34, EUR: 0.92, GBP: 0.79, JPY: 149.50,
-  AUD: 1.53, CAD: 1.36, CNY: 7.24, HKD: 7.82, INR: 83.10, THB: 35.60,
-  IDR: 15700, PHP: 56.20, KRW: 1330, VND: 24500,
+function writeCurrencyCache(currency: string, rates: Record<string, number>) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(CURRENCY_CACHE_KEY, JSON.stringify({ currency, rates }))
+  } catch {
+    // Ignore storage write issues.
+  }
 }
 
 interface CurrencyState {
@@ -42,52 +41,46 @@ interface CurrencyState {
   adminDefault: string
   rates: Record<string, number>
   isInitialized: boolean
-  setCurrency: (currency: string) => void
   fetchPlatformDefault: () => Promise<void>
   getAdminSymbol: () => string
-  convertPrice: (amountInUSD: number) => string
-  getConvertedAmount: (amountInUSD: number) => number
+  convertPrice: (amountInBase: number) => string
+  getConvertedAmount: (amountInBase: number) => number
   convertToBase: (amountInCurrentCurrency: number) => number
 }
 
-export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
-  currency: 'USD',
-  adminDefault: 'USD',
-  rates: { USD: 1 },
-  isInitialized: false,
+const cached = readCurrencyCache()
 
-  setCurrency: (currency: string) => {
-    set({
-      currency,
-      adminDefault: currency,
-      isInitialized: true,
-    })
-  },
+export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
+  currency: cached?.currency || '',
+  adminDefault: cached?.currency || '',
+  rates: cached?.rates || {},
+  isInitialized: Boolean(cached?.currency),
 
   fetchPlatformDefault: async () => {
-    const { isInitialized } = get()
-    if (isInitialized) return
-
     try {
       const config = await fetchPublicConfig()
-      const adminCurrency = config.defaultCurrency || 'USD'
+      const adminCurrency = normalizeCurrencyCode(config.defaultCurrency)
+      if (!adminCurrency) {
+        throw new Error('Platform currency is not configured')
+      }
       const serverRates = config.exchangeRates || {}
+      writeCurrencyCache(adminCurrency, serverRates)
 
       // Set initial state with config and rates from server
       set({
         currency: adminCurrency,
         adminDefault: adminCurrency,
-        rates: Object.keys(serverRates).length > 0 ? serverRates : FALLBACK_RATES,
+        rates: serverRates,
         isInitialized: true
       })
 
     } catch (error) {
       console.error('Failed to fetch platform default currency config:', error)
-      // If even config fails, fallback to USD handling
+      const cache = readCurrencyCache()
       set({
-        currency: 'USD',
-        adminDefault: 'USD',
-        rates: FALLBACK_RATES,
+        currency: cache?.currency || '',
+        adminDefault: cache?.currency || '',
+        rates: cache?.rates || {},
         isInitialized: true
       })
     }
@@ -95,36 +88,40 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
 
   getAdminSymbol: () => {
     const { currency } = get()
-    return getCurrencySymbol(currency)
+    return getCurrencySymbol(currency || '') || currency || ''
   },
 
-  convertPrice: (amountInUSD: number) => {
+  convertPrice: (amountInBase: number) => {
     const { currency, rates } = get()
-    if (typeof amountInUSD !== 'number' || isNaN(amountInUSD)) {
+    if (typeof amountInBase !== 'number' || isNaN(amountInBase)) {
       return formatCurrencyFromLib(0, currency)
     }
 
-    // actual conversion: amountInUSD * rate[targetCurrency]
+    if (!currency) {
+      return amountInBase.toFixed(2)
+    }
+
     const rate = rates[currency] || 1
-    const convertedAmount = amountInUSD * rate
+    const convertedAmount = amountInBase * rate
 
     return formatCurrencyFromLib(convertedAmount, currency)
   },
 
-  getConvertedAmount: (amountInUSD: number) => {
+  getConvertedAmount: (amountInBase: number) => {
     const { currency, rates } = get()
+    if (!currency) return amountInBase
     const rate = rates[currency] || 1
-    return amountInUSD * rate
+    return amountInBase * rate
   },
 
   convertToBase: (amountInCurrentCurrency: number) => {
     const { currency, rates } = get()
+    if (!currency) return amountInCurrentCurrency
     const rate = rates[currency] || 1
-    // normalize: amount / rate
     return amountInCurrentCurrency / rate
   }
 }))
 
 // Helper to use the lib's formatting without importing cyclic dependency loops if possible.
 // We import it here to use inside the store method.
-import { formatCurrency as formatCurrencyFromLib } from '@/src/lib/currency'
+import { formatCurrency as formatCurrencyFromLib, getCurrencySymbol } from '@/src/lib/currency'

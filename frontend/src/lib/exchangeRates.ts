@@ -84,31 +84,7 @@ export async function convertCurrencies(
   amounts: { amount: number; from: string; to: string }[]
 ): Promise<number[]> {
   try {
-    const rates = await getExchangeRates()
-
-    return amounts.map(({ amount, from, to }) => {
-      if (from === to) return amount
-      if (!rates || Object.keys(rates).length === 0) return amount
-
-      // Convert to USD first
-      let amountInUSD: number
-      if (from === 'USD') {
-        amountInUSD = amount
-      } else {
-        const fromRate = rates[from]
-        if (!fromRate) return amount
-        amountInUSD = amount / fromRate
-      }
-
-      // Convert from USD to target
-      if (to === 'USD') {
-        return amountInUSD
-      } else {
-        const toRate = rates[to]
-        if (!toRate) return amount
-        return amountInUSD * toRate
-      }
-    })
+    return Promise.all(amounts.map(async ({ amount, from, to }) => convertCurrency(amount, from, to)))
   } catch (error) {
     console.error('Error batch converting currencies:', error)
     return amounts.map(a => a.amount)

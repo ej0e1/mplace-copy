@@ -5,33 +5,11 @@ interface ExchangeRates {
   [key: string]: number
 }
 
+const BASE_CURRENCY = (process.env.EXCHANGE_BASE_CURRENCY || process.env.CURRENCY_BASE || 'MYR').toUpperCase()
+
 let cachedRates: ExchangeRates | null = null
 let lastFetchTime: number = 0
 const CACHE_DURATION = 60 * 60 * 1000 // 1 hour cache
-
-// Hardcoded fallback rates (approximate, USD-based) so conversion always works
-// even when the external API is unreachable. Updated periodically.
-const FALLBACK_RATES: ExchangeRates = {
-  USD: 1,
-  MYR: 4.47,
-  SGD: 1.34,
-  EUR: 0.92,
-  GBP: 0.79,
-  JPY: 149.50,
-  AUD: 1.53,
-  CAD: 1.36,
-  CNY: 7.24,
-  HKD: 7.82,
-  INR: 83.10,
-  THB: 35.60,
-  IDR: 15700,
-  PHP: 56.20,
-  KRW: 1330,
-  VND: 24500,
-  TWD: 31.50,
-  BRL: 4.97,
-  NZD: 1.63,
-}
 
 export async function getExchangeRates(): Promise<ExchangeRates> {
   const now = Date.now()
@@ -44,7 +22,7 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
   try {
     // Using exchangerate-api.com free tier (no API key needed for basic usage)
     // For production, consider using a paid API with API key for better reliability
-    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', {
+    const response = await fetch(`https://api.exchangerate-api.com/v4/latest/${encodeURIComponent(BASE_CURRENCY)}`, {
       signal: AbortSignal.timeout(5000)
     })
 
@@ -68,9 +46,9 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
       return cachedRates
     }
 
-    // Fallback: return hardcoded approximate rates so conversion always works
-    console.warn('Using hardcoded fallback exchange rates')
-    return FALLBACK_RATES
+    // No hardcoded fallback rates: return empty map so callers can fail safely.
+    console.warn('No exchange rates available')
+    return {}
   }
 }
 
@@ -90,46 +68,49 @@ export async function convertCurrency(
     return amount
   }
 
-  // Convert to USD first (base currency)
-  let amountInUSD: number
-  if (fromCurrency === 'USD') {
-    amountInUSD = amount
+  // Convert to configured base currency first.
+  let amountInBase: number
+  if (fromCurrency.toUpperCase() === BASE_CURRENCY) {
+    amountInBase = amount
   } else {
-    const fromRate = rates[fromCurrency]
+    const fromRate = rates[fromCurrency.toUpperCase()]
     if (!fromRate) {
       console.warn(`Exchange rate not found for ${fromCurrency}, using original amount`)
       return amount
     }
-    amountInUSD = amount / fromRate
+    amountInBase = amount / fromRate
   }
 
-  // Convert from USD to target currency
-  if (toCurrency === 'USD') {
-    return amountInUSD
+  // Convert from configured base currency to target.
+  if (toCurrency.toUpperCase() === BASE_CURRENCY) {
+    return amountInBase
   } else {
-    const toRate = rates[toCurrency]
+    const toRate = rates[toCurrency.toUpperCase()]
     if (!toRate) {
       console.warn(`Exchange rate not found for ${toCurrency}, using original amount`)
       return amount
     }
-    return amountInUSD * toRate
+    return amountInBase * toRate
   }
 }
 
 /**
- * Normalizes an amount from a given currency to USD (the base storage currency).
+ * Normalizes an amount from a given currency to the configured base storage currency.
  */
-export async function normalizeToUSD(amount: number, fromCurrency: string): Promise<number> {
-  if (fromCurrency === 'USD') return amount
+export async function normalizeToBase(amount: number, fromCurrency: string): Promise<number> {
+  if (fromCurrency.toUpperCase() === BASE_CURRENCY) return amount
   const rates = await getExchangeRates()
-  const rate = rates[fromCurrency]
+  const rate = rates[fromCurrency.toUpperCase()]
   if (!rate) {
     console.warn(`Exchange rate for ${fromCurrency} not found, using raw amount`)
     return amount
   }
-  // Return precise float. DB Decimal(16, 8) will handle the storage precision.
+  // Return precise float. DB Decimal(16, 8) handles storage precision.
   return amount / rate
 }
+
+// Backward-compatible alias. Prefer normalizeToBase in new code.
+export const normalizeToUSD = normalizeToBase
 
 // Stripe zero-decimal currencies: amount is in whole units, no cents
 const ZERO_DECIMAL_CURRENCIES = new Set([
@@ -160,11 +141,11 @@ export function fromSmallestUnit(smallestUnitAmount: number, currency: string): 
 }
 
 /**
- * Converts a USD amount to the target currency and returns the smallest unit for Stripe.
+ * Converts a base-currency amount to the target currency and returns the smallest unit for Stripe.
  * Handles zero-decimal currencies (e.g. JPY, KRW) where 1 unit = 1 whole currency unit.
  */
-export async function convertForStripe(amountInUSD: number, targetCurrency: string): Promise<number> {
-  const converted = await convertCurrency(amountInUSD, 'USD', targetCurrency)
+export async function convertForStripe(amountInBaseCurrency: number, targetCurrency: string): Promise<number> {
+  const converted = await convertCurrency(amountInBaseCurrency, BASE_CURRENCY, targetCurrency)
   if (ZERO_DECIMAL_CURRENCIES.has(targetCurrency.toUpperCase())) {
     return Math.round(converted) // e.g. ¥500 → 500
   }

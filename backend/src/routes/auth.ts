@@ -87,7 +87,7 @@ router.post(
       const platformConfig = await prisma.platformConfig.findFirst({
         select: { defaultCurrency: true }
       })
-      const systemCurrency = platformConfig?.defaultCurrency || 'USD'
+      const systemCurrency = platformConfig?.defaultCurrency || 'MYR'
 
 
       const hashedPassword = await bcrypt.hash(password, 10)

@@ -42,6 +42,7 @@ import { useSnackbar } from '@/src/components/Snackbar'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
 import InlineSpinner from '@/src/components/InlineSpinner'
+import { formatCurrency } from '@/src/lib/currency'
 
 interface DashboardData {
   balance: number
@@ -1461,7 +1462,7 @@ function WithdrawalsTab() {
     if (e) e.preventDefault()
 
     if (parseFloat(amount) < MIN_WITHDRAWAL_AMOUNT) {
-      snackbar.error(`Minimum withdrawal amount is RM${MIN_WITHDRAWAL_AMOUNT}`)
+      snackbar.error(`Minimum withdrawal amount is ${getAdminSymbol()}${MIN_WITHDRAWAL_AMOUNT}`)
       return
     }
 
@@ -1474,7 +1475,7 @@ function WithdrawalsTab() {
     // 2. Confirmation
     const result = await confirmAction({
       title: 'Confirm Withdrawal',
-      description: `You are about to withdraw ${convertPrice(Number(amount))} to your ${user.bankName} account (${maskAccountNumber(user.accountNumber)}). Is this correct?`,
+      description: `You are about to withdraw ${formatCurrency(Number(amount), adminDefault)} to your ${user.bankName} account (${maskAccountNumber(user.accountNumber)}). Is this correct?`,
       confirmText: 'Confirm Withdrawal',
       cancelText: 'Cancel',
       variant: 'info'
@@ -1619,7 +1620,7 @@ function WithdrawalsTab() {
           </button>
         </form>
         <p className="text-xs text-gray-500 mt-2">
-          Minimum withdrawal is RM{MIN_WITHDRAWAL_AMOUNT}.
+          Minimum withdrawal is {getAdminSymbol()}{MIN_WITHDRAWAL_AMOUNT}.
         </p>
       </div>
 

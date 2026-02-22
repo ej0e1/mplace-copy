@@ -534,7 +534,7 @@ router.get('/config', async (req: AuthRequest, res) => {
         data: {
           platformFee: 5,
           referralBonus: 5,
-          defaultCurrency: 'USD',
+          defaultCurrency: 'MYR',
         },
       })
     }
@@ -574,7 +574,7 @@ router.put(
           data: {
             platformFee: platformFee || 5,
             referralBonus: referralBonus || 5,
-            defaultCurrency: defaultCurrency || 'USD',
+            defaultCurrency: defaultCurrency || 'MYR',
           },
         })
       } else {
@@ -986,7 +986,7 @@ router.get('/dashboard-data', async (req: AuthRequest, res) => {
       )
 
       chartData.push({
-        date: d.toLocaleDateString('en-US', { weekday: 'short' }), // Mon, Tue
+        date: d.toLocaleDateString(undefined, { weekday: 'short' }), // Mon, Tue
         revenue: dayOrders.reduce((sum, o) => sum + (Number(o.platformFee) || 0), 0),
         orders: dayOrders.length
       })

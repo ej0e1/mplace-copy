@@ -134,7 +134,7 @@ router.post(
 
       if (amountMYR < 2.00) {
         return res.status(400).json({
-          error: `Minimum transaction amount is RM 2.00 (Current: RM ${amountMYR.toFixed(2)})`
+          error: `Minimum transaction amount is MYR 2.00 (Current: MYR ${amountMYR.toFixed(2)})`
         })
       }
 
@@ -618,7 +618,7 @@ router.post(
 
       if (totalAmountMYR < 2.00) {
         return res.status(400).json({
-          error: `Minimum transaction amount is RM 2.00 (Current: RM ${totalAmountMYR.toFixed(2)})`
+          error: `Minimum transaction amount is MYR 2.00 (Current: MYR ${totalAmountMYR.toFixed(2)})`
         })
       }
 

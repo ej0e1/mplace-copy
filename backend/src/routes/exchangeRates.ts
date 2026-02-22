@@ -7,7 +7,7 @@ const router = express.Router()
 router.get('/rates', async (req, res) => {
   try {
     const rates = await getExchangeRates()
-    res.json({ rates, base: 'USD' })
+    res.json({ rates, base: 'provider_base' })
   } catch (error) {
     console.error('Get exchange rates error:', error)
     res.status(500).json({ error: 'Failed to fetch exchange rates' })

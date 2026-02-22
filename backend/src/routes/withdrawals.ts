@@ -3,10 +3,10 @@ import { prisma } from '../utils/prisma'
 import { authenticate, AuthRequest } from '../middleware/auth'
 import { body, validationResult } from 'express-validator'
 import { sanitizeInput } from '../middleware/security'
-import { normalizeToUSD } from '../utils/exchangeRates'
+import { normalizeToBase } from '../utils/exchangeRates'
 
 const router = express.Router()
-const MIN_WITHDRAWAL_RM = 20
+const MIN_WITHDRAWAL_AMOUNT = 20
 
 router.use(authenticate)
 
@@ -29,7 +29,7 @@ router.get('/', async (req: AuthRequest, res) => {
 router.post(
   '/',
   sanitizeInput,
-  [body('amount').isFloat({ min: MIN_WITHDRAWAL_RM, max: 999999.99 })],
+  [body('amount').isFloat({ min: MIN_WITHDRAWAL_AMOUNT, max: 999999.99 })],
   async (req: AuthRequest, res) => {
     try {
       const errors = validationResult(req)
@@ -40,13 +40,15 @@ router.post(
       const { amount } = req.body
       const requestedAmount = parseFloat(amount)
 
-      if (requestedAmount < MIN_WITHDRAWAL_RM) {
-        throw new Error(`Minimum withdrawal amount is RM${MIN_WITHDRAWAL_RM}`)
+      if (requestedAmount < MIN_WITHDRAWAL_AMOUNT) {
+        const config = await prisma.platformConfig.findFirst({ select: { defaultCurrency: true } })
+        const platformCurrency = config?.defaultCurrency || 'MYR'
+        throw new Error(`Minimum withdrawal amount is ${platformCurrency} ${MIN_WITHDRAWAL_AMOUNT}`)
       }
 
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency || 'USD'
-      const withdrawalAmount = await normalizeToUSD(requestedAmount, platformCurrency)
+      const platformCurrency = config?.defaultCurrency || 'MYR'
+      const withdrawalAmount = await normalizeToBase(requestedAmount, platformCurrency)
 
       // Use transaction to reserve funds atomically
       const result = await prisma.$transaction(async (tx) => {

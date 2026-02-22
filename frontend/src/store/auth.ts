@@ -63,8 +63,6 @@ export const useAuthStore = create<AuthState>((set) => ({
       try {
         localStorage.removeItem('token')
         localStorage.removeItem('auth-storage')
-        // Also clear currency preference on logout
-        localStorage.removeItem('user-currency-preference')
       } catch {
         // Ignore errors
       }

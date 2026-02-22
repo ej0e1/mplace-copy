@@ -87,7 +87,7 @@ router.post(
 
       const { amount } = req.body
       const config = await prisma.platformConfig.findFirst()
-      const platformCurrency = config?.defaultCurrency?.toLowerCase() || 'usd'
+      const platformCurrency = (config?.defaultCurrency || 'MYR').toLowerCase()
       const amountInSmallestUnit = toSmallestUnit(parseFloat(amount), platformCurrency)
 
       const stripeClient = await getStripeClient()

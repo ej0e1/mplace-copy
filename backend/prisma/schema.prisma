@@ -66,7 +66,7 @@ model User {
   businessName        String? @map("business_name")
   businessDescription String? @map("business_description")
   contactEmail        String? @map("contact_email")
-  preferredCurrency   String? @default("USD") @map("preferred_currency")
+  preferredCurrency   String? @default("MYR") @map("preferred_currency")
   phoneNumber         String? @map("phone_number")
 
   // Bank details for withdrawals
@@ -456,7 +456,7 @@ model PlatformConfig {
   id              String  @id @default(cuid())
   platformFee     Decimal @default(5) @map("platform_fee") @db.Decimal(5, 2)
   referralBonus   Decimal @default(5) @map("referral_bonus") @db.Decimal(5, 2)
-  defaultCurrency String  @default("USD") @map("default_currency")
+  defaultCurrency String  @default("MYR") @map("default_currency")
 
   // Legal Content
   termsContent     String?   @map("terms_content") // PostgreSQL defaults to text for String without @db.VarChar
