@@ -474,5 +474,221 @@ router.post('/webhook', upload.none(), async (req, res) => {
     return senangPayAck(res)
   }
 })
+// ─── Standalone Checkout Page Endpoints ──────────────────────────────────────
+
+// GET /checkout/:orderId — Fetch order details for the checkout page
+router.get('/checkout/:orderId', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const orderId = String(req.params.orderId || '').trim()
+    if (!orderId) {
+      return res.status(400).json({ error: 'Missing order ID' })
+    }
+
+    // Look up by primary id first, then by senangpayOrderId
+    let orders = await prisma.order.findMany({
+      where: { id: orderId, buyerId: req.userId! },
+      include: {
+        items: {
+          include: {
+            product: { select: { id: true, title: true, imageUrl: true, price: true } },
+          },
+        },
+      },
+    })
+
+    if (orders.length === 0) {
+      orders = await prisma.order.findMany({
+        where: { senangpayOrderId: orderId, buyerId: req.userId! },
+        include: {
+          items: {
+            include: {
+              product: { select: { id: true, title: true, imageUrl: true, price: true } },
+            },
+          },
+        },
+      })
+    }
+
+    if (orders.length === 0) {
+      return res.status(404).json({ error: 'Order not found' })
+    }
+
+    const totalAmountUSD = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+    const totalAmountMYR = await convertCurrency(totalAmountUSD, 'USD', 'MYR')
+    const alreadyPaid = orders.every((o) => o.paidAt || !['pending'].includes(o.status))
+
+    return res.json({
+      orderId,
+      senangpayOrderId: orders[0].senangpayOrderId || null,
+      status: alreadyPaid ? 'paid' : 'pending',
+      totalAmountUSD,
+      totalAmountMYR: parseFloat(totalAmountMYR.toFixed(2)),
+      items: orders.flatMap((order) =>
+        order.items.map((item) => ({
+          productTitle: item.product?.title || 'Product',
+          imageUrl: item.product?.imageUrl || null,
+          quantity: item.quantity,
+          price: Number(item.price),
+        }))
+      ),
+    })
+  } catch (error: any) {
+    console.error('[senangpay] checkout fetch error:', error)
+    return res.status(500).json({ error: 'Failed to fetch order details' })
+  }
+})
+
+// POST /checkout-pay — Create SenangPay payment for an existing order
+router.post(
+  '/checkout-pay',
+  authenticate,
+  sanitizeInput,
+  [
+    body('orderId').isString().notEmpty(),
+    body('name').isString().notEmpty().isLength({ max: 100 }),
+    body('email').isEmail().isLength({ max: 255 }),
+    body('phone').isString().notEmpty().isLength({ max: 20 }),
+  ],
+  async (req: AuthRequest, res) => {
+    try {
+      const errors = validationResult(req)
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() })
+      }
+
+      const { orderId, name, email, phone } = req.body
+
+      // Find the order(s) by primary id or senangpayOrderId
+      let orders = await prisma.order.findMany({
+        where: { id: orderId, buyerId: req.userId! },
+        select: { id: true, status: true, totalAmount: true, paidAt: true, senangpayOrderId: true, buyerId: true },
+      })
+
+      if (orders.length === 0) {
+        orders = await prisma.order.findMany({
+          where: { senangpayOrderId: orderId, buyerId: req.userId! },
+          select: { id: true, status: true, totalAmount: true, paidAt: true, senangpayOrderId: true, buyerId: true },
+        })
+      }
+
+      if (orders.length === 0) {
+        return res.status(404).json({ error: 'Order not found' })
+      }
+
+      const alreadyPaid = orders.every((o) => o.paidAt || !['pending'].includes(o.status))
+      if (alreadyPaid) {
+        return res.status(400).json({ error: 'Order is already paid' })
+      }
+
+      // Get SenangPay credentials
+      const creds = await getGatewayCredentials('senangpay')
+      const merchantId = cleanEnv(process.env.SENANGPAY_MERCHANT_ID || creds.merchantId)
+      const secretKey = cleanEnv(process.env.SENANGPAY_SECRET_KEY || creds.secretKey)
+      const frontendBase = process.env.FRONTEND_URL || 'https://yonko.my'
+      const returnUrl = cleanEnv(process.env.SENANGPAY_RETURN_URL || creds.returnUrl || `${frontendBase}/payment/success`)
+      const backendBaseUrl = process.env.BACKEND_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : frontendBase)
+      const callbackUrl = cleanEnv(process.env.SENANGPAY_CALLBACK_URL || creds.callbackUrl || `${backendBaseUrl}/api/payment/senangpay/webhook`)
+
+      if (!merchantId || !secretKey || merchantId.includes('*')) {
+        return res.status(500).json({ error: 'SenangPay not configured' })
+      }
+
+      const configuredEnv = await getGatewayEnvironment('senangpay')
+      const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+
+      // Calculate amount in MYR
+      const totalAmountUSD = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+      const totalAmountMYR = await convertCurrency(totalAmountUSD, 'USD', 'MYR')
+
+      if (totalAmountMYR < 2.00) {
+        return res.status(400).json({
+          error: `Minimum transaction amount is RM 2.00 (Current: RM ${totalAmountMYR.toFixed(2)})`
+        })
+      }
+
+      // Use existing senangpayOrderId if available, or generate a new one
+      let spOrderId = orders[0].senangpayOrderId
+      if (!spOrderId) {
+        spOrderId = generateSenangPayOrderId('MP')
+        // Update orders with the new SenangPay order ID
+        await prisma.order.updateMany({
+          where: { id: { in: orders.map((o) => o.id) } },
+          data: { senangpayOrderId: spOrderId },
+        })
+      }
+
+      const successReturnUrl = `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}senangpay=return&order_id=${encodeURIComponent(spOrderId)}`
+
+      const params = buildSenangPayCheckoutParams({
+        secretKey,
+        detail: `Marketplace order ${spOrderId}`,
+        amount: totalAmountMYR,
+        orderId: spOrderId,
+        name,
+        email,
+        phone,
+        returnUrl: successReturnUrl,
+        callbackUrl,
+      })
+
+      const paymentUrl = buildSenangPayPaymentUrl(mode, merchantId, params)
+
+      console.log('[senangpay] checkout-pay created:', { spOrderId, mode, amount: params.amount })
+
+      return res.json({
+        gateway: 'senangpay',
+        mode,
+        orderId: spOrderId,
+        paymentUrl,
+        amount: params.amount,
+      })
+    } catch (error: any) {
+      console.error('[senangpay] checkout-pay error:', error)
+      return res.status(500).json({ error: error.message || 'Failed to create payment' })
+    }
+  }
+)
+
+// GET /checkout/:orderId/status — Verify payment status from DB (used by success page)
+router.get('/checkout/:orderId/status', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const orderId = String(req.params.orderId || '').trim()
+    if (!orderId) {
+      return res.status(400).json({ error: 'Missing order ID' })
+    }
+
+    // Look up by primary id first, then senangpayOrderId
+    let orders = await prisma.order.findMany({
+      where: { id: orderId, buyerId: req.userId! },
+      select: { id: true, status: true, paidAt: true, senangpayOrderId: true, totalAmount: true },
+    })
+
+    if (orders.length === 0) {
+      orders = await prisma.order.findMany({
+        where: { senangpayOrderId: orderId, buyerId: req.userId! },
+        select: { id: true, status: true, paidAt: true, senangpayOrderId: true, totalAmount: true },
+      })
+    }
+
+    if (orders.length === 0) {
+      return res.status(404).json({ error: 'Order not found' })
+    }
+
+    const isPaid = orders.some((o) => o.paidAt !== null)
+    const isPending = orders.some((o) => o.status === 'pending')
+    const totalAmount = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
+    const totalAmountMYR = await convertCurrency(totalAmount, 'USD', 'MYR')
+
+    return res.json({
+      orderId,
+      payment_status: isPaid ? 'paid' : isPending ? 'pending' : 'failed',
+      paid_at: orders.find((o) => o.paidAt)?.paidAt || null,
+      totalAmountMYR: parseFloat(totalAmountMYR.toFixed(2)),
+    })
+  } catch (error: any) {
+    console.error('[senangpay] checkout status error:', error)
+    return res.status(500).json({ error: 'Failed to fetch payment status' })
+  }
+})
 
 export default router
