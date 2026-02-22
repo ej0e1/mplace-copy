@@ -11,6 +11,8 @@ import { useCurrencyStore } from '@/src/store/currency'
 import { useAuthStore } from '@/src/store/auth'
 import { fetchPublicConfig } from '@/src/lib/publicConfig'
 
+const PUBLIC_CONFIG_REFRESH_MS = 60 * 1000
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
@@ -28,8 +30,28 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void fetchPublicConfig().catch(() => null)
     hydrateAuth()
-    fetchPlatformDefault()
+    void fetchPlatformDefault(true)
   }, [fetchPlatformDefault, hydrateAuth])
+
+  useEffect(() => {
+    const refreshConfig = async () => {
+      try {
+        await fetchPublicConfig(true)
+        await fetchPlatformDefault(true)
+        window.dispatchEvent(new CustomEvent('public-config:updated'))
+      } catch {
+        // Ignore periodic refresh failures and keep current UI state.
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshConfig()
+    }, PUBLIC_CONFIG_REFRESH_MS)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [fetchPlatformDefault])
 
   useEffect(() => {
     const handleUnauthorized = () => {

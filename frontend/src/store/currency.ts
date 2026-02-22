@@ -41,7 +41,7 @@ interface CurrencyState {
   adminDefault: string
   rates: Record<string, number>
   isInitialized: boolean
-  fetchPlatformDefault: () => Promise<void>
+  fetchPlatformDefault: (force?: boolean) => Promise<void>
   getAdminSymbol: () => string
   convertPrice: (amountInBase: number) => string
   getConvertedAmount: (amountInBase: number) => number
@@ -56,9 +56,9 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
   rates: cached?.rates || {},
   isInitialized: Boolean(cached?.currency),
 
-  fetchPlatformDefault: async () => {
+  fetchPlatformDefault: async (force = false) => {
     try {
-      const config = await fetchPublicConfig()
+      const config = await fetchPublicConfig(force)
       const adminCurrency = normalizeCurrencyCode(config.defaultCurrency)
       if (!adminCurrency) {
         throw new Error('Platform currency is not configured')

@@ -55,6 +55,7 @@ import Navigation from '@/src/components/Navigation'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useAdminNotifications } from '@/src/hooks/useNotifications'
 import { useCategoryStore } from '@/src/store/category'
+import { invalidatePublicConfigCache } from '@/src/lib/publicConfig'
 import DisputeDetailModal from '@/src/components/DisputeDetailModal'
 import { useConfirm } from '@/src/hooks/useConfirm'
 import { AdminStatsSkeleton } from './AdminStatsSkeleton'
@@ -2129,10 +2130,12 @@ export function ConfigTab() {
         termsContent,
         privacyContent,
       })
-      await fetchPlatformDefault() // Re-fetch currency + rates from backend
       if (typeof window !== 'undefined') {
+        invalidatePublicConfigCache(true)
         window.dispatchEvent(new CustomEvent('announcement:updated'))
+        window.dispatchEvent(new CustomEvent('public-config:updated'))
       }
+      await fetchPlatformDefault(true) // Re-fetch currency + rates from backend
       snackbar.success('Configuration saved')
       fetchConfig()
     } catch (error: any) {
