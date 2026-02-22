@@ -97,7 +97,7 @@ export default function RegisterModal() {
             }
 
             await api.post('/auth/register', payload)
-            closeAll()
+            openLogin()
             router.push('/login?registered=1')
         } catch (err: any) {
             console.error('Registration error:', err)
