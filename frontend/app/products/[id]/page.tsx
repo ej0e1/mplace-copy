@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter, useParams, useSearchParams } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import Head from 'next/head'
 import Image from 'next/image'
 import {
   ShoppingCartIcon,
@@ -70,9 +69,8 @@ interface ProductReview {
 }
 
 export default function ProductDetailPage() {
-  const router = useRouter()
   const params = useParams()
-  const searchParams = useSearchParams()
+  const productId = typeof params.id === 'string' ? params.id : ''
   const { user } = useAuthStore()
   const { addItem } = useCartStore()
   const { openDrawer } = useCartDrawer()
@@ -89,50 +87,31 @@ export default function ProductDetailPage() {
   const [reviewsLoading, setReviewsLoading] = useState(false)
   const [reviewsRequested, setReviewsRequested] = useState(false)
   const [shouldLoadReviews, setShouldLoadReviews] = useState(false)
-  const [initialReviewPage, setInitialReviewPage] = useState(1)
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (params.id) {
-      const requestedPage = Number(searchParams.get('reviewPage') || '1')
-      const initialPage = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1
-      setInitialReviewPage(initialPage)
+    if (productId) {
       setReviewsRequested(false)
       setShouldLoadReviews(false)
       setReviews([])
-      setReviewsPage(initialPage)
+      setReviewsPage(1)
       setReviewsTotalPages(1)
       fetchProduct()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id]) // Intentionally omitting searchParams to prevent complete refetches on pagination
+  }, [productId])
 
   useEffect(() => {
-    if (!product || !reviewsSectionRef.current) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setShouldLoadReviews(true)
-        }
-      },
-      { rootMargin: '200px 0px' }
-    )
-
-    observer.observe(reviewsSectionRef.current)
-    return () => observer.disconnect()
-  }, [product])
-
-  useEffect(() => {
-    if (!product || !shouldLoadReviews || reviewsRequested || !params.id) return
+    if (!product || !shouldLoadReviews || reviewsRequested || !productId) return
     setReviewsRequested(true)
-    void fetchReviews(initialReviewPage, false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product, shouldLoadReviews, reviewsRequested, initialReviewPage, params.id])
+    void fetchReviews(1)
+  }, [product, shouldLoadReviews, reviewsRequested, productId])
 
   const fetchProduct = async () => {
+    if (!productId) return
     setLoading(true)
     try {
-      const res = await api.get(`/products/${params.id}`)
+      const res = await api.get(`/products/${productId}`)
       const fetchedProduct = res.data
       setProduct(fetchedProduct)
       if (fetchedProduct.variants && fetchedProduct.variants.length > 0) {
@@ -147,11 +126,11 @@ export default function ProductDetailPage() {
     }
   }
 
-  const fetchReviews = async (page: number, syncUrl = true) => {
-    if (!params.id) return
+  const fetchReviews = async (page: number) => {
+    if (!productId) return
     setReviewsLoading(true)
     try {
-      const res = await api.get(`/products/${params.id}/reviews`, {
+      const res = await api.get(`/products/${productId}/reviews`, {
         params: { page, limit: 3 },
       })
       const incoming = (res.data?.reviews || []) as ProductReview[]
@@ -161,11 +140,6 @@ export default function ProductDetailPage() {
       setReviews(incoming)
       setReviewsPage(currentPage)
       setReviewsTotalPages(totalPages)
-      if (syncUrl) {
-        const query = new URLSearchParams(searchParams.toString())
-        query.set('reviewPage', String(currentPage))
-        router.replace(`/products/${params.id}?${query.toString()}`, { scroll: false })
-      }
     } catch (error) {
       console.error('Failed to fetch product reviews:', error)
       setReviews([])
@@ -177,7 +151,7 @@ export default function ProductDetailPage() {
 
   const handleReviewPageChange = (page: number) => {
     setShouldLoadReviews(true)
-    void fetchReviews(page, true)
+    void fetchReviews(page)
   }
 
   const handleScrollToReviews = () => {
@@ -287,20 +261,13 @@ export default function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-background text-white relative z-10">
-      <Head>
-        {reviewsPage > 1 && (
-          <link rel="prev" href={`/products/${params.id}?reviewPage=${reviewsPage - 1}`} />
-        )}
-        {reviewsPage < reviewsTotalPages && (
-          <link rel="next" href={`/products/${params.id}?reviewPage=${reviewsPage + 1}`} />
-        )}
-      </Head>
       <Navigation />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back Button */}
         <Link
           href="/"
+          prefetch={false}
           className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
         >
           <span className="text-lg">←</span>
@@ -357,6 +324,7 @@ export default function ProductDetailPage() {
                 <div>
                   <Link
                     href={`/sellers/${product.seller.id}`}
+                    prefetch={false}
                     className={`font-semibold transition-colors ${product.seller.isAdmin
                       ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
                       : 'hover:text-accent-cyan'

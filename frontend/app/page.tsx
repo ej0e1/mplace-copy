@@ -55,7 +55,7 @@ export default function MarketplacePage() {
   const { categories, fetchCategories } = useCategoryStore()
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const { search } = useSearchStore()
-  const [sort, setSort] = useState('popular')
+  const [sort, setSort] = useState('price_low')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refetchKey, setRefetchKey] = useState(0) // Increment to trigger refetch
@@ -199,7 +199,6 @@ export default function MarketplacePage() {
                 }}
                 className="px-3 py-2 text-sm bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan text-white"
               >
-                <option value="popular">Popular</option>
                 <option value="price_low">Price: Low to High</option>
                 <option value="price_high">Price: High to Low</option>
               </select>
