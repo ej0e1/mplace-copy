@@ -250,6 +250,8 @@ router.post(
         stock: parseInt(v.stock || 0),
         warrantyHours: v.warrantyHours !== undefined && v.warrantyHours !== null ? parseInt(v.warrantyHours) : null,
       }))) : []
+      const manualVariantStockTotal = normalizedVariants.reduce((sum, v) => sum + (v.stock || 0), 0)
+      const hasManualVariants = (deliveryType || 'AUTO') === 'MANUAL' && normalizedVariants.length > 0
 
       // Verify category exists
       const category = await prisma.category.findUnique({ where: { id: categoryId } })
@@ -265,14 +267,18 @@ router.post(
           slug,
           description: description || null,
           price: normalizedPrice,
-          stock: deliveryType === 'MANUAL' ? parseInt(manualStock || 0) : 0, // MANUAL: use manualStock; AUTO: 0 until keys uploaded
+          stock: deliveryType === 'MANUAL'
+            ? (hasManualVariants ? manualVariantStockTotal : parseInt(manualStock || 0))
+            : 0, // MANUAL: use variants total when variants exist, else manualStock
           imageUrl: imageUrl || null,
           region: region || 'Global',
           deliveryText: deliveryText || null,
           regionText: regionText || null,
 
           deliveryType: deliveryType || 'AUTO',
-          manualStock: deliveryType === 'MANUAL' ? parseInt(manualStock || 0) : 0,
+          manualStock: deliveryType === 'MANUAL'
+            ? (hasManualVariants ? manualVariantStockTotal : parseInt(manualStock || 0))
+            : 0,
           requireEmail: !!requireEmail,
           requireWhatsapp: !!requireWhatsapp,
           requireContactAfterPayment: !!requireContactAfterPayment,
@@ -353,12 +359,17 @@ router.put(
 
       // Determine the final delivery type (from body or existing)
       const targetDeliveryType = deliveryType || existingProduct.deliveryType
+      const incomingVariantStockTotal = Array.isArray(variants)
+        ? variants.reduce((sum: number, v: any) => sum + (parseInt(v?.stock || 0) || 0), 0)
+        : 0
 
       // Calculate final stock based on delivery type
       let finalStock = existingProduct.stock
       if (targetDeliveryType === 'MANUAL') {
-        // Use manualStock if provided, otherwise keep existing
-        finalStock = manualStock !== undefined ? parseInt(manualStock) : existingProduct.manualStock
+        // For MANUAL + variants, aggregate variant stocks. Otherwise use manualStock fallback.
+        finalStock = Array.isArray(variants) && variants.length > 0
+          ? incomingVariantStockTotal
+          : (manualStock !== undefined ? parseInt(manualStock) : existingProduct.manualStock)
       } else {
         // Sync with available keys for AUTO
         finalStock = await prisma.productKey.count({
@@ -424,7 +435,9 @@ router.put(
           ...(deliveryText !== undefined && { deliveryText: deliveryText || null }),
           ...(regionText !== undefined && { regionText: regionText || null }),
           ...(deliveryType !== undefined && { deliveryType }),
-          ...(manualStock !== undefined && { manualStock: parseInt(manualStock) }),
+          ...((targetDeliveryType === 'MANUAL')
+            ? { manualStock: finalStock }
+            : (manualStock !== undefined ? { manualStock: parseInt(manualStock) } : {})),
           ...(requireEmail !== undefined && { requireEmail: !!requireEmail }),
           ...(requireWhatsapp !== undefined && { requireWhatsapp: !!requireWhatsapp }),
           ...(requireContactAfterPayment !== undefined && { requireContactAfterPayment: !!requireContactAfterPayment }),
