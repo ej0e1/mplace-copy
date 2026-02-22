@@ -74,7 +74,7 @@ export default function Reviews({ productId }: ReviewsProps) {
     return (
         <div className="mt-10">
             <div className="flex items-center gap-2 mb-6">
-                <StarIcon className="w-5 h-5 text-accent-cyan" />
+                <StarIcon className="w-5 h-5 text-accent" />
                 <h2 className="text-xl font-bold text-white">Latest Reviews</h2>
             </div>
 
@@ -114,7 +114,7 @@ export default function Reviews({ productId }: ReviewsProps) {
                                 <p className="text-sm text-gray-300 mb-2">
                                     {review.buyerName} • {formatRelativeDate(review.createdAt)}
                                 </p>
-                                <p className="text-sm text-gray-200 mb-3 break-words">{review.reviewText?.trim() || 'No comment provided.'}</p>
+                                <p className="text-sm text-gray-200 mb-3">{review.reviewText?.trim() || 'No comment provided.'}</p>
                                 <span className="inline-flex items-center rounded-md border border-green-500/30 bg-green-500/10 px-2 py-1 text-xs text-green-400">
                                     Verified Purchase
                                 </span>
@@ -132,7 +132,7 @@ export default function Reviews({ productId }: ReviewsProps) {
                                     key={pageNum}
                                     type="button"
                                     onClick={() => handleReviewPageChange(pageNum)}
-                                    className={`min-w-[44px] min-h-[44px] flex items-center justify-center px-3 rounded-lg border text-sm transition-colors ${isActive
+                                    className={`min-w-9 h-9 px-3 rounded-lg border text-sm transition-colors ${isActive
                                             ? 'bg-accent-cyan text-black border-accent-cyan'
                                             : 'bg-card text-gray-200 border-card-border hover:bg-white/10 hover:border-gray-500'
                                         }`}
