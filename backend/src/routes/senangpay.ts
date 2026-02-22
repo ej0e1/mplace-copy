@@ -8,7 +8,6 @@ import { prisma } from '../utils/prisma'
 import { orderService } from '../services/orderService'
 import { sendEmail } from '../services/mailService'
 import { getGatewayCredentials, getGatewayEnvironment } from '../utils/gatewayCredentials'
-import { convertCurrency } from '../utils/exchangeRates'
 import {
   buildSenangPayCheckoutParams,
   buildSenangPayPaymentUrl,
@@ -33,6 +32,17 @@ function cleanEnv(value: string | undefined): string {
 
 function senangPayAck(res: express.Response) {
   return res.status(200).type('text/plain').send('OK')
+}
+
+async function getPreferredCurrencyOrThrow(): Promise<'MYR'> {
+  const settings = await prisma.platformConfig.findFirst({
+    select: { defaultCurrency: true },
+  })
+  const preferredCurrency = (settings?.defaultCurrency || '').toUpperCase()
+  if (preferredCurrency !== 'MYR') {
+    throw new Error(`SenangPay requires preferredCurrency MYR, received ${preferredCurrency || 'unset'}`)
+  }
+  return 'MYR'
 }
 
 router.post(
@@ -66,6 +76,7 @@ router.post(
 
       const configuredEnv = await getGatewayEnvironment('senangpay')
       const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+      const currency = await getPreferredCurrencyOrThrow()
 
       const { orderData } = req.body
       const items = Array.isArray(orderData?.items) ? orderData.items : []
@@ -112,20 +123,18 @@ router.post(
       })
 
       const orderId = generateSenangPayOrderId('MP')
+      const amountMYR = Number(toSenangPayAmount(totalAmount))
 
-      // Product prices are stored in USD; SenangPay requires MYR
-      const totalAmountMYR = await convertCurrency(totalAmount, 'USD', 'MYR')
-
-      console.log('[senangpay] create-payment:', {
+      console.log('[senangpay] create-payment:')
+      console.log({
         orderId,
-        totalAmountUSD: totalAmount,
-        totalAmountMYR,
-        rate: totalAmountMYR / totalAmount
+        amountMYR,
+        currency,
       })
 
-      if (totalAmountMYR < 2.00) {
+      if (amountMYR < 2.00) {
         return res.status(400).json({
-          error: `Minimum transaction amount is RM 2.00 (Current: RM ${totalAmountMYR.toFixed(2)})`
+          error: `Minimum transaction amount is RM 2.00 (Current: RM ${amountMYR.toFixed(2)})`
         })
       }
 
@@ -143,7 +152,7 @@ router.post(
       const params = buildSenangPayCheckoutParams({
         secretKey,
         detail: `Marketplace order ${orderId}`,
-        amount: totalAmountMYR,
+        amount: amountMYR,
         orderId,
         name: `${user.firstName} ${user.lastName}`.trim() || user.email,
         email: user.email,
@@ -195,6 +204,7 @@ router.post(
 
       const configuredEnv = await getGatewayEnvironment('senangpay')
       const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+      await getPreferredCurrencyOrThrow()
 
       const user = await prisma.user.findUnique({
         where: { id: req.userId },
@@ -233,6 +243,7 @@ router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res
   try {
     const buyerId = req.userId!
     const orderId = String(req.params.orderId || '').trim()
+    await getPreferredCurrencyOrThrow()
     if (!orderId) {
       return res.status(400).json({ error: 'Missing order reference' })
     }
@@ -324,6 +335,8 @@ router.post('/webhook', upload.none(), async (req, res) => {
   }
 
   try {
+    await getPreferredCurrencyOrThrow()
+
     const creds = await getGatewayCredentials('senangpay')
     const merchantId = cleanEnv(process.env.SENANGPAY_MERCHANT_ID || creds.merchantId)
     const secretKey = cleanEnv(process.env.SENANGPAY_SECRET_KEY || creds.secretKey)
@@ -365,8 +378,7 @@ router.post('/webhook', upload.none(), async (req, res) => {
 
     // 2. Convert expected amount to MYR for verification
     // Since we created the payment in MYR, we must verify against the MYR value
-    const expectedAmountUSD = relatedOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-    const expectedAmountMYR = await convertCurrency(expectedAmountUSD, 'USD', 'MYR')
+    const expectedAmountMYR = Number(toSenangPayAmount(relatedOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0)))
 
     // Allow a small margin of error for float math (1 cent)
     const expectedAmountStr = toSenangPayAmount(expectedAmountMYR)
@@ -519,15 +531,14 @@ router.get('/checkout/:orderId', authenticate, async (req: AuthRequest, res) => 
       return res.status(404).json({ error: 'Order not found' })
     }
 
-    const totalAmountUSD = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-    const totalAmountMYR = await convertCurrency(totalAmountUSD, 'USD', 'MYR')
+    await getPreferredCurrencyOrThrow()
+    const totalAmountMYR = Number(toSenangPayAmount(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)))
     const alreadyPaid = orders.every((o) => o.paidAt || !['pending'].includes(o.status))
 
     return res.json({
       orderId,
       senangpayOrderId: orders[0].senangpayOrderId || null,
       status: alreadyPaid ? 'paid' : 'pending',
-      totalAmountUSD,
       totalAmountMYR: parseFloat(totalAmountMYR.toFixed(2)),
       items: orders.flatMap((order) =>
         order.items.map((item) => ({
@@ -601,10 +612,9 @@ router.post(
 
       const configuredEnv = await getGatewayEnvironment('senangpay')
       const mode = resolveSenangPayMode(process.env.SENANGPAY_MODE || configuredEnv)
+      await getPreferredCurrencyOrThrow()
 
-      // Calculate amount in MYR
-      const totalAmountUSD = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-      const totalAmountMYR = await convertCurrency(totalAmountUSD, 'USD', 'MYR')
+      const totalAmountMYR = Number(toSenangPayAmount(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)))
 
       if (totalAmountMYR < 2.00) {
         return res.status(400).json({
@@ -682,8 +692,8 @@ router.get('/checkout/:orderId/status', authenticate, async (req: AuthRequest, r
 
     const isPaid = orders.some((o) => o.paidAt !== null)
     const isPending = orders.some((o) => o.status === 'pending')
-    const totalAmount = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
-    const totalAmountMYR = await convertCurrency(totalAmount, 'USD', 'MYR')
+    await getPreferredCurrencyOrThrow()
+    const totalAmountMYR = Number(toSenangPayAmount(orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)))
 
     return res.json({
       orderId,
