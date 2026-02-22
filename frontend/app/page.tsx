@@ -1,10 +1,7 @@
-import { Suspense } from 'react'
 import Navigation from '@/src/components/Navigation'
 import TopAnnouncementBar from '@/src/components/TopAnnouncementBar'
 import MarketplaceFiltersContainer from './MarketplaceFiltersContainer'
 import ProductGrid from './ProductGrid'
-import ProductSkeleton from './ProductSkeleton'
-import CategorySkeleton from './CategorySkeleton'
 
 export default async function MarketplacePage({
   searchParams
@@ -24,15 +21,11 @@ export default async function MarketplacePage({
       <TopAnnouncementBar />
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
-        {/* Category Navigation & Filters - Streamed (Non-blocking TTFB) */}
-        <Suspense fallback={<CategorySkeleton />}>
-          <MarketplaceFiltersContainer />
-        </Suspense>
+        {/* Category Navigation & Filters */}
+        <MarketplaceFiltersContainer />
 
-        {/* Products Grid - Streamed */}
-        <Suspense key={JSON.stringify(params)} fallback={<ProductSkeleton />}>
-          <ProductGrid searchParams={params} />
-        </Suspense>
+        {/* Products Grid */}
+        <ProductGrid searchParams={params} />
       </div>
     </div>
   )
