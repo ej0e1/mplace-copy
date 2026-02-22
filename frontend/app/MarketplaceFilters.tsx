@@ -1,7 +1,6 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
 
 interface Category {
     id: string
@@ -12,26 +11,20 @@ interface Category {
 interface MarketplaceFiltersProps {
     categories: Category[]
     productCount: number
+    initialCategory?: string
+    initialSort?: string
+    initialSearch?: string
 }
 
 const ALL_CATEGORY = { name: 'All', slug: 'all' }
 
-export default function MarketplaceFilters({ categories, productCount }: MarketplaceFiltersProps) {
+export default function MarketplaceFilters({ categories, productCount, initialCategory = 'all', initialSort = 'price_low', initialSearch = '' }: MarketplaceFiltersProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
-    const [mounted, setMounted] = useState(false)
 
-    useEffect(() => {
-        setMounted(true)
-    }, [])
-
-    const selectedCategory = searchParams.get('category') || 'all'
-    const sort = searchParams.get('sort') || 'price_low'
-    const search = searchParams.get('search') || ''
-
-    if (!mounted) {
-        return <div className="mb-6 h-10 w-full bg-card/50 animate-pulse rounded-xl" />
-    }
+    const selectedCategory = searchParams.get('category') || initialCategory || 'all'
+    const sort = searchParams.get('sort') || initialSort || 'price_low'
+    const search = searchParams.get('search') || initialSearch || ''
 
     const updateParams = (newParams: Record<string, string>) => {
         const params = new URLSearchParams(searchParams.toString())

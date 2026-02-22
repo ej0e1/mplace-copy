@@ -44,8 +44,8 @@ export default async function RootLayout({
 }) {
   const initialPublicConfig = await getInitialPublicConfig()
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased">
+    <html lang="en" className="dark" style={{ backgroundColor: '#0f1115' }}>
+      <body className="antialiased" style={{ backgroundColor: '#0f1115' }}>
         <Providers initialPublicConfig={initialPublicConfig}>
           <TopProgressBar />
           <AuthModals />

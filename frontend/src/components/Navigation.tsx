@@ -171,7 +171,10 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                   </button>
                 </div>
               ) : (
-                <div className="h-9 w-32" /> // Placeholder to prevent layout shift
+                <div className="flex items-center gap-3 min-h-[36px]">
+                  <div className="h-9 w-16 rounded-lg bg-card-border/40 animate-pulse" />
+                  <div className="h-9 w-24 rounded-lg bg-card-border/40 animate-pulse" />
+                </div>
               )}
             </div>
 
