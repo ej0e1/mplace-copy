@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import intlTelInput from 'intl-tel-input/intlTelInputWithUtils'
 import 'intl-tel-input/build/css/intlTelInput.css'
 import '@/src/styles/iti-dark.css'
-import { UserPlusIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
+import { UserPlusIcon, ArrowRightIcon, EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useAuthStore } from '@/src/store/auth'
 import { useUIStore } from '@/src/store/ui'
@@ -31,6 +31,7 @@ export default function RegisterModal() {
     const [iti, setIti] = useState<any>(null)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
+    const [showPassword, setShowPassword] = useState(false)
     const [config, setConfig] = useState<any>(() => getCachedPublicConfig())
 
     // Modals for terms/privacy
@@ -186,16 +187,30 @@ export default function RegisterModal() {
 
                     <div>
                         <label className="block text-xs font-medium mb-1.5 text-gray-300">Password</label>
-                        <input
-                            type="password"
-                            name="password"
-                            value={formData.password}
-                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                            required
-                            minLength={6}
-                            placeholder="••••••••"
-                            className="w-full px-3 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
-                        />
+                        <div className="relative">
+                            <input
+                                type={showPassword ? "text" : "password"}
+                                name="password"
+                                value={formData.password}
+                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                required
+                                minLength={6}
+                                placeholder="••••••••"
+                                className="w-full pl-3 pr-10 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                tabIndex={-1}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors focus:outline-none"
+                            >
+                                {showPassword ? (
+                                    <EyeSlashIcon className="w-4 h-4" />
+                                ) : (
+                                    <EyeIcon className="w-4 h-4" />
+                                )}
+                            </button>
+                        </div>
                         <p className="text-[10px] text-gray-500 mt-1">Minimum 6 characters</p>
                     </div>
 
