@@ -96,17 +96,7 @@ const persistCart = (items: CartItem[]) => {
 }
 
 export const useCartStore = create<CartState>((set, get) => ({
-  items: typeof window !== 'undefined' ? (() => {
-    try {
-      const authStored = localStorage.getItem('auth-storage')
-      const parsedAuth = authStored ? JSON.parse(authStored) : null
-      const hasUser = !!parsedAuth?.state?.user?.id
-      if (!hasUser) {
-        return loadGuestCart()
-      }
-    } catch { }
-    return []
-  })() : [],
+  items: [],
   addItem: (item) => {
     const existing = get().items.find((i) => i.productId === item.productId && i.variantId === item.variantId)
     let newItems: CartItem[]

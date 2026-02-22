@@ -19,7 +19,7 @@ export interface PublicConfig {
   privacyVersion?: string
 }
 
-const CACHE_TTL_MS = 3 * 1000
+const CACHE_TTL_MS = 60 * 1000
 
 let cachedConfig: PublicConfig | null = null
 let cachedAt = 0

@@ -34,6 +34,20 @@ export default function CartSync() {
   const { user } = useAuthStore()
   const setItems = useCartStore((state) => state.setItems)
   const prevUserId = useRef<string | null>(null)
+  const hydratedGuest = useRef(false)
+
+  // Hydrate guest cart from localStorage on mount (cart store starts empty to match SSR)
+  useEffect(() => {
+    if (hydratedGuest.current) return
+    hydratedGuest.current = true
+    const currentUser = useAuthStore.getState().user
+    if (!currentUser) {
+      const guestItems = loadGuestCart()
+      if (guestItems.length > 0) {
+        setItems(guestItems)
+      }
+    }
+  }, [setItems])
 
   useEffect(() => {
     const currentUserId = user?.id || null
