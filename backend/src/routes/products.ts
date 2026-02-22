@@ -85,9 +85,6 @@ router.get('/', async (req, res) => {
             isAdmin: true,
           },
         },
-        variants: {
-          where: { isActive: true }
-        }
       },
       orderBy,
       ...(parsedLimit ? { take: parsedLimit } : {}),
