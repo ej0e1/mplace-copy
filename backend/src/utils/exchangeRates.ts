@@ -23,7 +23,7 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
     // Using exchangerate-api.com free tier (no API key needed for basic usage)
     // For production, consider using a paid API with API key for better reliability
     const response = await fetch(`https://api.exchangerate-api.com/v4/latest/${encodeURIComponent(BASE_CURRENCY)}`, {
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(3000)
     })
 
     if (!response.ok) {

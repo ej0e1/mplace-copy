@@ -47,7 +47,7 @@ export function Providers({
   useEffect(() => {
     const refreshConfig = async () => {
       try {
-        const config = await fetchPublicConfig(true)
+        const config = await fetchPublicConfig()
         applyPublicConfig(config)
         window.dispatchEvent(new CustomEvent('public-config:updated'))
       } catch {
