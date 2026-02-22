@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+export const dynamic = 'force-dynamic'
 import './globals.css'
 import { Providers } from './providers'
 import AuthModals from '@/src/components/auth/AuthModals'
@@ -27,7 +28,7 @@ export const viewport: Viewport = {
 async function getInitialPublicConfig(): Promise<PublicConfig | null> {
   try {
     const res = await fetch(`${getApiBaseUrl()}/api/config/public`, {
-      next: { revalidate: 10 },
+      cache: 'no-store',
     })
     if (!res.ok) return null
     return (await res.json()) as PublicConfig
