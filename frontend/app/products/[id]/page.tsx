@@ -392,11 +392,6 @@ export default function ProductDetailPage() {
                 <span className="text-4xl font-bold text-accent-cyan">
                   {convertPrice(selectedVariant ? Number(selectedVariant.price) : Number(product.price))}
                 </span>
-                {selectedVariant && (
-                  <span className="ml-3 px-3 py-1 bg-white/10 text-white rounded-full text-sm font-medium border border-white/20 align-top">
-                    Variant Pricing
-                  </span>
-                )}
               </div>
 
               {/* Variant Selector */}
@@ -427,11 +422,6 @@ export default function ProductDetailPage() {
                             <p className={`text-xs font-semibold ${selectedVariant?.id === v.id ? 'text-cyan-300' : 'text-white'}`}>
                               {v.variantName}
                             </p>
-                            <p className="text-[11px] text-gray-400 mt-1">
-                              {v.warrantyHours && v.warrantyHours > 0
-                                ? `${Math.floor(v.warrantyHours / 24)} day warranty`
-                                : 'No warranty'}
-                            </p>
                           </div>
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${selectedVariant?.id === v.id
                             ? 'border-cyan-400/50 text-cyan-300 bg-cyan-500/10'
@@ -440,9 +430,6 @@ export default function ProductDetailPage() {
                             {v.stock} stock
                           </span>
                         </div>
-                        <p className={`mt-2 text-sm font-bold ${selectedVariant?.id === v.id ? 'text-cyan-300' : 'text-gray-100'}`}>
-                          {convertPrice(Number(v.price))}
-                        </p>
                       </button>
                     ))}
                   </div>
