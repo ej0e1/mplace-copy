@@ -274,6 +274,7 @@ export function ManageKeysModal({ product, onClose, isAdmin }: { product: any, o
                           />
                         </th>
                         <th className="p-3 text-sm font-medium text-gray-400">Value (Masked)</th>
+                        <th className="p-3 text-sm font-medium text-gray-400">Variant</th>
                         <th className="p-3 text-sm font-medium text-gray-400">Status</th>
                         <th className="p-3 text-sm font-medium text-gray-400">Added</th>
                         <th className="p-3 text-sm font-medium text-gray-400 text-right">Actions</th>
@@ -292,6 +293,13 @@ export function ManageKeysModal({ product, onClose, isAdmin }: { product: any, o
                           </td>
                           <td className="p-3 font-mono text-sm max-w-xs truncate" title={isAdmin ? key.keyValue : 'Masked'}>
                             {key.keyValue}
+                          </td>
+                          <td className="p-3 text-sm">
+                            {key.variant ? (
+                              <span className="text-indigo-400 font-medium">{key.variant.variantName}</span>
+                            ) : (
+                              <span className="text-gray-500 italic">Base</span>
+                            )}
                           </td>
                           <td className="p-3">
                             <span className={`px-2 py-1 rounded text-xs font-medium border ${key.status === 'available' ? 'bg-green-500/10 text-green-400 border-green-500/20' :

@@ -90,6 +90,10 @@ router.post(
           const itemTotal = Number(activePrice) * item.quantity
           totalAmount += itemTotal
 
+          const warrantyHours = (item.variantId && variant?.warrantyHours !== null && variant?.warrantyHours !== undefined)
+            ? variant.warrantyHours
+            : product.warrantyHours
+
           orderItems.push({
             productId: product.id,
             variantId: item.variantId || null,
@@ -97,6 +101,7 @@ router.post(
             price: activePrice,
             sellerId: product.sellerId,
             deliveryType: product.deliveryType,
+            warrantyHours: warrantyHours,
           })
         }
 

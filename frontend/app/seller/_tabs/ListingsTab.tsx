@@ -26,6 +26,7 @@ export function ListingsTab() {
   // Enhanced Key Upload State
   const [showKeyUpload, setShowKeyUpload] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<any>(null)
+  const [uploadVariantId, setUploadVariantId] = useState<string>('')
   const [manageKeysProduct, setManageKeysProduct] = useState<any>(null)
 
   const [keyText, setKeyText] = useState('')
@@ -149,6 +150,7 @@ export function ListingsTab() {
           variantName: v.variantName,
           price: parseFloat(v.price),
           stock: formData.deliveryType === 'MANUAL' ? (parseInt(v.stock) || 0) : 0,
+          warrantyHours: (v.warrantyDays !== undefined && v.warrantyDays !== null) ? (parseInt(v.warrantyDays) * 24) : null,
         })) : [],
       }
 
@@ -221,7 +223,8 @@ export function ListingsTab() {
       contactInstruction: product.contactInstruction || '',
       variants: Array.isArray(product.variants) ? product.variants.map((v: any) => ({
         ...v,
-        price: getConvertedAmount(Number(v.price)).toFixed(2)
+        price: getConvertedAmount(Number(v.price)).toFixed(2),
+        warrantyDays: v.warrantyHours !== null ? Math.floor(v.warrantyHours / 24) : product.warrantyHours ? Math.floor(product.warrantyHours / 24) : 1
       })) : [],
     })
     setShowFormModal(true)
@@ -229,6 +232,7 @@ export function ListingsTab() {
 
   const handleUploadKeys = (product: any) => {
     setSelectedProduct(product)
+    setUploadVariantId('')
     setKeyText('')
     setAutoFormat(false)
     setShowKeyUpload(true)
@@ -281,6 +285,7 @@ export function ListingsTab() {
     try {
       const res = await api.post(`/products/${selectedProduct.id}/keys`, {
         keys: keysToUpload,
+        variantId: uploadVariantId || null,
       })
 
       const inserted = new Set(res.data.insertedKeys || [])
@@ -651,7 +656,7 @@ export function ListingsTab() {
                       type="button"
                       onClick={() => setFormData({
                         ...formData,
-                        variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price || '0', stock: formData.deliveryType === 'MANUAL' ? 0 : 0 }]
+                        variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price || '0', stock: formData.deliveryType === 'MANUAL' ? 0 : 0, warrantyDays: formData.warrantyDays || 1 }]
                       })}
                       className="text-sm font-medium text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors"
                     >
@@ -712,6 +717,20 @@ export function ListingsTab() {
                               />
                             </div>
                           )}
+                          <div className="w-full sm:w-28 group">
+                            <label className="block text-xs font-medium mb-1.5 text-gray-400 group-focus-within:text-indigo-400 transition-colors">Warranty (Days)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={variant.warrantyDays}
+                              onChange={(e) => {
+                                const newVariants = [...formData.variants]
+                                newVariants[idx].warrantyDays = parseInt(e.target.value) || 0
+                                setFormData({ ...formData, variants: newVariants })
+                              }}
+                              className="w-full px-3 py-2.5 text-sm bg-black/20 border border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-white transition-all"
+                            />
+                          </div>
                           <button
                             type="button"
                             onClick={() => {
@@ -996,15 +1015,36 @@ export function ListingsTab() {
               </button>
             </div>
 
-            <div className="mb-4">
-              <p className="text-sm text-gray-400 mb-2">
-                Product: <span className="text-white font-semibold">{selectedProduct.title}</span>
-              </p>
-              <p className="text-xs text-gray-500">
-                Enter one key or account per line. Use the tools below to format or clean your list.
-                <br />
-                <span className="text-purple-400 font-semibold">Account format:</span> user:password or email:password
-              </p>
+            <div className="mb-6 space-y-4">
+              <div>
+                <p className="text-sm text-gray-400 mb-2">
+                  Product: <span className="text-white font-semibold">{selectedProduct.title}</span>
+                </p>
+                <p className="text-xs text-gray-500">
+                  Enter one key or account per line. Use the tools below to format or clean your list.
+                  <br />
+                  <span className="text-purple-400 font-semibold">Account format:</span> user:password or email:password
+                </p>
+              </div>
+
+              {selectedProduct.variants && selectedProduct.variants.length > 0 && (
+                <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-3">
+                  <label className="block text-sm font-medium text-gray-300">Associate with Variant (Optional)</label>
+                  <select
+                    value={uploadVariantId}
+                    onChange={(e) => setUploadVariantId(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-black/40 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/50 text-white transition-all appearance-none [&>option]:bg-gray-900"
+                  >
+                    <option value="">Base Product / No Variant</option>
+                    {selectedProduct.variants.map((v: any) => (
+                      <option key={v.id} value={v.id}>
+                        {v.variantName} (Stock: {v.stock})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-gray-500 italic">Select a variant if these keys only apply to a specific option. Otherwise, they'll be added to the general pool.</p>
+                </div>
+              )}
             </div>
 
             <form

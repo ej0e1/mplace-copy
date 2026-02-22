@@ -248,6 +248,7 @@ router.post(
         variantName: v.variantName,
         price: await normalizeToUSD(parseFloat(v.price), platformCurrency),
         stock: parseInt(v.stock || 0),
+        warrantyHours: v.warrantyHours !== undefined && v.warrantyHours !== null ? parseInt(v.warrantyHours) : null,
       }))) : []
 
       // Verify category exists
@@ -388,17 +389,23 @@ router.put(
         });
 
         for (const v of variants) {
-          const vPrice = await normalizeToUSD(parseFloat(v.price), platformCurrency);
-          const vStock = parseInt(v.stock || 0);
+          const normalizedVariantPrice = await normalizeToUSD(parseFloat(v.price), platformCurrency)
+          const variantData = {
+            variantName: v.variantName,
+            price: normalizedVariantPrice,
+            stock: parseInt(v.stock || 0),
+            warrantyHours: v.warrantyHours !== undefined && v.warrantyHours !== null ? parseInt(v.warrantyHours) : null,
+            isActive: v.isActive !== undefined ? !!v.isActive : true,
+          };
 
           if (v.id) {
             await prisma.productVariant.update({
               where: { id: v.id },
-              data: { variantName: v.variantName, price: vPrice, stock: vStock, isActive: true }
+              data: variantData
             });
           } else {
             await prisma.productVariant.create({
-              data: { productId: id, variantName: v.variantName, price: vPrice, stock: vStock }
+              data: { productId: id, ...variantData }
             });
           }
         }

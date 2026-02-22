@@ -23,7 +23,7 @@ router.post(
       }
 
       const { productId } = req.params
-      const { keys } = req.body
+      const { keys, variantId } = req.body
 
       // Verify product belongs to seller
       const product = await prisma.product.findUnique({
@@ -61,7 +61,7 @@ router.post(
       for (let i = 0; i < uniqueKeys.length; i += CHUNK) {
         const chunk = uniqueKeys.slice(i, i + CHUNK)
         const existingKeys = await prisma.productKey.findMany({
-          where: { productId, keyValue: { in: chunk } },
+          where: { productId, variantId: variantId || null, keyValue: { in: chunk } },
           select: { keyValue: true },
         })
         existingKeys.forEach((k) => existingSet.add(k.keyValue))
@@ -78,6 +78,7 @@ router.post(
           await prisma.productKey.createMany({
             data: batch.map((keyValue) => ({
               productId,
+              variantId: variantId || null,
               keyValue,
               status: 'available',
             })),
@@ -86,10 +87,22 @@ router.post(
         }
       }
 
-      // 3. Update product stock
+      // 3. Update stock
       const availableKeysCount = await prisma.productKey.count({
         where: { productId, status: 'available' },
       })
+
+      // Update individual variant stock if applicable
+      if (variantId) {
+        const variantKeyCount = await prisma.productKey.count({
+          where: { productId, variantId, status: 'available' },
+        })
+        await prisma.productVariant.update({
+          where: { id: variantId },
+          data: { stock: variantKeyCount },
+        })
+      }
+
       await prisma.product.update({
         where: { id: productId },
         data: { stock: availableKeysCount },
@@ -133,6 +146,7 @@ router.get('/products/:productId/keys', authenticate, async (req: AuthRequest, r
     const keys = await prisma.productKey.findMany({
       where: { productId },
       include: {
+        variant: true,
         orderItem: {
           include: {
             order: {
@@ -228,6 +242,16 @@ router.put('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
         where: { id: key.productId },
         data: { stock: availableKeysCount },
       })
+
+      if (key.variantId) {
+        const variantKeyCount = await prisma.productKey.count({
+          where: { productId: key.productId, variantId: key.variantId, status: 'available' },
+        })
+        await prisma.productVariant.update({
+          where: { id: key.variantId },
+          data: { stock: variantKeyCount },
+        })
+      }
     }
 
     res.json(updatedKey)
@@ -280,6 +304,21 @@ router.delete('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
         where: { id: key.productId },
         data: { stock: availableKeysCount },
       })
+
+      // Update variant stock if applicable
+      if (key.variantId) {
+        const variantKeyCount = await tx.productKey.count({
+          where: {
+            productId: key.productId,
+            variantId: key.variantId,
+            status: 'available',
+          },
+        })
+        await tx.productVariant.update({
+          where: { id: key.variantId },
+          data: { stock: variantKeyCount },
+        })
+      }
     })
 
     res.json({ success: true, message: 'Key deleted successfully' })
@@ -343,6 +382,24 @@ router.delete(
             where: { id: productId },
             data: { stock: availableKeysCount },
           })
+
+          // Update variant stocks for this product
+          const variants = await tx.productVariant.findMany({
+            where: { productId },
+          })
+          for (const variant of variants) {
+            const variantKeyCount = await tx.productKey.count({
+              where: {
+                productId,
+                variantId: variant.id,
+                status: 'available',
+              },
+            })
+            await tx.productVariant.update({
+              where: { id: variant.id },
+              data: { stock: variantKeyCount },
+            })
+          }
         }
 
         return deleted

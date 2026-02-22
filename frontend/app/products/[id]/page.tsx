@@ -27,6 +27,7 @@ interface ProductVariant {
   variantName: string
   price: string | number
   stock: number
+  warrantyHours?: number | null
 }
 
 interface Product {
@@ -43,6 +44,7 @@ interface Product {
   deliveryText?: string
   regionText?: string
   deliveryType: 'AUTO' | 'MANUAL'
+  warrantyHours: number
   variants?: ProductVariant[]
   category: {
     id: string
@@ -466,7 +468,12 @@ export default function ProductDetailPage() {
               </div>
               <div className="flex items-center gap-3 text-gray-400">
                 <ShieldCheckIcon className="w-5 h-5 text-accent-cyan" />
-                <span>Buyer protection included</span>
+                <span>
+                  {(selectedVariant && selectedVariant.warrantyHours !== null && selectedVariant.warrantyHours !== undefined)
+                    ? (selectedVariant.warrantyHours > 0 ? `${Math.floor(selectedVariant.warrantyHours / 24)} Day Warranty` : 'No Warranty')
+                    : (product.warrantyHours > 0 ? `${Math.floor(product.warrantyHours / 24)} Day Warranty` : 'No Warranty')
+                  }
+                </span>
               </div>
             </div>
           </div>

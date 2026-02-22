@@ -107,7 +107,7 @@ export const orderService = {
                     price: price,
                     sellerId: product.sellerId,
                     deliveryType: product.deliveryType, // Important for logic
-                    warrantyHours: product.warrantyHours,
+                    warrantyHours: (variant && variant.warrantyHours !== null && variant.warrantyHours !== undefined) ? variant.warrantyHours : product.warrantyHours,
                     productTitle: variant ? `${product.title} - ${variant.variantName}` : product.title, // For error msgs or logging
                 })
             }
@@ -424,7 +424,7 @@ export const orderService = {
                     price: price,
                     sellerId: product.sellerId,
                     deliveryType: product.deliveryType,
-                    warrantyHours: product.warrantyHours,
+                    warrantyHours: (variant && variant.warrantyHours !== null && variant.warrantyHours !== undefined) ? variant.warrantyHours : product.warrantyHours,
                     productTitle: variant ? `${product.title} - ${variant.variantName}` : product.title,
                 })
             }
