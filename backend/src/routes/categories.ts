@@ -9,6 +9,7 @@ const router = express.Router()
 // Get all categories
 router.get('/', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, max-age=600')
     const categories = await prisma.category.findMany({
       orderBy: { name: 'asc' },
     })

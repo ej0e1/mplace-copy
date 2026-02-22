@@ -37,7 +37,7 @@ const getProductByIdOrSlug = async (identifier: string) => {
 router.get('/', async (req, res) => {
   try {
     // Product list is public and can be safely short-term cached.
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120')
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
 
     const { category, search, sort = 'popular', limit } = req.query
 
@@ -180,7 +180,7 @@ router.get('/:id', async (req, res) => {
     }
 
     // Cache the product data for 60 seconds
-    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120')
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
 
     const product = await getProductByIdOrSlug(productIdentifier)
 
