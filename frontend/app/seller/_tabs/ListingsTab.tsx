@@ -129,6 +129,10 @@ export function ListingsTab() {
     e.preventDefault()
     setFormSaving(true)
     try {
+      const variantStockTotal = formData.variants.reduce((sum: number, v: any) => sum + (parseInt(v.stock) || 0), 0)
+      const effectiveManualStock = formData.deliveryType === 'MANUAL'
+        ? (formData.variants.length > 0 ? variantStockTotal : formData.manualStock)
+        : 0
       const payload: any = {
         title: formData.title,
         price: parseFloat(formData.price), // Raw display-currency amount; backend normalizes to USD
@@ -139,7 +143,7 @@ export function ListingsTab() {
         deliveryText: formData.deliveryText || null,
         regionText: formData.regionText || null,
         deliveryType: formData.deliveryType,
-        manualStock: formData.deliveryType === 'MANUAL' ? formData.manualStock : 0,
+        manualStock: effectiveManualStock,
         warrantyHours: (formData.warrantyDays || 0) * 24,
         requireEmail: formData.requireEmail,
         requireWhatsapp: formData.requireWhatsapp,
@@ -149,7 +153,7 @@ export function ListingsTab() {
           id: v.id,
           variantName: v.variantName,
           price: parseFloat(v.price),
-          stock: formData.deliveryType === 'MANUAL' ? (parseInt(v.stock) || 0) : 0,
+          stock: parseInt(v.stock) || 0,
           warrantyHours: (v.warrantyDays !== undefined && v.warrantyDays !== null) ? (parseInt(v.warrantyDays) * 24) : null,
         })) : [],
       }
@@ -232,7 +236,11 @@ export function ListingsTab() {
 
   const handleUploadKeys = (product: any) => {
     setSelectedProduct(product)
-    setUploadVariantId('')
+    if (product.deliveryType === 'AUTO' && Array.isArray(product.variants) && product.variants.length > 0) {
+      setUploadVariantId(product.variants[0].id)
+    } else {
+      setUploadVariantId('')
+    }
     setKeyText('')
     setAutoFormat(false)
     setShowKeyUpload(true)
@@ -276,6 +284,14 @@ export function ListingsTab() {
   const handleKeySubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedProduct || !keyText.trim()) return
+    const requiresVariantSelection =
+      selectedProduct.deliveryType === 'AUTO' &&
+      Array.isArray(selectedProduct.variants) &&
+      selectedProduct.variants.length > 0
+    if (requiresVariantSelection && !uploadVariantId) {
+      snackbar.error('Please select a variant before uploading keys for this AUTO product.')
+      return
+    }
 
     const keysToUpload = autoFormat
       ? previewStats.lines.join('\n')
@@ -829,7 +845,7 @@ export function ListingsTab() {
                       </select>
                     </div>
 
-                    {formData.deliveryType === 'MANUAL' && (
+                    {formData.deliveryType === 'MANUAL' && formData.variants.length === 0 && (
                       <div className="animate-in fade-in slide-in-from-top-2 duration-300 group">
                         <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-orange-400 transition-colors">Manual Stock Limit</label>
                         <input
@@ -843,7 +859,15 @@ export function ListingsTab() {
                       </div>
                     )}
 
-                    <div className={`group ${formData.deliveryType === 'MANUAL' ? 'md:col-span-2' : ''}`}>
+                    {formData.deliveryType === 'MANUAL' && formData.variants.length > 0 && (
+                      <div className="md:col-span-2 rounded-xl border border-blue-500/20 bg-blue-500/5 p-3">
+                        <p className="text-xs text-blue-200">
+                          Manual stock limit is managed automatically from variant stocks.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className={`group ${formData.deliveryType === 'MANUAL' && formData.variants.length === 0 ? 'md:col-span-2' : ''}`}>
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-orange-400 transition-colors">Delivery Instruction (Optional)</label>
                       <input
                         type="text"
@@ -1019,20 +1043,28 @@ export function ListingsTab() {
 
               {selectedProduct.variants && selectedProduct.variants.length > 0 && (
                 <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-3">
-                  <label className="block text-sm font-medium text-gray-300">Associate with Variant (Optional)</label>
+                  <label className="block text-sm font-medium text-gray-300">
+                    Associate with Variant {selectedProduct.deliveryType === 'AUTO' ? '(Required for AUTO)' : '(Optional)'}
+                  </label>
                   <select
                     value={uploadVariantId}
                     onChange={(e) => setUploadVariantId(e.target.value)}
                     className="w-full px-4 py-2.5 bg-black/40 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/50 text-white transition-all appearance-none [&>option]:bg-gray-900"
                   >
-                    <option value="">Base Product / No Variant</option>
+                    {selectedProduct.deliveryType !== 'AUTO' && (
+                      <option value="">Base Product / No Variant</option>
+                    )}
                     {selectedProduct.variants.map((v: any) => (
                       <option key={v.id} value={v.id}>
                         {v.variantName} (Stock: {v.stock})
                       </option>
                     ))}
                   </select>
-                  <p className="text-[10px] text-gray-500 italic">Select a variant if these keys only apply to a specific option. Otherwise, they'll be added to the general pool.</p>
+                  <p className="text-[10px] text-gray-500 italic">
+                    {selectedProduct.deliveryType === 'AUTO'
+                      ? 'AUTO product with variants: keys must be uploaded to a specific variant.'
+                      : 'Select a variant if these keys only apply to a specific option. Otherwise, they will be added to the general pool.'}
+                  </p>
                 </div>
               )}
             </div>

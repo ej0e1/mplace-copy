@@ -42,6 +42,24 @@ router.post(
         return res.status(400).json({ error: 'Cannot upload keys to a deleted product' })
       }
 
+      // Validate variant linkage and enforce variant selection for AUTO products with variants
+      const activeVariants = await prisma.productVariant.findMany({
+        where: { productId, isActive: true },
+        select: { id: true },
+      })
+      const hasVariants = activeVariants.length > 0
+
+      if (product.deliveryType === 'AUTO' && hasVariants && !variantId) {
+        return res.status(400).json({ error: 'Variant selection is required for AUTO products with variants' })
+      }
+
+      if (variantId) {
+        const belongsToProduct = activeVariants.some((v) => v.id === variantId)
+        if (!belongsToProduct) {
+          return res.status(400).json({ error: 'Invalid variant selected for this product' })
+        }
+      }
+
       // Process keys: split, trim, deduplicate
       const keyLines: string[] = keys
         .split('\n')
