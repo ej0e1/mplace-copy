@@ -179,8 +179,7 @@ export default function RegisterModal() {
                         <input
                             ref={phoneInputRef}
                             type="tel"
-                            value={formData.phoneNumber}
-                            onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                            defaultValue=""
                             className="w-full px-3 py-2.5 bg-card border border-card-border rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent text-white placeholder-gray-500 text-sm"
                         />
                     </div>
