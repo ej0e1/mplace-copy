@@ -3,6 +3,7 @@ import TopAnnouncementBar from '@/src/components/TopAnnouncementBar'
 import MarketplaceFilters from './MarketplaceFilters'
 import ProductGrid from './ProductGrid'
 import { getApiBaseUrl } from '@/src/lib/seo'
+import { Suspense } from 'react'
 
 async function getProducts(params: Record<string, string>) {
   const query = new URLSearchParams(params).toString()
@@ -56,10 +57,12 @@ export default async function MarketplacePage({
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Category Navigation & Filters */}
-        <MarketplaceFilters
-          categories={categories}
-          productCount={products.length}
-        />
+        <Suspense fallback={<div className="mb-6 h-10 w-full bg-card/50 animate-pulse rounded-xl" />}>
+          <MarketplaceFilters
+            categories={categories}
+            productCount={products.length}
+          />
+        </Suspense>
 
         {/* Products Grid */}
         <ProductGrid products={products} />

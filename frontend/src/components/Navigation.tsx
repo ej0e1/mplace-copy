@@ -28,6 +28,11 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
   const { openDrawer } = useCartDrawer()
   const { openLogin, openRegister } = useUIStore()
   const { search, setSearch } = useSearchStore()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Helper to check if we are in a dashboard/management area
   const isDashboardArea = pathname?.startsWith('/dashboard') ||
@@ -80,7 +85,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
               <Link href="/" className="text-sm text-gray-400 hover:text-white transition-colors font-medium">
                 Browse
               </Link>
-              {user && (
+              {mounted && user && (
                 <Link href="/dashboard" className="text-sm text-gray-400 hover:text-white transition-colors font-medium flex items-center gap-2">
                   <Squares2X2Icon className="w-4 h-4" />
                   <span>Dashboard</span>
@@ -115,7 +120,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
 
             <div className="hidden md:flex items-center gap-4">
 
-              {user ? (
+              {mounted && user ? (
                 <>
                   {user.isAdmin && (
                     <Link
@@ -150,7 +155,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                     </div>
                   )}
                 </>
-              ) : (
+              ) : mounted ? (
                 <div className="flex items-center gap-3">
                   <button
                     onClick={openLogin}
@@ -165,6 +170,8 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                     Register
                   </button>
                 </div>
+              ) : (
+                <div className="h-9 w-32" /> // Placeholder to prevent layout shift
               )}
             </div>
 
@@ -175,7 +182,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                 className="relative p-2 text-gray-400 hover:text-white transition-colors"
               >
                 <ShoppingCartIcon className="w-6 h-6" />
-                {cartCount > 0 && (
+                {mounted && cartCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-accent-cyan text-black text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm ring-2 ring-background">
                     {cartCount}
                   </span>
@@ -196,7 +203,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
         {mobileMenuOpen && (
           <div className="md:hidden mt-4 pb-4 border-t border-card-border pt-4">
             <nav className="flex flex-col gap-2">
-              {user ? (
+              {mounted && user ? (
                 <>
                   <Link
                     href="/"
@@ -270,7 +277,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                     </>
                   )}
                 </>
-              ) : (
+              ) : mounted ? (
                 <>
                   <Link
                     href="/"
@@ -299,7 +306,7 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                     Create Account
                   </button>
                 </>
-              )}
+              ) : null}
             </nav>
           </div>
         )}

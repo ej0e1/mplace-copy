@@ -12,27 +12,27 @@ function withAlpha(hex: string, alpha = 'CC') {
 }
 
 export default function TopAnnouncementBar() {
-  const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(
-    () => (getCachedPublicConfig()?.announcement as SiteAnnouncement | null) || null
-  )
+  const [announcement, setAnnouncement] = useState<SiteAnnouncement | null>(null)
   const [loading, setLoading] = useState(true)
   const [dismissed, setDismissed] = useState(false)
   const [showAnimated, setShowAnimated] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    let mounted = true
+    setMounted(true)
+    let mountedInternal = true
 
     const fetchAnnouncement = async (force = false) => {
       try {
         const config = await fetchPublicConfig(force)
         const data = (config.announcement as SiteAnnouncement | null) || null
-        if (mounted) setAnnouncement(data)
+        if (mountedInternal) setAnnouncement(data)
       } catch {
-        if (mounted) {
+        if (mountedInternal) {
           setAnnouncement(null)
         }
       } finally {
-        if (mounted) {
+        if (mountedInternal) {
           setLoading(false)
           requestAnimationFrame(() => setShowAnimated(true))
         }
@@ -48,7 +48,7 @@ export default function TopAnnouncementBar() {
     const onPublicConfigUpdated = () => {
       setDismissed(false)
       const latest = getCachedPublicConfig()?.announcement as SiteAnnouncement | null
-      if (mounted) {
+      if (mountedInternal) {
         setAnnouncement(latest || null)
         setLoading(false)
       }
@@ -58,7 +58,7 @@ export default function TopAnnouncementBar() {
     window.addEventListener('public-config:updated', onPublicConfigUpdated)
 
     return () => {
-      mounted = false
+      mountedInternal = false
       window.removeEventListener('announcement:updated', onAnnouncementUpdated)
       window.removeEventListener('public-config:updated', onPublicConfigUpdated)
     }
@@ -67,7 +67,7 @@ export default function TopAnnouncementBar() {
   const activeAnnouncement = announcement && announcement.enabled ? announcement : null
   const Icon = useMemo(() => getAnnouncementIcon(activeAnnouncement?.icon), [activeAnnouncement?.icon])
 
-  if (loading || dismissed || !activeAnnouncement) {
+  if (!mounted || loading || dismissed || !activeAnnouncement) {
     return null
   }
 

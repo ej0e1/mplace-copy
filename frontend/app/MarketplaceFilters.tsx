@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useState } from 'react'
 
 interface Category {
     id: string
@@ -18,10 +19,19 @@ const ALL_CATEGORY = { name: 'All', slug: 'all' }
 export default function MarketplaceFilters({ categories, productCount }: MarketplaceFiltersProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
+    const [mounted, setMounted] = useState(false)
+
+    useEffect(() => {
+        setMounted(true)
+    }, [])
 
     const selectedCategory = searchParams.get('category') || 'all'
     const sort = searchParams.get('sort') || 'price_low'
     const search = searchParams.get('search') || ''
+
+    if (!mounted) {
+        return <div className="mb-6 h-10 w-full bg-card/50 animate-pulse rounded-xl" />
+    }
 
     const updateParams = (newParams: Record<string, string>) => {
         const params = new URLSearchParams(searchParams.toString())
@@ -46,8 +56,8 @@ export default function MarketplaceFilters({ categories, productCount }: Marketp
                             key={c.slug}
                             onClick={() => updateParams({ category: c.slug === 'all' ? '' : c.slug })}
                             className={`rounded-md px-2.5 py-1 text-xs font-normal transition-all duration-150 whitespace-nowrap ${selectedCategory === c.slug
-                                    ? 'bg-card-border/60 text-white shadow-sm'
-                                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
+                                ? 'bg-card-border/60 text-white shadow-sm'
+                                : 'text-gray-400 hover:text-gray-200 hover:bg-white/3'
                                 }`}
                         >
                             {c.name}
