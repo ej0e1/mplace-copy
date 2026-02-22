@@ -146,7 +146,9 @@ export function ListingsTab() {
       }
 
       if (editing) {
-        await api.put(`/products/${editing.id}`, payload)
+        const res = await api.put(`/products/${editing.id}`, payload)
+        // Immediately update local state so the stock column reflects the change
+        setListings(prev => prev.map(l => l.id === editing.id ? { ...l, ...res.data } : l))
         snackbar.success('Product updated successfully')
       } else {
         await api.post('/products', payload)

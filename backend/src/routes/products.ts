@@ -251,7 +251,7 @@ router.post(
           slug,
           description: description || null,
           price: normalizedPrice,
-          stock: 0, // Stock will be updated when keys are uploaded
+          stock: deliveryType === 'MANUAL' ? parseInt(manualStock || 0) : 0, // MANUAL: use manualStock; AUTO: 0 until keys uploaded
           imageUrl: imageUrl || null,
           region: region || 'Global',
           deliveryText: deliveryText || null,
