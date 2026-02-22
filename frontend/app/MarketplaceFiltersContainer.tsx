@@ -14,7 +14,7 @@ async function getCategories() {
     }
 }
 
-export default async function MarketplaceFiltersContainer() {
+export default async function MarketplaceFiltersContainer({ productCount }: { productCount: number }) {
     const categories = await getCategories()
-    return <MarketplaceFilters categories={categories} productCount={0} />
+    return <MarketplaceFilters categories={categories} productCount={productCount} />
 }

@@ -15,9 +15,7 @@ async function getProducts(params: Record<string, string>) {
     }
 }
 
-export default async function ProductGrid({ searchParams }: { searchParams: Record<string, string> }) {
-    const products = await getProducts(searchParams)
-
+export default function ProductGrid({ products }: { products: any[] }) {
     if (products.length === 0) {
         return <div className="text-center py-12 text-gray-400">No products found</div>
     }
