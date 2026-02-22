@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useSearchStore } from '@/src/store/search'
 import {
   Squares2X2Icon,
@@ -19,8 +19,8 @@ import { useUIStore } from '@/src/store/ui'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
 
-
 export default function Navigation({ hideSearch = false }: { hideSearch?: boolean }) {
+  const router = useRouter()
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { user, clearAuth } = useAuthStore()
@@ -40,6 +40,26 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
   useEffect(() => {
     setMobileMenuOpen(false)
   }, [pathname])
+
+  // Debounce search param updates for Homepage
+  useEffect(() => {
+    if (pathname === '/') {
+      const handler = setTimeout(() => {
+        const params = new URLSearchParams(window.location.search)
+        const currentSearch = params.get('search') || ''
+
+        if (search !== currentSearch) {
+          if (search) {
+            params.set('search', search)
+          } else {
+            params.delete('search')
+          }
+          router.push(`/?${params.toString()}`, { scroll: false })
+        }
+      }, 400) // 400ms debounce
+      return () => clearTimeout(handler)
+    }
+  }, [search, pathname, router])
 
   const cartCount = getItemCount()
 
@@ -79,6 +99,11 @@ export default function Navigation({ hideSearch = false }: { hideSearch?: boolea
                   placeholder="Search products..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && pathname !== '/') {
+                      router.push(`/?search=${encodeURIComponent(search)}`)
+                    }
+                  }}
                   className="w-full pl-10 pr-4 py-2 bg-card/50 border border-card-border/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-accent-cyan focus:border-accent-cyan/50 text-sm text-white placeholder-gray-500 transition-all"
                 />
               </div>
