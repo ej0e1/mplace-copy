@@ -51,13 +51,15 @@ export default function CartSync() {
         const serverItems = Array.isArray(res.data?.items) ? res.data.items : []
         const mergedItems = mergeCartItems(serverItems, guestItems)
         setItems(mergedItems)
-        await api.put('/cart', {
-          items: mergedItems.map((item: any) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-        })
-        clearGuestCartStorage()
+        if (guestItems.length > 0) {
+          await api.put('/cart', {
+            items: mergedItems.map((item: any) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+            })),
+          })
+          clearGuestCartStorage()
+        }
       } catch {
         // Ignore sync errors
       }
@@ -67,11 +69,17 @@ export default function CartSync() {
       if (prevUserId.current) {
         handleLogout()
       }
+      prevUserId.current = currentUserId
+      return
     } else {
-      void handleLogin()
+      prevUserId.current = currentUserId
+      const timeoutId = window.setTimeout(() => {
+        void handleLogin()
+      }, 500)
+      return () => {
+        window.clearTimeout(timeoutId)
+      }
     }
-
-    prevUserId.current = currentUserId
   }, [user?.id, setItems])
 
   return null

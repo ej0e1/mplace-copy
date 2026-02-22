@@ -9,11 +9,17 @@ import CartDrawer from '@/src/components/CartDrawer'
 import CartSync from '@/src/components/CartSync'
 import { useCurrencyStore } from '@/src/store/currency'
 import { useAuthStore } from '@/src/store/auth'
-import { fetchPublicConfig } from '@/src/lib/publicConfig'
+import { fetchPublicConfig, primePublicConfigCache, type PublicConfig } from '@/src/lib/publicConfig'
 
 const PUBLIC_CONFIG_REFRESH_MS = 60 * 1000
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialPublicConfig,
+}: {
+  children: React.ReactNode
+  initialPublicConfig?: PublicConfig | null
+}) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
@@ -21,6 +27,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
     },
   }))
+  const applyPublicConfig = useCurrencyStore((state) => state.applyPublicConfig)
   const fetchPlatformDefault = useCurrencyStore((state) => state.fetchPlatformDefault)
   const hydrateAuth = useAuthStore((state) => state.hydrate)
   const clearAuth = useAuthStore((state) => state.clearAuth)
@@ -28,16 +35,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
 
   useEffect(() => {
-    void fetchPublicConfig().catch(() => null)
     hydrateAuth()
+    if (initialPublicConfig) {
+      primePublicConfigCache(initialPublicConfig)
+      applyPublicConfig(initialPublicConfig)
+      return
+    }
     void fetchPlatformDefault(true)
-  }, [fetchPlatformDefault, hydrateAuth])
+  }, [applyPublicConfig, fetchPlatformDefault, hydrateAuth, initialPublicConfig])
 
   useEffect(() => {
     const refreshConfig = async () => {
       try {
-        await fetchPublicConfig(true)
-        await fetchPlatformDefault(true)
+        const config = await fetchPublicConfig(true)
+        applyPublicConfig(config)
         window.dispatchEvent(new CustomEvent('public-config:updated'))
       } catch {
         // Ignore periodic refresh failures and keep current UI state.
@@ -51,7 +62,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => {
       window.clearInterval(intervalId)
     }
-  }, [fetchPlatformDefault])
+  }, [applyPublicConfig])
 
   useEffect(() => {
     const handleUnauthorized = () => {

@@ -36,6 +36,9 @@ const getProductByIdOrSlug = async (identifier: string) => {
 // Get all products (with filters)
 router.get('/', async (req, res) => {
   try {
+    // Product list is public and can be safely short-term cached.
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120')
+
     const { category, search, sort = 'popular', limit } = req.query
 
     // Sanitize and validate inputs
@@ -100,6 +103,9 @@ router.get('/', async (req, res) => {
 // Get product reviews (paginated)
 router.get('/:id/reviews', async (req, res) => {
   try {
+    // Reviews are public and can be short-term cached.
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120')
+
     const productIdentifier = req.params.id
     if (!productIdentifier || typeof productIdentifier !== 'string' || productIdentifier.length > 200) {
       return res.status(400).json({ error: 'Invalid product ID' })

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { fetchPublicConfig } from '@/src/lib/publicConfig'
+import type { PublicConfig } from '@/src/lib/publicConfig'
 
 /**
  * PLATFORM CURRENCY LOGIC:
@@ -41,6 +42,7 @@ interface CurrencyState {
   adminDefault: string
   rates: Record<string, number>
   isInitialized: boolean
+  applyPublicConfig: (config: PublicConfig | null | undefined) => void
   fetchPlatformDefault: (force?: boolean) => Promise<void>
   getAdminSymbol: () => string
   convertPrice: (amountInBase: number) => string
@@ -55,6 +57,19 @@ export const useCurrencyStore = create<CurrencyState>()((set, get) => ({
   adminDefault: cached?.currency || '',
   rates: cached?.rates || {},
   isInitialized: Boolean(cached?.currency),
+
+  applyPublicConfig: (config) => {
+    const adminCurrency = normalizeCurrencyCode(config?.defaultCurrency)
+    if (!adminCurrency) return
+    const serverRates = config?.exchangeRates || {}
+    writeCurrencyCache(adminCurrency, serverRates)
+    set({
+      currency: adminCurrency,
+      adminDefault: adminCurrency,
+      rates: serverRates,
+      isInitialized: true,
+    })
+  },
 
   fetchPlatformDefault: async (force = false) => {
     try {

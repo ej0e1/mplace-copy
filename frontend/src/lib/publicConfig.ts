@@ -84,6 +84,13 @@ export function getCachedPublicConfig(): PublicConfig | null {
   return cachedConfig
 }
 
+export function primePublicConfigCache(config: PublicConfig | null): void {
+  if (!config) return
+  cachedConfig = config
+  cachedAt = Date.now()
+  inflightConfigPromise = null
+}
+
 export function invalidatePublicConfigCache(broadcast = false): void {
   cachedConfig = null
   cachedAt = 0

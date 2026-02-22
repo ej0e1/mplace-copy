@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Providers } from './providers'
 import AuthModals from '@/src/components/auth/AuthModals'
-import { getSiteName, getSiteUrl } from '@/src/lib/seo'
+import { getApiBaseUrl, getSiteName, getSiteUrl } from '@/src/lib/seo'
 import FooterWrapper from '@/src/components/FooterWrapper'
+import type { PublicConfig } from '@/src/lib/publicConfig'
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
@@ -22,15 +23,28 @@ export const viewport: Viewport = {
   themeColor: '#0d0d1a',
 }
 
-export default function RootLayout({
+async function getInitialPublicConfig(): Promise<PublicConfig | null> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/config/public`, {
+      next: { revalidate: 60 },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as PublicConfig
+  } catch {
+    return null
+  }
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const initialPublicConfig = await getInitialPublicConfig()
   return (
     <html lang="en" className="dark">
       <body className="antialiased">
-        <Providers>
+        <Providers initialPublicConfig={initialPublicConfig}>
           <AuthModals />
           <div className="main-wrapper flex min-h-screen flex-col">
             <main className="flex-1">{children}</main>

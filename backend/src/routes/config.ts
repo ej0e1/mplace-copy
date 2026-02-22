@@ -8,10 +8,13 @@ router.get('/public', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120')
 
-    let config = await prisma.platformConfig.findFirst()
-    let announcement = await prisma.siteAnnouncement.findFirst({
-      orderBy: { updatedAt: 'desc' }
-    })
+    let [config, announcement, exchangeRates] = await Promise.all([
+      prisma.platformConfig.findFirst(),
+      prisma.siteAnnouncement.findFirst({
+        orderBy: { updatedAt: 'desc' }
+      }),
+      getExchangeRates(),
+    ])
 
     if (!config) {
       config = await prisma.platformConfig.create({
@@ -44,7 +47,7 @@ router.get('/public', async (req, res) => {
       privacyContent: config.privacyContent || 'Privacy Policy not configured.',
       termsVersion: config.termsVersion,
       privacyVersion: config.privacyVersion,
-      exchangeRates: await getExchangeRates(),
+      exchangeRates,
       announcement,
     })
   } catch (error) {

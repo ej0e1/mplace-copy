@@ -65,12 +65,31 @@ async function proxyRequest(request: Request, path: string) {
             cache: 'no-store',
         })
 
-        const data = await response.json().catch(() => null)
+        const text = await response.text()
+        const responseHeaders = new Headers()
+        const passthroughHeaders = [
+            'cache-control',
+            'etag',
+            'last-modified',
+            'expires',
+            'vary',
+            'content-type',
+        ]
 
-        return NextResponse.json(
-            data || { message: response.statusText },
-            { status: response.status }
-        )
+        for (const headerName of passthroughHeaders) {
+            const value = response.headers.get(headerName)
+            if (value) {
+                responseHeaders.set(headerName, value)
+            }
+        }
+        if (!responseHeaders.get('content-type')) {
+            responseHeaders.set('content-type', 'application/json')
+        }
+
+        return new NextResponse(text || JSON.stringify({ message: response.statusText }), {
+            status: response.status,
+            headers: responseHeaders,
+        })
     } catch (error: any) {
         console.error(`[API Proxy Error] ${path}:`, error)
         return NextResponse.json(
