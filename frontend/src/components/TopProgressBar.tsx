@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useState, useRef, Suspense } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 
 function ProgressBarInner() {
@@ -8,15 +8,21 @@ function ProgressBarInner() {
     const searchParams = useSearchParams()
     const [isNavigating, setIsNavigating] = useState(false)
     const [progress, setProgress] = useState(0)
+    const isInitialMount = useRef(true)
 
-    // Trigger when route changes explicitly (page load finishes)
+    // Trigger when route changes (page navigation finishes) - skip on initial mount/refresh
     useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false
+            return
+        }
+
         setIsNavigating(false)
         setProgress(100)
 
         const timeout = setTimeout(() => {
             setProgress(0)
-        }, 400) // Wait for width and opacity transitions
+        }, 400)
 
         return () => clearTimeout(timeout)
     }, [pathname, searchParams])
