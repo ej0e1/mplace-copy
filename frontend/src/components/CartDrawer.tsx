@@ -103,7 +103,7 @@ export default function CartDrawer() {
           ) : (
             items.map((item) => (
               <div
-                key={item.productId}
+                key={`${item.productId}-${item.variantId || 'base'}`}
                 className="flex gap-4 p-4 bg-white/5 rounded-xl border border-card-border"
               >
                 {/* Product Image */}
@@ -124,6 +124,9 @@ export default function CartDrawer() {
                   <h3 className="font-medium text-white text-sm line-clamp-2 mb-1">
                     {item.product?.title || 'Unknown Product'}
                   </h3>
+                  {item.product?.variantName && (
+                    <p className="text-xs text-gray-400 mb-1">Variant: {item.product.variantName}</p>
+                  )}
                   <p className="text-accent-cyan font-semibold">
                     {convertPrice(Number(item.product?.price || 0))}
                     <span className="text-gray-500 text-xs ml-1">/each</span>
@@ -133,7 +136,7 @@ export default function CartDrawer() {
                 {/* Quantity & Remove */}
                 <div className="flex flex-col items-end justify-between">
                   <button
-                    onClick={() => removeItem(item.productId)}
+                    onClick={() => removeItem(item.productId, item.variantId)}
                     className="p-1 text-gray-400 hover:text-red-400 transition-colors"
                     aria-label="Remove item"
                   >
@@ -141,7 +144,7 @@ export default function CartDrawer() {
                   </button>
                   <div className="flex items-center gap-2 bg-white/5 rounded-lg border border-card-border">
                     <button
-                      onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                      onClick={() => updateQuantity(item.productId, item.quantity - 1, item.variantId)}
                       className="p-1.5 text-gray-400 hover:text-white transition-colors"
                       aria-label="Decrease quantity"
                     >
@@ -154,7 +157,8 @@ export default function CartDrawer() {
                       onClick={() =>
                         updateQuantity(
                           item.productId,
-                          Math.min(item.quantity + 1, item.product?.stock || 999)
+                          Math.min(item.quantity + 1, item.product?.stock || 999),
+                          item.variantId
                         )
                       }
                       className="p-1.5 text-gray-400 hover:text-white transition-colors"

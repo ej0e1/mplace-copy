@@ -54,6 +54,7 @@ router.get('/buyer', async (req: AuthRequest, res) => {
                 title: true,
               },
             },
+            variant: true,
           },
         },
         seller: {
@@ -78,7 +79,7 @@ router.get('/buyer', async (req: AuthRequest, res) => {
         status: order.status,
         createdAt: order.createdAt,
         items: order.items.map((item) => ({
-          productTitle: item.product?.title || 'Unknown Product',
+          productTitle: item.variant?.variantName ? `${item.product?.title} - ${item.variant.variantName}` : (item.product?.title || 'Unknown Product'),
           quantity: item.quantity,
         })),
         seller: order.seller ? `${order.seller.firstName} ${order.seller.lastName}` : 'Unknown Seller',

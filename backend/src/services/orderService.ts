@@ -5,6 +5,7 @@ import { getRequirementFlagsByTiming, normalizeBuyerContact, validateBuyerContac
 // Shared type for order items input
 export interface CreateOrderItemInput {
     productId: string
+    variantId?: string | null
     quantity: number
     price?: number // Optional, usually fetched from DB to ensure security
 }
@@ -57,6 +58,7 @@ export const orderService = {
             const productIds = items.map((i) => i.productId)
             const products = await prisma.product.findMany({
                 where: { id: { in: productIds }, isActive: true },
+                include: { variants: true }
             })
 
             const orderItemsData: any[] = []
@@ -69,24 +71,27 @@ export const orderService = {
 
                 if (product.sellerId === buyerId) throw new Error('Cannot buy your own product')
 
+                const variant = item.variantId ? product.variants.find((v: any) => v.id === item.variantId) : null
+                const price = variant ? Number(variant.price) : Number(product.price)
+
                 // Check Stock / Key Availability
-                let availableStock = product.stock
+                let availableStock = variant ? variant.stock : product.stock
                 if (product.deliveryType === 'AUTO') {
+                    const keyWhere = item.variantId ? { productId: product.id, variantId: item.variantId, status: 'available' } : { productId: product.id, variantId: null, status: 'available' }
                     const keyCount = await prisma.productKey.count({
-                        where: { productId: product.id, status: 'available' },
+                        where: keyWhere,
                     })
                     // For AUTO, we prioritize key count, but fallback to stock if key system not used
-                    availableStock = keyCount > 0 ? keyCount : product.stock
+                    availableStock = keyCount > 0 ? keyCount : (variant ? variant.stock : product.stock)
                 } else {
-                    // For MANUAL, we only use manualStock
-                    availableStock = product.manualStock
+                    // For MANUAL, we only use variant.stock or product.manualStock
+                    availableStock = variant ? variant.stock : product.manualStock
                 }
 
                 if (availableStock < item.quantity) {
-                    throw new Error(`Insufficient stock for ${product.title}`)
+                    throw new Error(`Insufficient stock for ${product.title}${variant ? ` (${variant.variantName})` : ''}`)
                 }
 
-                const price = Number(product.price)
                 const itemTotal = price * item.quantity
                 totalAmount += itemTotal
                 requirementProducts.push({
@@ -97,12 +102,13 @@ export const orderService = {
 
                 orderItemsData.push({
                     productId: product.id,
+                    variantId: item.variantId || null,
                     quantity: item.quantity,
-                    price: product.price,
+                    price: price,
                     sellerId: product.sellerId,
                     deliveryType: product.deliveryType, // Important for logic
                     warrantyHours: product.warrantyHours,
-                    productTitle: product.title, // For error msgs or logging
+                    productTitle: variant ? `${product.title} - ${variant.variantName}` : product.title, // For error msgs or logging
                 })
             }
             const normalizedContact = normalizeBuyerContact({ buyerContactEmail, buyerWhatsapp })
@@ -171,6 +177,7 @@ export const orderService = {
                         items: {
                             create: sellerItems.map((item: any) => ({
                                 productId: item.productId,
+                                variantId: item.variantId,
                                 quantity: item.quantity,
                                 price: item.price,
                                 warrantyHours: item.warrantyHours,
@@ -185,22 +192,31 @@ export const orderService = {
                 // 5. Handle Key Assignment & Stock (AUTO Only)
                 for (const orderItem of order.items) {
                     const product = orderItem.product
+                    const variantId = orderItem.variantId
 
                     if (product.deliveryType === 'MANUAL') {
-                        // Just decrement stock and manualStock
-                        await prisma.product.update({
-                            where: { id: product.id },
-                            data: {
-                                stock: { decrement: orderItem.quantity },
-                                manualStock: { decrement: orderItem.quantity }
-                            },
-                        })
+                        // Just decrement stock
+                        if (variantId) {
+                            await prisma.productVariant.update({
+                                where: { id: variantId },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        } else {
+                            await prisma.product.update({
+                                where: { id: product.id },
+                                data: {
+                                    stock: { decrement: orderItem.quantity },
+                                    manualStock: { decrement: orderItem.quantity }
+                                },
+                            })
+                        }
                         continue
                     }
 
                     // AUTO Delivery Logic
+                    const keyWhere = variantId ? { productId: product.id, variantId, status: 'available' } : { productId: product.id, variantId: null, status: 'available' }
                     const hasKeys = await prisma.productKey.count({
-                        where: { productId: product.id, status: 'available' },
+                        where: keyWhere,
                     }) > 0
 
                     if (hasKeys) {
@@ -210,25 +226,40 @@ export const orderService = {
                                 prisma,
                                 product.id,
                                 orderItem.quantity,
-                                orderItem.id
+                                orderItem.id,
+                                variantId
                             )
                             // Sync stock with key count
                             const availableKeysCount = await prisma.productKey.count({
-                                where: { productId: product.id, status: 'available' },
+                                where: keyWhere,
                             })
-                            await prisma.product.update({
-                                where: { id: product.id },
-                                data: { stock: availableKeysCount },
-                            })
+                            if (variantId) {
+                                await prisma.productVariant.update({
+                                    where: { id: variantId },
+                                    data: { stock: availableKeysCount },
+                                })
+                            } else {
+                                await prisma.product.update({
+                                    where: { id: product.id },
+                                    data: { stock: availableKeysCount },
+                                })
+                            }
                         } catch (err: any) {
                             throw new Error(`Key assignment failed: ${err.message}`)
                         }
                     } else {
-                        // No keys, just decrement stock (e.g. account/file if implemented differently or empty auto)
-                        await prisma.product.update({
-                            where: { id: product.id },
-                            data: { stock: { decrement: orderItem.quantity } },
-                        })
+                        // No keys, just decrement stock
+                        if (variantId) {
+                            await prisma.productVariant.update({
+                                where: { id: variantId },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        } else {
+                            await prisma.product.update({
+                                where: { id: product.id },
+                                data: { stock: { decrement: orderItem.quantity } },
+                            })
+                        }
                     }
                 }
 
@@ -351,29 +382,34 @@ export const orderService = {
             const productIds = items.map((i) => i.productId)
             const products = await tx.product.findMany({
                 where: { id: { in: productIds }, isActive: true },
+                include: { variants: true }
             })
 
             const orderItemsData: any[] = []
             const requirementProducts: Array<{ requireEmail?: boolean; requireWhatsapp?: boolean; requireContactAfterPayment?: boolean }> = []
 
             for (const item of items) {
-                const product = products.find((p) => p.id === item.productId)
+                const product = products.find((p: any) => p.id === item.productId)
                 if (!product) throw new Error(`Product ${item.productId} not found`)
                 if (product.sellerId === buyerId) throw new Error('Cannot buy your own product')
 
+                const variant = item.variantId ? product.variants.find((v: any) => v.id === item.variantId) : null
+                const price = variant ? Number(variant.price) : Number(product.price)
+
                 // Check Stock (Initial check)
-                let availableStock = product.stock
+                let availableStock = variant ? variant.stock : product.stock
                 if (product.deliveryType === 'AUTO') {
+                    const keyWhere = item.variantId ? { productId: product.id, variantId: item.variantId, status: 'available' } : { productId: product.id, variantId: null, status: 'available' }
                     const keyCount = await tx.productKey.count({
-                        where: { productId: product.id, status: 'available' },
+                        where: keyWhere,
                     })
-                    availableStock = keyCount > 0 ? keyCount : product.stock
+                    availableStock = keyCount > 0 ? keyCount : (variant ? variant.stock : product.stock)
                 } else {
-                    availableStock = product.manualStock
+                    availableStock = variant ? variant.stock : product.manualStock
                 }
 
                 if (availableStock < item.quantity) {
-                    throw new Error(`Insufficient stock for ${product.title}`)
+                    throw new Error(`Insufficient stock for ${product.title}${variant ? ` (${variant.variantName})` : ''}`)
                 }
                 requirementProducts.push({
                     requireEmail: product.requireEmail,
@@ -383,12 +419,13 @@ export const orderService = {
 
                 orderItemsData.push({
                     productId: product.id,
+                    variantId: item.variantId || null,
                     quantity: item.quantity,
-                    price: product.price,
+                    price: price,
                     sellerId: product.sellerId,
                     deliveryType: product.deliveryType,
                     warrantyHours: product.warrantyHours,
-                    productTitle: product.title,
+                    productTitle: variant ? `${product.title} - ${variant.variantName}` : product.title,
                 })
             }
             const normalizedContact = normalizeBuyerContact({ buyerContactEmail, buyerWhatsapp })
@@ -438,6 +475,7 @@ export const orderService = {
                         items: {
                             create: sellerItems.map((item: any) => ({
                                 productId: item.productId,
+                                variantId: item.variantId,
                                 quantity: item.quantity,
                                 price: item.price,
                                 warrantyHours: item.warrantyHours,
@@ -463,17 +501,15 @@ export const orderService = {
         const { prisma } = await import('../utils/prisma')
 
         return prisma.$transaction(async (tx) => {
-            // Find all pending orders with this bill code
             const orders = await tx.order.findMany({
                 where: {
                     toyyibpayBillCode,
-                    status: 'pending' // Only finalize pending orders
+                    status: 'pending'
                 },
                 include: { items: { include: { product: true } } }
             })
 
             if (orders.length === 0) {
-                // Determine if they were already processed
                 const completedOrders = await tx.order.count({
                     where: { toyyibpayBillCode, status: { in: ['processing', 'completed', 'pending_delivery'] } }
                 })
@@ -482,78 +518,91 @@ export const orderService = {
             }
 
             const platformConfig = await tx.platformConfig.findFirst()
+            const paidAt = new Date()
 
             for (const order of orders) {
                 let hasManualDelivery = false
 
-                // 1. Process Items (Stock & Keys)
                 for (const orderItem of order.items) {
                     const product = orderItem.product
+                    const variantId = orderItem.variantId
 
                     if (product.deliveryType === 'MANUAL') {
                         hasManualDelivery = true
-                        // Decrement manual stock
-                        await tx.product.update({
-                            where: { id: product.id },
-                            data: {
-                                stock: { decrement: orderItem.quantity },
-                                manualStock: { decrement: orderItem.quantity }
-                            }
-                        })
+                        if (variantId) {
+                            await tx.productVariant.update({
+                                where: { id: variantId },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        } else {
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: {
+                                    stock: { decrement: orderItem.quantity },
+                                    manualStock: { decrement: orderItem.quantity }
+                                }
+                            })
+                        }
                     } else {
-                        // AUTO Delivery - Check keys again
+                        const keyWhere = variantId ? { productId: product.id, variantId, status: 'available' } : { productId: product.id, variantId: null, status: 'available' }
                         const availableKeys = await tx.productKey.count({
-                            where: { productId: product.id, status: 'available' }
+                            where: keyWhere
                         })
 
                         if (availableKeys >= orderItem.quantity) {
-                            // Assign keys
                             await assignKeysToOrderItem(
-                                tx, // Use transaction client!
+                                tx,
                                 product.id,
                                 orderItem.quantity,
-                                orderItem.id
+                                orderItem.id,
+                                variantId
                             )
-                            // Sync stock
                             const remainingKeys = await tx.productKey.count({
-                                where: { productId: product.id, status: 'available' }
+                                where: keyWhere
                             })
-                            await tx.product.update({
-                                where: { id: product.id },
-                                data: { stock: remainingKeys }
-                            })
+                            if (variantId) {
+                                await tx.productVariant.update({
+                                    where: { id: variantId },
+                                    data: { stock: remainingKeys }
+                                })
+                            } else {
+                                await tx.product.update({
+                                    where: { id: product.id },
+                                    data: { stock: remainingKeys }
+                                })
+                            }
                         } else {
-                            // OUT OF STOCK during payment...
-                            // In a real app, we might partial fulfill or refund.
-                            // For now, we force stock decrement (maybe goes negative) or fail?
-                            // Let's just decrement stock to match 'completeOrder' logic fallback
-                            await tx.product.update({
-                                where: { id: product.id },
-                                data: { stock: { decrement: orderItem.quantity } }
-                            })
+                            if (variantId) {
+                                await tx.productVariant.update({
+                                    where: { id: variantId },
+                                    data: { stock: { decrement: orderItem.quantity } }
+                                })
+                            } else {
+                                await tx.product.update({
+                                    where: { id: product.id },
+                                    data: { stock: { decrement: orderItem.quantity } }
+                                })
+                            }
                         }
                     }
                 }
 
-                // 2. Determing Final Status
                 const finalStatus = hasManualDelivery ? 'pending_delivery' : 'completed'
-                const deliveredAt = finalStatus === 'completed' ? new Date() : null
+                const deliveredAt = finalStatus === 'completed' ? paidAt : null
                 const eligibleForReview = finalStatus === 'completed'
 
-                // 3. Update Order
                 await tx.order.update({
                     where: { id: order.id },
                     data: {
                         status: finalStatus,
                         toyyibpayRefNo,
+                        paidAt,
                         deliveredAt,
                         eligibleForReview
                     }
                 })
 
-                // 4. Wallet Transfers (If Completed)
                 if (finalStatus === 'completed') {
-                    // Credit Seller
                     const sellerWallet = await tx.wallet.findUnique({
                         where: { userId: order.sellerId },
                     })
@@ -575,7 +624,6 @@ export const orderService = {
                         })
                     }
 
-                    // Referral Bonus
                     const buyer = await tx.user.findUnique({
                         where: { id: order.buyerId },
                         select: { referredBy: true },
@@ -645,19 +693,28 @@ export const orderService = {
 
                 for (const orderItem of order.items) {
                     const product = orderItem.product
+                    const variantId = orderItem.variantId
 
                     if (product.deliveryType === 'MANUAL') {
                         hasManualDelivery = true
-                        await tx.product.update({
-                            where: { id: product.id },
-                            data: {
-                                stock: { decrement: orderItem.quantity },
-                                manualStock: { decrement: orderItem.quantity }
-                            }
-                        })
+                        if (variantId) {
+                            await tx.productVariant.update({
+                                where: { id: variantId },
+                                data: { stock: { decrement: orderItem.quantity } }
+                            })
+                        } else {
+                            await tx.product.update({
+                                where: { id: product.id },
+                                data: {
+                                    stock: { decrement: orderItem.quantity },
+                                    manualStock: { decrement: orderItem.quantity }
+                                }
+                            })
+                        }
                     } else {
+                        const keyWhere = variantId ? { productId: product.id, variantId, status: 'available' } : { productId: product.id, variantId: null, status: 'available' }
                         const availableKeys = await tx.productKey.count({
-                            where: { productId: product.id, status: 'available' }
+                            where: keyWhere
                         })
 
                         if (availableKeys >= orderItem.quantity) {
@@ -665,20 +722,35 @@ export const orderService = {
                                 tx,
                                 product.id,
                                 orderItem.quantity,
-                                orderItem.id
+                                orderItem.id,
+                                variantId
                             )
                             const remainingKeys = await tx.productKey.count({
-                                where: { productId: product.id, status: 'available' }
+                                where: keyWhere
                             })
-                            await tx.product.update({
-                                where: { id: product.id },
-                                data: { stock: remainingKeys }
-                            })
+                            if (variantId) {
+                                await tx.productVariant.update({
+                                    where: { id: variantId },
+                                    data: { stock: remainingKeys }
+                                })
+                            } else {
+                                await tx.product.update({
+                                    where: { id: product.id },
+                                    data: { stock: remainingKeys }
+                                })
+                            }
                         } else {
-                            await tx.product.update({
-                                where: { id: product.id },
-                                data: { stock: { decrement: orderItem.quantity } }
-                            })
+                            if (variantId) {
+                                await tx.productVariant.update({
+                                    where: { id: variantId },
+                                    data: { stock: { decrement: orderItem.quantity } }
+                                })
+                            } else {
+                                await tx.product.update({
+                                    where: { id: product.id },
+                                    data: { stock: { decrement: orderItem.quantity } }
+                                })
+                            }
                         }
                     }
                 }

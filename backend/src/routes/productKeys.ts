@@ -196,12 +196,11 @@ router.put('/keys/:keyId', authenticate, async (req: AuthRequest, res) => {
 
     // Check for duplicates if changing value
     if (keyValue && keyValue !== key.keyValue) {
-      const existing = await prisma.productKey.findUnique({
+      const existing = await prisma.productKey.findFirst({
         where: {
-          productId_keyValue: {
-            productId: key.productId,
-            keyValue,
-          },
+          productId: key.productId,
+          variantId: key.variantId,
+          keyValue,
         },
       })
       if (existing) {

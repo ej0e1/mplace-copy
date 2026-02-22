@@ -15,7 +15,8 @@ export async function assignKeysToOrderItem(
   tx: any,
   productId: string,
   quantity: number,
-  orderItemId: string
+  orderItemId: string,
+  variantId?: string | null
 ): Promise<string[]> {
   // Use row-level locking to prevent race conditions
   // MySQL/Prisma doesn't support SELECT FOR UPDATE directly in findMany,
@@ -38,10 +39,20 @@ export async function assignKeysToOrderItem(
 
   for (let i = 0; i < quantity; i++) {
     // Find and lock an available key using parameterized raw SQL (safe from injection)
-    const result = await tx.$queryRaw`
+    const result = variantId ? await tx.$queryRaw`
       SELECT id, key_value 
       FROM product_keys 
       WHERE product_id = ${productId} 
+        AND variant_id = ${variantId}
+        AND status = 'available' 
+      ORDER BY created_at ASC 
+      LIMIT 1 
+      FOR UPDATE
+    ` as Array<{ id: string; key_value: string }> : await tx.$queryRaw`
+      SELECT id, key_value 
+      FROM product_keys 
+      WHERE product_id = ${productId} 
+        AND variant_id IS NULL
         AND status = 'available' 
       ORDER BY created_at ASC 
       LIMIT 1 
@@ -86,11 +97,13 @@ export async function assignKeysToOrderItem(
 export async function validateKeyAvailability(
   tx: any,
   productId: string,
-  quantity: number
+  quantity: number,
+  variantId?: string | null
 ): Promise<boolean> {
   const availableCount = await tx.productKey.count({
     where: {
       productId,
+      variantId: variantId || null,
       status: 'available',
     },
   })

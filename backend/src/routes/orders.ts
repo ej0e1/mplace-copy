@@ -43,6 +43,7 @@ router.post(
             id: { in: productIds },
             isActive: true,
           },
+          include: { variants: true }
         })
 
         // Validate stock and calculate totals
@@ -55,20 +56,28 @@ router.post(
             throw new Error(`Product ${item.productId} not found`)
           }
 
+          const variant = item.variantId ? product.variants.find((v: any) => v.id === item.variantId) : null
+          const activePrice = variant ? variant.price : product.price
+          const variantStock = variant ? variant.stock : product.stock
+
           // Check Stock / Key Availability
-          let availableStock = product.stock
+          let availableStock = variantStock
           if (product.deliveryType === 'AUTO') {
+            const whereClause: any = {
+              productId: product.id,
+              status: 'available',
+            }
+            if (item.variantId) {
+              whereClause.variantId = item.variantId
+            }
             const keyCount = await tx.productKey.count({
-              where: {
-                productId: product.id,
-                status: 'available',
-              },
+              where: whereClause,
             })
             // For AUTO, we prioritize key count, but fallback to stock
-            availableStock = keyCount > 0 ? keyCount : product.stock
+            availableStock = keyCount > 0 ? keyCount : variantStock
           } else {
-            // For MANUAL, we use manualStock
-            availableStock = product.manualStock
+            // For MANUAL, we use manualStock for non-variants and variant.stock for variants
+            availableStock = (item.variantId && variant) ? variantStock : product.manualStock
           }
 
           if (availableStock < item.quantity) {
@@ -78,13 +87,14 @@ router.post(
             throw new Error('Cannot buy your own product')
           }
 
-          const itemTotal = Number(product.price) * item.quantity
+          const itemTotal = Number(activePrice) * item.quantity
           totalAmount += itemTotal
 
           orderItems.push({
             productId: product.id,
+            variantId: item.variantId || null,
             quantity: item.quantity,
-            price: product.price,
+            price: activePrice,
             sellerId: product.sellerId,
             deliveryType: product.deliveryType,
           })

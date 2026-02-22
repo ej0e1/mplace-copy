@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react'
 import axios from 'axios'
-import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon, CheckCircleIcon, InformationCircleIcon, BuildingStorefrontIcon, ArrowPathIcon, CloudArrowUpIcon, DocumentDuplicateIcon , ClipboardDocumentListIcon, Squares2X2Icon, NoSymbolIcon, CurrencyDollarIcon, TruckIcon, Cog6ToothIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon, CheckCircleIcon, InformationCircleIcon, BuildingStorefrontIcon, ArrowPathIcon, CloudArrowUpIcon, DocumentDuplicateIcon, ClipboardDocumentListIcon, Squares2X2Icon, NoSymbolIcon, CurrencyDollarIcon, TruckIcon, Cog6ToothIcon } from '@heroicons/react/24/outline'
 import api from '@/src/lib/api'
 import { useSnackbar } from '@/src/components/Snackbar'
 import { useConfirm } from '@/src/hooks/useConfirm'
@@ -56,6 +56,7 @@ export function ListingsTab() {
     requireWhatsapp: false,
     requireContactAfterPayment: false,
     contactInstruction: '',
+    variants: [] as any[],
   })
 
 
@@ -143,6 +144,12 @@ export function ListingsTab() {
         requireWhatsapp: formData.requireWhatsapp,
         requireContactAfterPayment: formData.requireContactAfterPayment,
         contactInstruction: formData.contactInstruction || null,
+        variants: formData.variants?.length ? formData.variants.map((v: any) => ({
+          id: v.id,
+          variantName: v.variantName,
+          price: parseFloat(v.price),
+          stock: formData.deliveryType === 'MANUAL' ? (parseInt(v.stock) || 0) : 0,
+        })) : [],
       }
 
       if (editing) {
@@ -182,6 +189,7 @@ export function ListingsTab() {
       requireWhatsapp: false,
       requireContactAfterPayment: false,
       contactInstruction: '',
+      variants: [],
     })
   }
 
@@ -211,6 +219,10 @@ export function ListingsTab() {
       requireWhatsapp: !!product.requireWhatsapp,
       requireContactAfterPayment: !!product.requireContactAfterPayment,
       contactInstruction: product.contactInstruction || '',
+      variants: Array.isArray(product.variants) ? product.variants.map((v: any) => ({
+        ...v,
+        price: getConvertedAmount(Number(v.price)).toFixed(2)
+      })) : [],
     })
     setShowFormModal(true)
   }
@@ -404,137 +416,137 @@ export function ListingsTab() {
           </div>
         </div>
         {loading ? (
-              <div className="p-8 space-y-4 animate-pulse">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <div key={i} className="h-12 bg-white/5 rounded-lg" />
-                ))}
-              </div>
-            ) : filteredListings.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="bg-white/5">
-                    <tr>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Product</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Stock</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Price</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Sales</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider text-right">Actions</th>
+          <div className="p-8 space-y-4 animate-pulse">
+            {[1, 2, 3, 4, 5].map(i => (
+              <div key={i} className="h-12 bg-white/5 rounded-lg" />
+            ))}
+          </div>
+        ) : filteredListings.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-white/5">
+                <tr>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Product</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Stock</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Price</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Sales</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wider text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-card-border">
+                {filteredListings.map((listing) => {
+                  const status = getListingStatus(listing)
+                  return (
+                    <tr key={listing.id} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {listing.imageUrl ? (
+                            <img src={listing.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
+                              <ClipboardDocumentListIcon className="w-5 h-5 text-gray-500" />
+                            </div>
+                          )}
+                          <span className="font-medium text-white truncate max-w-[140px] sm:max-w-[200px]">{listing.title}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-medium border ${status.className}`}>
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-300">{listing.stock ?? 0}</td>
+                      <td className="px-4 py-3">
+                        <span className="font-semibold text-purple-400">{convertPrice(Number(listing.price))}</span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-400">{listing._count?.orderItems ?? 0}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleEdit(listing)}
+                            disabled={listing.isDeleted}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isDeleted
+                              ? 'text-gray-600 border-gray-700 cursor-not-allowed'
+                              : 'text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/20'
+                              }`}
+                            title="Edit listing"
+                          >
+                            Edit
+                          </button>
+                          {!listing.isDeleted && (
+                            <button
+                              onClick={() => handleToggleActive(listing)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isActive
+                                ? 'text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
+                                : 'text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                }`}
+                              title={listing.isActive ? 'Disable listing' : 'Enable listing'}
+                            >
+                              {listing.isActive ? 'Disable' : 'Enable'}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleUploadKeys(listing)}
+                            disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
+                            title={listing.deliveryType === 'MANUAL' ? 'Manual delivery - no keys' : 'Upload keys'}
+                            className={`p-2 rounded-lg transition-colors ${listing.isDeleted || listing.deliveryType === 'MANUAL'
+                              ? 'text-gray-600 cursor-not-allowed'
+                              : 'text-cyan-400 hover:bg-cyan-500/20'
+                              }`}
+                          >
+                            <PlusIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleManageKeys(listing)}
+                            className="p-2 rounded-lg text-blue-400 hover:bg-blue-500/20 transition-colors"
+                            title="Manage keys"
+                          >
+                            <Squares2X2Icon className="w-4 h-4" />
+                          </button>
+                          {listing.isDeleted ? (
+                            <button
+                              onClick={() => handlePermanentDelete(listing)}
+                              className="p-2 rounded-lg text-red-400 hover:bg-red-500/20 transition-colors"
+                              title="Delete forever"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleArchive(listing)}
+                              className="p-2 rounded-lg text-gray-400 hover:bg-gray-500/20 transition-colors"
+                              title="Archive"
+                            >
+                              <NoSymbolIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-card-border">
-                    {filteredListings.map((listing) => {
-                      const status = getListingStatus(listing)
-                      return (
-                        <tr key={listing.id} className="hover:bg-white/[0.02] transition-colors">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              {listing.imageUrl ? (
-                                <img src={listing.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
-                              ) : (
-                                <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
-                                  <ClipboardDocumentListIcon className="w-5 h-5 text-gray-500" />
-                                </div>
-                              )}
-                              <span className="font-medium text-white truncate max-w-[140px] sm:max-w-[200px]">{listing.title}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-medium border ${status.className}`}>
-                              {status.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-300">{listing.stock ?? 0}</td>
-                          <td className="px-4 py-3">
-                            <span className="font-semibold text-purple-400">{convertPrice(Number(listing.price))}</span>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-400">{listing._count?.orderItems ?? 0}</td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => handleEdit(listing)}
-                                disabled={listing.isDeleted}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isDeleted
-                                  ? 'text-gray-600 border-gray-700 cursor-not-allowed'
-                                  : 'text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/20'
-                                  }`}
-                                title="Edit listing"
-                              >
-                                Edit
-                              </button>
-                              {!listing.isDeleted && (
-                                <button
-                                  onClick={() => handleToggleActive(listing)}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${listing.isActive
-                                    ? 'text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
-                                    : 'text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
-                                    }`}
-                                  title={listing.isActive ? 'Disable listing' : 'Enable listing'}
-                                >
-                                  {listing.isActive ? 'Disable' : 'Enable'}
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleUploadKeys(listing)}
-                                disabled={listing.isDeleted || listing.deliveryType === 'MANUAL'}
-                                title={listing.deliveryType === 'MANUAL' ? 'Manual delivery - no keys' : 'Upload keys'}
-                                className={`p-2 rounded-lg transition-colors ${listing.isDeleted || listing.deliveryType === 'MANUAL'
-                                  ? 'text-gray-600 cursor-not-allowed'
-                                  : 'text-cyan-400 hover:bg-cyan-500/20'
-                                  }`}
-                              >
-                                <PlusIcon className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleManageKeys(listing)}
-                                className="p-2 rounded-lg text-blue-400 hover:bg-blue-500/20 transition-colors"
-                                title="Manage keys"
-                              >
-                                <Squares2X2Icon className="w-4 h-4" />
-                              </button>
-                              {listing.isDeleted ? (
-                                <button
-                                  onClick={() => handlePermanentDelete(listing)}
-                                  className="p-2 rounded-lg text-red-400 hover:bg-red-500/20 transition-colors"
-                                  title="Delete forever"
-                                >
-                                  <TrashIcon className="w-4 h-4" />
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => handleArchive(listing)}
-                                  className="p-2 rounded-lg text-gray-400 hover:bg-gray-500/20 transition-colors"
-                                  title="Archive"
-                                >
-                                  <NoSymbolIcon className="w-4 h-4" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-16 px-4">
-                <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
-                <p className="text-gray-400 mb-2">
-                  {listings.length === 0 ? 'No listings yet' : 'No listings match this filter'}
-                </p>
-                {listings.length === 0 && (
-                  <button
-                    onClick={() => { setShowFormModal(true); setEditing(null); resetForm() }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-purple-400 hover:text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors"
-                  >
-                    <PlusIcon className="w-4 h-4" />
-                    Create your first listing
-                  </button>
-                )}
-              </div>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="text-center py-16 px-4">
+            <ClipboardDocumentListIcon className="w-16 h-16 mx-auto mb-4 text-gray-600" />
+            <p className="text-gray-400 mb-2">
+              {listings.length === 0 ? 'No listings yet' : 'No listings match this filter'}
+            </p>
+            {listings.length === 0 && (
+              <button
+                onClick={() => { setShowFormModal(true); setEditing(null); resetForm() }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-purple-400 hover:text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors"
+              >
+                <PlusIcon className="w-4 h-4" />
+                Create your first listing
+              </button>
             )}
-        </div>
+          </div>
+        )}
+      </div>
 
       {/* Create/Edit Form Modal */}
       {showFormModal && (
@@ -574,7 +586,7 @@ export function ListingsTab() {
                     </div>
                     <h4 className="text-base font-semibold text-white tracking-wide">Basic Details</h4>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="md:col-span-2 group">
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-cyan-400 transition-colors">Product Title</label>
@@ -587,7 +599,7 @@ export function ListingsTab() {
                         placeholder="e.g. Netflix Premium 1 Month"
                       />
                     </div>
-                    
+
                     <div className="md:col-span-2 group">
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-cyan-400 transition-colors">Description</label>
                       <textarea
@@ -626,6 +638,102 @@ export function ListingsTab() {
                   </div>
                 </section>
 
+                {/* Product Variants */}
+                <section className="space-y-5 pt-2">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center">
+                        <Squares2X2Icon className="w-5 h-5 text-indigo-400" />
+                      </div>
+                      <h4 className="text-base font-semibold text-white tracking-wide">Product Variants (Optional)</h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFormData({
+                        ...formData,
+                        variants: [...formData.variants, { id: undefined, variantName: '', price: formData.price || '0', stock: formData.deliveryType === 'MANUAL' ? 0 : 0 }]
+                      })}
+                      className="text-sm font-medium text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors"
+                    >
+                      <PlusIcon className="w-4 h-4" />
+                      Add Variant
+                    </button>
+                  </div>
+
+                  {formData.variants.length > 0 && (
+                    <div className="space-y-3">
+                      {formData.variants.map((variant: any, idx: number) => (
+                        <div key={idx} className="flex flex-col sm:flex-row items-end gap-3 p-4 rounded-xl border border-white/10 bg-white/[0.02] animate-in slide-in-from-top-2">
+                          <div className="w-full sm:flex-1 group">
+                            <label className="block text-xs font-medium mb-1.5 text-gray-400 group-focus-within:text-indigo-400 transition-colors">Variant Name</label>
+                            <input
+                              type="text"
+                              value={variant.variantName}
+                              onChange={(e) => {
+                                const newVariants = [...formData.variants]
+                                newVariants[idx].variantName = e.target.value
+                                setFormData({ ...formData, variants: newVariants })
+                              }}
+                              required
+                              placeholder="e.g. Standard Edition"
+                              className="w-full px-3 py-2.5 text-sm bg-black/20 border border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-white transition-all"
+                            />
+                          </div>
+                          <div className="w-full sm:w-32 group">
+                            <label className="block text-xs font-medium mb-1.5 text-gray-400 group-focus-within:text-indigo-400 transition-colors">Price ({getAdminSymbol()})</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={variant.price}
+                              onChange={(e) => {
+                                const newVariants = [...formData.variants]
+                                newVariants[idx].price = e.target.value
+                                setFormData({ ...formData, variants: newVariants })
+                              }}
+                              required
+                              className="w-full px-3 py-2.5 text-sm bg-black/20 border border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-white transition-all"
+                            />
+                          </div>
+                          {formData.deliveryType === 'MANUAL' && (
+                            <div className="w-full sm:w-28 group animate-in fade-in zoom-in-95 duration-200">
+                              <label className="block text-xs font-medium mb-1.5 text-gray-400 group-focus-within:text-indigo-400 transition-colors">Manual Stock</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={variant.stock}
+                                onChange={(e) => {
+                                  const newVariants = [...formData.variants]
+                                  newVariants[idx].stock = parseInt(e.target.value) || 0
+                                  setFormData({ ...formData, variants: newVariants })
+                                }}
+                                required
+                                className="w-full px-3 py-2.5 text-sm bg-black/20 border border-white/10 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-white transition-all"
+                              />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newVariants = formData.variants.filter((_, i) => i !== idx)
+                              setFormData({ ...formData, variants: newVariants })
+                            }}
+                            className="p-2.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all flex-shrink-0"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                      <div className="rounded-xl p-3 bg-indigo-500/5 border border-indigo-500/10 flex items-start gap-3 mt-4">
+                        <InformationCircleIcon className="w-5 h-5 text-indigo-400 flex-shrink-0 mt-0.5" />
+                        <p className="text-xs text-gray-400 leading-relaxed">
+                          If variants are provided, buyers must select one before purchasing. The base price and base manual stock limit (if manual) configured below will act as fallback defaults.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
                 {/* Pricing & Warranty */}
                 <section className="space-y-5 pt-2">
                   <div className="flex items-center gap-3 border-b border-white/10 pb-3">
@@ -634,7 +742,7 @@ export function ListingsTab() {
                     </div>
                     <h4 className="text-base font-semibold text-white tracking-wide">Pricing & Warranty</h4>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="group">
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Price ({getAdminSymbol()})</label>
@@ -654,7 +762,7 @@ export function ListingsTab() {
                         />
                       </div>
                     </div>
-                    
+
                     <div className="group">
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-emerald-400 transition-colors">Warranty Duration</label>
                       <div className="relative">
@@ -676,17 +784,17 @@ export function ListingsTab() {
                   </div>
 
                   <div className="rounded-xl p-4 bg-gradient-to-br from-white/[0.03] to-transparent border border-white/5 flex items-start gap-4">
-                     <div className="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
-                       <InformationCircleIcon className="w-5 h-5 text-cyan-400" />
-                     </div>
-                     <div>
-                       <h5 className="text-sm font-medium text-white mb-1">Stock Management</h5>
-                       <p className="text-sm text-gray-400 leading-relaxed">
-                         {formData.deliveryType === 'AUTO'
-                           ? 'For automatic delivery, stock is calculated automatically from the valid keys you upload after creating this product.'
-                           : 'For manual delivery, stock is managed by the manual value you set below.'}
-                       </p>
-                     </div>
+                    <div className="w-10 h-10 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
+                      <InformationCircleIcon className="w-5 h-5 text-cyan-400" />
+                    </div>
+                    <div>
+                      <h5 className="text-sm font-medium text-white mb-1">Stock Management</h5>
+                      <p className="text-sm text-gray-400 leading-relaxed">
+                        {formData.deliveryType === 'AUTO'
+                          ? 'For automatic delivery, stock is calculated automatically from the valid keys you upload after creating this product.'
+                          : 'For manual delivery, stock is managed by the manual value you set below.'}
+                      </p>
+                    </div>
                   </div>
                 </section>
 
@@ -698,7 +806,7 @@ export function ListingsTab() {
                     </div>
                     <h4 className="text-base font-semibold text-white tracking-wide">Delivery Methods</h4>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="group">
                       <label className="block text-sm font-medium mb-2 text-gray-300 group-focus-within:text-orange-400 transition-colors">Delivery Type</label>
@@ -747,7 +855,7 @@ export function ListingsTab() {
                     </div>
                     <h4 className="text-base font-semibold text-white tracking-wide">Buyer Requirements</h4>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <label className="flex items-start gap-4 p-4 rounded-xl border border-white/10 bg-white/[0.02] cursor-pointer hover:border-pink-500/40 hover:bg-white/[0.04] transition-all group">
                       <div className="relative flex items-center pt-0.5 shrink-0">
@@ -870,7 +978,7 @@ export function ListingsTab() {
           </div>
         </div>
       )}
-{/* Enhanced Key Upload Modal */}
+      {/* Enhanced Key Upload Modal */}
       {showKeyUpload && selectedProduct && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass rounded-2xl p-6 border border-card-border max-w-2xl w-full max-h-[90vh] overflow-y-auto">

@@ -22,6 +22,13 @@ import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import InlineSpinner from '@/src/components/InlineSpinner'
 
+interface ProductVariant {
+  id: string
+  variantName: string
+  price: string | number
+  stock: number
+}
+
 interface Product {
   id: string
   slug?: string
@@ -36,6 +43,7 @@ interface Product {
   deliveryText?: string
   regionText?: string
   deliveryType: 'AUTO' | 'MANUAL'
+  variants?: ProductVariant[]
   category: {
     id: string
     name: string
@@ -68,6 +76,7 @@ export default function ProductDetailPage() {
   const { openDrawer } = useCartDrawer()
   const { convertPrice } = useCurrencyStore()
   const [product, setProduct] = useState<Product | null>(null)
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [quantity, setQuantity] = useState(1)
@@ -122,7 +131,11 @@ export default function ProductDetailPage() {
     setLoading(true)
     try {
       const res = await api.get(`/products/${params.id}`)
-      setProduct(res.data)
+      const fetchedProduct = res.data
+      setProduct(fetchedProduct)
+      if (fetchedProduct.variants && fetchedProduct.variants.length > 0) {
+        setSelectedVariant(fetchedProduct.variants[0])
+      }
       setError(null)
     } catch (error) {
       console.error('Failed to fetch product:', error)
@@ -185,15 +198,21 @@ export default function ProductDetailPage() {
   const handleAddToCart = () => {
     if (!product) return
     setAddingToCart(true)
+
+    const displayPrice = selectedVariant ? Number(selectedVariant.price) : Number(product.price)
+    const displayStock = selectedVariant ? selectedVariant.stock : product.stock
+
     addItem({
       productId: product.id,
+      variantId: selectedVariant?.id,
       quantity,
       product: {
         id: product.id,
         title: product.title,
-        price: product.price,
+        price: displayPrice,
         imageUrl: product.imageUrl,
-        stock: product.stock,
+        stock: displayStock,
+        variantName: selectedVariant?.variantName,
       },
     })
     setTimeout(() => {
@@ -356,8 +375,8 @@ export default function ProductDetailPage() {
                     </div>
                     <div className="flex items-center gap-1">
                       <EyeIcon className="w-4 h-4 text-orange-500" />
-                      <span className={product.stock < 10 ? 'text-orange-500' : ''}>
-                        {product.stock} in stock
+                      <span className={(selectedVariant ? selectedVariant.stock : product.stock) < 10 ? 'text-orange-500' : ''}>
+                        {selectedVariant ? selectedVariant.stock : product.stock} in stock
                       </span>
                     </div>
                   </div>
@@ -369,9 +388,35 @@ export default function ProductDetailPage() {
             <div className="glass rounded-2xl p-6 border border-card-border">
               <div className="mb-4">
                 <span className="text-4xl font-bold text-accent-cyan">
-                  {convertPrice(Number(product.price))}
+                  {convertPrice(selectedVariant ? Number(selectedVariant.price) : Number(product.price))}
                 </span>
+                {selectedVariant && (
+                  <span className="ml-3 px-3 py-1 bg-white/10 text-white rounded-full text-sm font-medium border border-white/20 align-top">
+                    Variant Pricing
+                  </span>
+                )}
               </div>
+
+              {/* Variant Selector */}
+              {product.variants && product.variants.length > 0 && (
+                <div className="mt-4 border-t border-card-border pt-4">
+                  <h3 className="text-sm font-medium text-gray-400 mb-3">Select Edition</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {product.variants.map((v) => (
+                      <button
+                        key={v.id}
+                        onClick={() => {
+                          setSelectedVariant(v)
+                          setQuantity(1)
+                        }}
+                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${selectedVariant?.id === v.id ? 'bg-accent-cyan text-black shadow-[0_0_15px_rgba(34,211,238,0.3)]' : 'bg-white/5 text-gray-300 border border-white/10 hover:border-white/30'}`}
+                      >
+                        {v.variantName}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Quantity Selector */}
@@ -390,27 +435,27 @@ export default function ProductDetailPage() {
                   </button>
                   <span className="px-6 py-2 min-w-[60px] text-center">{quantity}</span>
                   <button
-                    onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
+                    onClick={() => setQuantity(Math.min(selectedVariant ? selectedVariant.stock : product.stock, quantity + 1))}
                     className="px-4 py-2 bg-white/5 hover:bg-white/10 transition-colors"
-                    disabled={quantity >= product.stock}
+                    disabled={quantity >= (selectedVariant ? selectedVariant.stock : product.stock)}
                   >
                     +
                   </button>
                 </div>
-                <span className="text-sm text-gray-400">{product.stock} available</span>
+                <span className="text-sm text-gray-400">{(selectedVariant ? selectedVariant.stock : product.stock)} available</span>
               </div>
             </div>
 
             {/* Add to Cart Button */}
             <button
               onClick={handleAddToCart}
-              disabled={product.stock === 0 || addingToCart}
+              disabled={(selectedVariant ? selectedVariant.stock : product.stock) === 0 || addingToCart}
               className="w-full py-4 bg-accent-cyan hover:bg-accent-cyan/90 rounded-xl font-semibold text-lg text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {addingToCart ? <InlineSpinner className="text-black" /> : <ShoppingCartIcon className="w-6 h-6" />}
               {addingToCart
                 ? 'Adding...'
-                : `Add to cart • ${convertPrice(Number(product.price) * quantity)}`}
+                : `Add to cart • ${convertPrice((selectedVariant ? Number(selectedVariant.price) : Number(product.price)) * quantity)}`}
             </button>
 
             {/* Delivery & Protection Info */}

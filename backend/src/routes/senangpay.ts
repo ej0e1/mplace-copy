@@ -87,7 +87,8 @@ router.post(
 
       const productIds = items.map((i: any) => i.productId)
       const products = await prisma.product.findMany({
-        where: { id: { in: productIds }, isActive: true }
+        where: { id: { in: productIds }, isActive: true },
+        include: { variants: true }
       })
       const requirementFlags = getRequirementFlagsByTiming(products)
       validateBuyerContactRequirements({
@@ -101,10 +102,12 @@ router.post(
       const itemsWithPrices = items.map((item: any) => {
         const product = products.find((p) => p.id === item.productId)
         if (!product) return item
-        totalAmount += Number(product.price) * Number(item.quantity || 0)
+        const variant = item.variantId ? product.variants.find(v => v.id === item.variantId) : null
+        const activePrice = variant ? Number(variant.price) : Number(product.price)
+        totalAmount += activePrice * Number(item.quantity || 0)
         return {
           ...item,
-          price: Number(product.price),
+          price: activePrice,
         }
       })
 
@@ -253,6 +256,7 @@ router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res
                 contactInstruction: true,
               },
             },
+            variant: true,
             keys: {
               select: { keyValue: true, soldAt: true },
             },
@@ -269,7 +273,7 @@ router.get('/order/:orderId/summary', authenticate, async (req: AuthRequest, res
     const totalAmount = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0)
     const items = orders.flatMap((order) =>
       order.items.map((item) => ({
-        productTitle: item.product?.title || 'Product',
+        productTitle: item.variant?.variantName ? `${item.product?.title} - ${item.variant.variantName}` : (item.product?.title || 'Product'),
         quantity: item.quantity,
         price: Number(item.price),
         keys: item.keys?.map((k) => k.keyValue) || [],
@@ -491,6 +495,7 @@ router.get('/checkout/:orderId', authenticate, async (req: AuthRequest, res) => 
         items: {
           include: {
             product: { select: { id: true, title: true, imageUrl: true, price: true } },
+            variant: true,
           },
         },
       },
@@ -503,6 +508,7 @@ router.get('/checkout/:orderId', authenticate, async (req: AuthRequest, res) => 
           items: {
             include: {
               product: { select: { id: true, title: true, imageUrl: true, price: true } },
+              variant: true,
             },
           },
         },
@@ -525,7 +531,7 @@ router.get('/checkout/:orderId', authenticate, async (req: AuthRequest, res) => 
       totalAmountMYR: parseFloat(totalAmountMYR.toFixed(2)),
       items: orders.flatMap((order) =>
         order.items.map((item) => ({
-          productTitle: item.product?.title || 'Product',
+          productTitle: item.variant?.variantName ? `${item.product?.title} - ${item.variant.variantName}` : (item.product?.title || 'Product'),
           imageUrl: item.product?.imageUrl || null,
           quantity: item.quantity,
           price: Number(item.price),

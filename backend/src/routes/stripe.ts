@@ -96,7 +96,8 @@ router.post(
       // Fetch products to calculate real total in USD and lock in prices
       const productIds = items.map((i: any) => i.productId)
       const products = await prisma.product.findMany({
-        where: { id: { in: productIds } }
+        where: { id: { in: productIds } },
+        include: { variants: true }
       })
       const requirementFlags = getRequirementFlagsByTiming(products)
       validateBuyerContactRequirements({
@@ -110,10 +111,12 @@ router.post(
       const itemsWithPrices = items.map((item: any) => {
         const product = products.find(p => p.id === item.productId)
         if (!product) return item
-        totalUSD += Number(product.price) * item.quantity
+        const variant = item.variantId ? product.variants.find((v: any) => v.id === item.variantId) : null
+        const activePrice = variant ? Number(variant.price) : Number(product.price)
+        totalUSD += activePrice * item.quantity
         return {
           ...item,
-          price: Number(product.price) // Storing base USD price
+          price: activePrice // Storing base USD price
         }
       })
 

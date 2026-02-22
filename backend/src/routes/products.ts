@@ -26,6 +26,9 @@ const getProductByIdOrSlug = async (identifier: string) => {
           isAdmin: true,
         },
       },
+      variants: {
+        where: { isActive: true }
+      }
     },
   })
 }
@@ -79,6 +82,9 @@ router.get('/', async (req, res) => {
             isAdmin: true,
           },
         },
+        variants: {
+          where: { isActive: true }
+        }
       },
       orderBy,
       ...(parsedLimit ? { take: parsedLimit } : {}),
@@ -230,12 +236,19 @@ router.post(
         requireWhatsapp,
         requireContactAfterPayment,
         contactInstruction,
+        variants,
       } = req.body
 
       // Fetch platform default currency for normalization
       const config = await prisma.platformConfig.findFirst()
       const platformCurrency = config?.defaultCurrency || 'USD'
       const normalizedPrice = await normalizeToUSD(parseFloat(price), platformCurrency)
+
+      const normalizedVariants = Array.isArray(variants) ? await Promise.all(variants.map(async (v: any) => ({
+        variantName: v.variantName,
+        price: await normalizeToUSD(parseFloat(v.price), platformCurrency),
+        stock: parseInt(v.stock || 0),
+      }))) : []
 
       // Verify category exists
       const category = await prisma.category.findUnique({ where: { id: categoryId } })
@@ -266,6 +279,7 @@ router.post(
           warrantyHours: req.body.warrantyHours ? parseInt(req.body.warrantyHours) : 24,
           categoryId,
           sellerId: req.userId!,
+          ...(normalizedVariants.length > 0 && { variants: { create: normalizedVariants } })
         },
         include: {
           category: true,
@@ -276,6 +290,7 @@ router.post(
               lastName: true,
             },
           },
+          variants: true,
         },
       })
 
@@ -332,7 +347,7 @@ router.put(
         return res.status(403).json({ error: 'Not authorized' })
       }
 
-      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType, manualStock, requireEmail, requireWhatsapp, requireContactAfterPayment, contactInstruction } =
+      const { title, description, price, imageUrl, categoryId, isActive, region, deliveryText, regionText, deliveryType, manualStock, requireEmail, requireWhatsapp, requireContactAfterPayment, contactInstruction, variants } =
         req.body
 
       // Determine the final delivery type (from body or existing)
@@ -353,16 +368,40 @@ router.put(
         })
       }
 
-      // Normalize price to USD if it's being updated
       let normalizedUpdatePrice = undefined
       let updatedSlug = undefined
+      const config = await prisma.platformConfig.findFirst()
+      const platformCurrency = config?.defaultCurrency || 'USD'
+
       if (price !== undefined) {
-        const config = await prisma.platformConfig.findFirst()
-        const platformCurrency = config?.defaultCurrency || 'USD'
         normalizedUpdatePrice = await normalizeToUSD(parseFloat(price), platformCurrency)
       }
       if (title !== undefined) {
         updatedSlug = await generateUniqueProductSlug(prisma, title, existingProduct.id)
+      }
+
+      if (Array.isArray(variants)) {
+        const incomingIds = variants.map((v: any) => v.id).filter(Boolean);
+        await prisma.productVariant.updateMany({
+          where: { productId: id, id: { notIn: incomingIds } },
+          data: { isActive: false }
+        });
+
+        for (const v of variants) {
+          const vPrice = await normalizeToUSD(parseFloat(v.price), platformCurrency);
+          const vStock = parseInt(v.stock || 0);
+
+          if (v.id) {
+            await prisma.productVariant.update({
+              where: { id: v.id },
+              data: { variantName: v.variantName, price: vPrice, stock: vStock, isActive: true }
+            });
+          } else {
+            await prisma.productVariant.create({
+              data: { productId: id, variantName: v.variantName, price: vPrice, stock: vStock }
+            });
+          }
+        }
       }
 
       const product = await prisma.product.update({
@@ -395,6 +434,9 @@ router.put(
               firstName: true,
               lastName: true,
             },
+          },
+          variants: {
+            where: { isActive: true }
           },
         },
       })

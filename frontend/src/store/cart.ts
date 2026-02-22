@@ -4,6 +4,7 @@ import { useAuthStore } from '@/src/store/auth'
 
 interface CartItem {
   productId: string
+  variantId?: string
   quantity: number
   product?: {
     id: string
@@ -11,6 +12,7 @@ interface CartItem {
     price: number
     imageUrl?: string
     stock: number
+    variantName?: string
     requireEmail?: boolean
     requireWhatsapp?: boolean
     requireContactAfterPayment?: boolean
@@ -21,8 +23,8 @@ interface CartItem {
 interface CartState {
   items: CartItem[]
   addItem: (item: CartItem) => void
-  removeItem: (productId: string) => void
-  updateQuantity: (productId: string, quantity: number) => void
+  removeItem: (productId: string, variantId?: string) => void
+  updateQuantity: (productId: string, quantity: number, variantId?: string) => void
   clearCart: () => void
   setItems: (items: CartItem[]) => void
   getTotal: () => number
@@ -48,7 +50,7 @@ const loadGuestCart = () => {
       localStorage.removeItem(LEGACY_CART_KEY)
       return items
     }
-  } catch {}
+  } catch { }
   return []
 }
 
@@ -75,6 +77,7 @@ const persistUserCart = async (items: CartItem[]) => {
     await api.put('/cart', {
       items: items.map((item) => ({
         productId: item.productId,
+        variantId: item.variantId,
         quantity: item.quantity,
       })),
     })
@@ -101,15 +104,15 @@ export const useCartStore = create<CartState>((set, get) => ({
       if (!hasUser) {
         return loadGuestCart()
       }
-    } catch {}
+    } catch { }
     return []
   })() : [],
   addItem: (item) => {
-    const existing = get().items.find((i) => i.productId === item.productId)
+    const existing = get().items.find((i) => i.productId === item.productId && i.variantId === item.variantId)
     let newItems: CartItem[]
     if (existing) {
       newItems = get().items.map((i) =>
-        i.productId === item.productId
+        (i.productId === item.productId && i.variantId === item.variantId)
           ? { ...i, quantity: i.quantity + item.quantity }
           : i
       )
@@ -119,17 +122,17 @@ export const useCartStore = create<CartState>((set, get) => ({
     set({ items: newItems })
     persistCart(newItems)
   },
-  removeItem: (productId) => {
-    const newItems = get().items.filter((i) => i.productId !== productId)
+  removeItem: (productId, variantId) => {
+    const newItems = get().items.filter((i) => !(i.productId === productId && i.variantId === variantId))
     set({ items: newItems })
     persistCart(newItems)
   },
-  updateQuantity: (productId, quantity) => {
+  updateQuantity: (productId, quantity, variantId) => {
     if (quantity <= 0) {
-      get().removeItem(productId)
+      get().removeItem(productId, variantId)
     } else {
       const newItems = get().items.map((i) =>
-        i.productId === productId ? { ...i, quantity } : i
+        (i.productId === productId && i.variantId === variantId) ? { ...i, quantity } : i
       )
       set({ items: newItems })
       persistCart(newItems)

@@ -248,6 +248,7 @@ export default function CartPage() {
       const res = await api.post('/cart/validate', {
         items: items.map((item) => ({
           productId: item.productId,
+          variantId: item.variantId,
           quantity: item.quantity,
         })),
       })
@@ -309,13 +310,14 @@ export default function CartPage() {
 
         const cartItems = items.map((item) => ({
           productId: item.productId,
+          variantId: item.variantId,
           quantity: item.quantity,
           productTitle: item.product?.title || 'Unknown Product',
           price: Number(item.product?.price || 0),
         }))
 
         const res = await api.post('/orders', {
-          items: cartItems.map(i => ({ productId: i.productId, quantity: i.quantity })),
+          items: cartItems.map(i => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
           paymentMethod: 'wallet',
           buyerContactEmail: normalizedEmail || undefined,
           buyerWhatsapp: normalizedWhatsapp || undefined,
@@ -358,6 +360,7 @@ export default function CartPage() {
           orderData: {
             items: items.map((item) => ({
               productId: item.productId,
+              variantId: item.variantId,
               quantity: item.quantity,
             })),
             buyerContactEmail: normalizedEmail || undefined,
@@ -378,6 +381,7 @@ export default function CartPage() {
           orderData: {
             items: items.map((item) => ({
               productId: item.productId,
+              variantId: item.variantId,
               quantity: item.quantity,
             })),
             buyerContactEmail: normalizedEmail || undefined,
@@ -396,6 +400,7 @@ export default function CartPage() {
           orderData: {
             items: items.map((item) => ({
               productId: item.productId,
+              variantId: item.variantId,
               quantity: item.quantity,
             })),
             buyerContactEmail: normalizedEmail || undefined,
@@ -813,7 +818,7 @@ export default function CartPage() {
                 const validated = validatedItems[index]
                 return (
                   <div
-                    key={item.productId}
+                    key={`${item.productId}-${item.variantId || 'base'}`}
                     className="glass rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 border border-card-border"
                   >
                     {item.product?.imageUrl && (
@@ -824,9 +829,12 @@ export default function CartPage() {
                       />
                     )}
                     <div className="flex-1 w-full">
-                      <h3 className="font-semibold text-lg mb-2">
+                      <h3 className="font-semibold text-lg mb-1">
                         {item.product?.title || 'Loading...'}
                       </h3>
+                      {item.product?.variantName && (
+                        <p className="text-sm text-gray-400 mb-2">Variant: {item.product.variantName}</p>
+                      )}
                       <p className="text-gray-400 mb-2">
                         {convertPrice(Number(item.product?.price || 0))} each
                       </p>
@@ -838,21 +846,21 @@ export default function CartPage() {
                       <div className="flex items-center gap-4">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                            onClick={() => updateQuantity(item.productId, item.quantity - 1, item.variantId)}
                             className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-card-border flex items-center justify-center transition-colors"
                           >
                             <MinusIcon className="w-4 h-4" />
                           </button>
                           <span className="w-8 text-center">{item.quantity}</span>
                           <button
-                            onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                            onClick={() => updateQuantity(item.productId, item.quantity + 1, item.variantId)}
                             className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-card-border flex items-center justify-center transition-colors"
                           >
                             <PlusIcon className="w-4 h-4" />
                           </button>
                         </div>
                         <button
-                          onClick={() => removeItem(item.productId)}
+                          onClick={() => removeItem(item.productId, item.variantId)}
                           className="text-red-400 hover:text-red-300 flex items-center gap-2"
                         >
                           <TrashIcon className="w-4 h-4" />

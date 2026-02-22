@@ -32,6 +32,7 @@ router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
                 contactInstruction: true,
               },
             },
+            variant: true,
           },
         },
       },
@@ -39,19 +40,21 @@ router.get('/', authenticate, sanitizeInput, async (req: AuthRequest, res) => {
 
     const items = (cart?.items || []).map((item) => ({
       productId: item.productId,
+      variantId: item.variantId,
       quantity: item.quantity,
       product: item.product
         ? {
-            id: item.product.id,
-            title: item.product.title,
-            price: Number(item.product.price),
-            imageUrl: item.product.imageUrl || undefined,
-            stock: item.product.stock,
-            requireEmail: item.product.requireEmail,
-            requireWhatsapp: item.product.requireWhatsapp,
-            requireContactAfterPayment: item.product.requireContactAfterPayment,
-            contactInstruction: item.product.contactInstruction,
-          }
+          id: item.product.id,
+          title: item.product.title,
+          price: item.variant ? Number(item.variant.price) : Number(item.product.price),
+          imageUrl: item.product.imageUrl || undefined,
+          stock: item.variant ? item.variant.stock : item.product.stock,
+          requireEmail: item.product.requireEmail,
+          requireWhatsapp: item.product.requireWhatsapp,
+          requireContactAfterPayment: item.product.requireContactAfterPayment,
+          contactInstruction: item.product.contactInstruction,
+          variantName: item.variant?.variantName,
+        }
         : undefined,
     }))
 
@@ -82,26 +85,30 @@ router.put(
 
       const incomingItems = Array.isArray(req.body.items) ? req.body.items : []
 
-      const quantityByProduct = new Map<string, number>()
+      const quantityByItem = new Map<string, { productId: string; variantId: string | null; quantity: number }>()
+
       for (const item of incomingItems) {
         if (!item?.productId || typeof item.quantity !== 'number') continue
         if (item.quantity <= 0) continue
-        const current = quantityByProduct.get(item.productId) || 0
-        quantityByProduct.set(item.productId, current + item.quantity)
+        const variantId = item.variantId || null
+        const key = `${item.productId}_${variantId || 'base'}`
+
+        const current = quantityByItem.get(key)?.quantity || 0
+        quantityByItem.set(key, { productId: item.productId, variantId, quantity: current + item.quantity })
       }
 
-      const productIds = Array.from(quantityByProduct.keys())
+      const itemsArray = Array.from(quantityByItem.values())
+      const productIds = Array.from(new Set(itemsArray.map(i => i.productId)))
+
       const existingProducts = productIds.length
         ? await prisma.product.findMany({
-            where: { id: { in: productIds }, isActive: true },
-            select: { id: true },
-          })
+          where: { id: { in: productIds }, isActive: true },
+          select: { id: true },
+        })
         : []
       const validProductIds = new Set(existingProducts.map((p) => p.id))
 
-      const items = Array.from(quantityByProduct.entries())
-        .filter(([productId]) => validProductIds.has(productId))
-        .map(([productId, quantity]) => ({ productId, quantity }))
+      const validItems = itemsArray.filter((item) => validProductIds.has(item.productId))
 
       const cart = await prisma.cart.upsert({
         where: { userId },
@@ -110,35 +117,19 @@ router.put(
       })
 
       await prisma.$transaction(async (tx) => {
-        const keepProductIds = items.map((item) => item.productId)
-
-        // Remove rows that no longer exist in the incoming cart payload.
+        // Clear old items and insert all valid ones
         await tx.cartItem.deleteMany({
-          where: {
-            cartId: cart.id,
-            ...(keepProductIds.length > 0
-              ? { productId: { notIn: keepProductIds } }
-              : {}),
-          },
+          where: { cartId: cart.id },
         })
 
-        // Upsert each cart row to avoid createMany unique race conditions under concurrent requests.
-        for (const item of items) {
-          await tx.cartItem.upsert({
-            where: {
-              cartId_productId: {
-                cartId: cart.id,
-                productId: item.productId,
-              },
-            },
-            update: {
-              quantity: item.quantity,
-            },
-            create: {
+        if (validItems.length > 0) {
+          await tx.cartItem.createMany({
+            data: validItems.map(item => ({
               cartId: cart.id,
               productId: item.productId,
-              quantity: item.quantity,
-            },
+              variantId: item.variantId,
+              quantity: item.quantity
+            }))
           })
         }
       })
@@ -161,6 +152,7 @@ router.put(
                   contactInstruction: true,
                 },
               },
+              variant: true,
             },
           },
         },
@@ -168,19 +160,21 @@ router.put(
 
       const responseItems = (updatedCart?.items || []).map((item) => ({
         productId: item.productId,
+        variantId: item.variantId,
         quantity: item.quantity,
         product: item.product
           ? {
-              id: item.product.id,
-              title: item.product.title,
-              price: Number(item.product.price),
-              imageUrl: item.product.imageUrl || undefined,
-              stock: item.product.stock,
-              requireEmail: item.product.requireEmail,
-              requireWhatsapp: item.product.requireWhatsapp,
-              requireContactAfterPayment: item.product.requireContactAfterPayment,
-              contactInstruction: item.product.contactInstruction,
-            }
+            id: item.product.id,
+            title: item.product.title,
+            price: item.variant ? Number(item.variant.price) : Number(item.product.price),
+            imageUrl: item.product.imageUrl || undefined,
+            stock: item.variant ? item.variant.stock : item.product.stock,
+            requireEmail: item.product.requireEmail,
+            requireWhatsapp: item.product.requireWhatsapp,
+            requireContactAfterPayment: item.product.requireContactAfterPayment,
+            contactInstruction: item.product.contactInstruction,
+            variantName: item.variant?.variantName,
+          }
           : undefined,
       }))
 
@@ -201,25 +195,32 @@ router.post('/validate', authenticate, sanitizeInput, async (req: AuthRequest, r
       return res.status(400).json({ error: 'Invalid cart items' })
     }
 
-    const productIds = items.map((item: any) => item.productId)
+    const productIds = Array.from(new Set(items.map((item: any) => item.productId)))
     const products = await prisma.product.findMany({
       where: {
         id: { in: productIds },
         isActive: true,
       },
+      include: { variants: true }
     })
 
     const validatedItems = items.map((item: any) => {
       const product = products.find((p) => p.id === item.productId)
+
       if (!product) {
         return { ...item, error: 'Product not found', valid: false }
       }
-      if (product.stock < item.quantity) {
+
+      const variant = item.variantId ? product.variants.find(v => v.id === item.variantId) : null
+      const activeStock = variant ? variant.stock : product.stock
+      const activePrice = variant ? Number(variant.price) : Number(product.price)
+
+      if (activeStock < item.quantity) {
         return {
           ...item,
           error: 'Insufficient stock',
           valid: false,
-          availableStock: product.stock,
+          availableStock: activeStock,
         }
       }
       return {
@@ -227,12 +228,13 @@ router.post('/validate', authenticate, sanitizeInput, async (req: AuthRequest, r
         product: {
           id: product.id,
           title: product.title,
-          price: Number(product.price),
-          stock: product.stock,
+          price: activePrice,
+          stock: activeStock,
           requireEmail: product.requireEmail,
           requireWhatsapp: product.requireWhatsapp,
           requireContactAfterPayment: product.requireContactAfterPayment,
           contactInstruction: product.contactInstruction,
+          variantName: variant?.variantName,
         },
         valid: true,
       }
