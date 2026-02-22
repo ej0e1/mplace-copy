@@ -61,7 +61,6 @@ export default function ProductCard({ product }: { product: Product }) {
     return (
         <Link
             href={`/products/${product.slug || product.id}`}
-            prefetch={false}
             className="glass-hover rounded-xl overflow-hidden group cursor-pointer relative flex h-[160px] flex-col border border-card-border/60 bg-card/40 backdrop-blur-sm"
         >
             <div className="flex h-full flex-col p-3">
