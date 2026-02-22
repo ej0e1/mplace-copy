@@ -1,0 +1,108 @@
+'use client'
+
+import { useEffect, useState, Suspense } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+function ProgressBarInner() {
+    const pathname = usePathname()
+    const searchParams = useSearchParams()
+    const [isNavigating, setIsNavigating] = useState(false)
+    const [progress, setProgress] = useState(0)
+
+    // Trigger when route changes explicitly (page load finishes)
+    useEffect(() => {
+        setIsNavigating(false)
+        setProgress(100)
+
+        const timeout = setTimeout(() => {
+            setProgress(0)
+        }, 400) // Wait for width and opacity transitions
+
+        return () => clearTimeout(timeout)
+    }, [pathname, searchParams])
+
+    useEffect(() => {
+        const handleClick = (e: MouseEvent) => {
+            // Only process left clicks
+            if (e.button !== 0) return
+
+            const target = (e.target as HTMLElement).closest('a[href]')
+            if (!target) return
+
+            const anchor = target as HTMLAnchorElement
+
+            // Ignore if it has target="_blank" or download attribute
+            if (anchor.target === '_blank' || anchor.hasAttribute('download')) return
+
+            // Ignore modifier keys (open in new tab etc)
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+
+            try {
+                const url = new URL(anchor.href)
+
+                // Ignore external links
+                if (url.origin !== window.location.origin) return
+
+                // Ignore hash-only navigation on current page
+                if (url.pathname === window.location.pathname && url.search === window.location.search) {
+                    return
+                }
+
+                setIsNavigating(true)
+                setProgress(15) // Start visible progress immediately
+            } catch (error) {
+                // Ignore invalid URLs
+            }
+        }
+
+        document.addEventListener('click', handleClick, true)
+        return () => {
+            document.removeEventListener('click', handleClick, true)
+        }
+    }, [])
+
+    useEffect(() => {
+        let interval: NodeJS.Timeout
+
+        if (isNavigating) {
+            interval = setInterval(() => {
+                setProgress(prev => {
+                    if (prev >= 80) {
+                        // Slowly inch towards 99% but never reach 100% until finished
+                        return prev + (99 - prev) * 0.05
+                    }
+                    const inc = Math.max(1, (80 - prev) / 10)
+                    return prev + inc
+                })
+            }, 100)
+        }
+
+        return () => {
+            if (interval) clearInterval(interval)
+        }
+    }, [isNavigating])
+
+    return (
+        <>
+            {progress > 0 && (
+                <div
+                    className="fixed top-0 left-0 w-full z-[9999] pointer-events-none transition-opacity duration-300"
+                    style={{ opacity: progress === 100 ? 0 : 1 }}
+                >
+                    <div
+                        className="h-[3px] bg-accent-cyan shadow-[0_0_10px_rgba(34,211,238,0.7)] transition-all ease-out duration-200"
+                        style={{ width: `${progress}%` }}
+                    />
+                </div>
+            )}
+        </>
+    )
+}
+
+export default function TopProgressBar() {
+    return (
+        <Suspense fallback={null}>
+            <ProgressBarInner />
+        </Suspense>
+    )
+}

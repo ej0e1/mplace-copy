@@ -5,6 +5,7 @@ import AuthModals from '@/src/components/auth/AuthModals'
 import { getApiBaseUrl, getSiteName, getSiteUrl } from '@/src/lib/seo'
 import FooterWrapper from '@/src/components/FooterWrapper'
 import type { PublicConfig } from '@/src/lib/publicConfig'
+import TopProgressBar from '@/src/components/TopProgressBar'
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
@@ -45,6 +46,7 @@ export default async function RootLayout({
     <html lang="en" className="dark">
       <body className="antialiased">
         <Providers initialPublicConfig={initialPublicConfig}>
+          <TopProgressBar />
           <AuthModals />
           <div className="main-wrapper flex min-h-screen flex-col">
             <main className="flex-1">{children}</main>
