@@ -10,6 +10,8 @@ import {
     ClockIcon,
     BuildingStorefrontIcon,
     EyeIcon,
+    DocumentCheckIcon,
+    CreditCardIcon,
 } from '@heroicons/react/24/outline'
 import { useCartStore } from '@/src/store/cart'
 import { useCartDrawer } from '@/src/store/cartDrawer'
@@ -56,21 +58,23 @@ interface Product {
     }
 }
 
+type TabId = 'description' | 'specifications' | 'reviews'
+
 export default function ProductDetailClient({ initialProduct }: { initialProduct: Product }) {
     const { addItem } = useCartStore()
     const { openDrawer } = useCartDrawer()
     const { convertPrice } = useCurrencyStore()
 
-    // Use initialProduct as state so it can still be updated if needed via fetch, 
-    // but it's populated IMMEDIATELY on first render.
     const [product] = useState<Product>(initialProduct)
     const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
         product.variants && product.variants.length > 0 ? product.variants[0] : null
     )
     const [quantity, setQuantity] = useState(1)
     const [addingToCart, setAddingToCart] = useState(false)
+    const [activeTab, setActiveTab] = useState<TabId>('description')
 
     const handleScrollToReviews = () => {
+        setActiveTab('reviews')
         document.getElementById('reviews-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
 
@@ -101,25 +105,41 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         }, 300)
     }
 
+    const currentStock = selectedVariant ? selectedVariant.stock : product.stock
+    const currentPrice = selectedVariant ? Number(selectedVariant.price) : Number(product.price)
+    const totalPrice = currentPrice * quantity
+    const warrantyText = (selectedVariant && selectedVariant.warrantyHours != null)
+        ? (selectedVariant.warrantyHours > 0 ? `${Math.floor(selectedVariant.warrantyHours / 24)} Day Warranty` : 'No Warranty')
+        : (product.warrantyHours > 0 ? `${Math.floor(product.warrantyHours / 24)} Day Warranty` : 'No Warranty')
+
+    const tabs: { id: TabId; label: string }[] = [
+        { id: 'description', label: 'Description' },
+        { id: 'specifications', label: 'Specifications' },
+        { id: 'reviews', label: `Reviews (${product.totalReviews || 0})` },
+    ]
+
     return (
         <div className="min-h-screen bg-background text-white relative z-10">
             <Navigation />
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Back Button */}
-                <Link
-                    href="/"
-                    prefetch={false}
-                    className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
-                >
-                    <span className="text-lg">←</span>
-                    <span>Back to store</span>
-                </Link>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+                {/* Breadcrumb */}
+                <nav className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+                    <Link href="/" prefetch={false} className="hover:text-accent-cyan transition-colors">
+                        Home
+                    </Link>
+                    <span>/</span>
+                    <Link href={product.category.slug ? `/?category=${product.category.slug}` : '/'} prefetch={false} className="hover:text-accent-cyan transition-colors">
+                        {product.category.name}
+                    </Link>
+                    <span>/</span>
+                    <span className="text-gray-300">{product.title}</span>
+                </nav>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
                     {/* Left: Product Image */}
                     <div className="space-y-4">
-                        <div className="aspect-square bg-white rounded-2xl p-8 flex items-center justify-center">
+                        <div className="aspect-square bg-white rounded-xl p-6 sm:p-8 flex items-center justify-center shadow-lg">
                             {product.imageUrl ? (
                                 <Image
                                     src={product.imageUrl}
@@ -130,90 +150,57 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                                     className="w-full h-full object-contain"
                                 />
                             ) : (
-                                <ShoppingCartIcon className="w-32 h-32 text-gray-400" />
+                                <ShoppingCartIcon className="w-24 h-24 sm:w-32 sm:h-32 text-gray-300" />
                             )}
                         </div>
-                        {/* Category Tags */}
                         <div className="flex gap-2 flex-wrap">
-                            <span className="px-4 py-2 bg-card rounded-lg text-sm text-gray-300 border border-card-border">
+                            <span className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 border border-white/10 text-gray-400">
                                 {product.category.name}
                             </span>
-                            <span className={`px-4 py-2 rounded-lg text-sm border ${product.deliveryType === 'AUTO'
-                                ? 'bg-green-500/10 text-green-400 border-green-500/20'
-                                : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                                }`}>
+                            <span className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                                product.deliveryType === 'AUTO'
+                                    ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                                    : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                            }`}>
                                 {product.deliveryType === 'AUTO' ? 'Instant Delivery' : 'Manual Delivery'}
                             </span>
                         </div>
                     </div>
 
-                    {/* Right: Product Details */}
-                    <div className="space-y-6">
-                        <div>
-                            <h1 className="text-3xl sm:text-4xl font-bold mb-4">{product.title}</h1>
-                            <div className="glass rounded-2xl p-6 border border-card-border mb-6">
-                                <h2 className="text-lg font-semibold mb-3 text-gray-300">Description</h2>
-                                <p className="text-gray-400 text-base leading-relaxed whitespace-pre-wrap">
-                                    {product.description || 'No description provided.'}
-                                </p>
-                            </div>
+                    {/* Right: Purchase Card */}
+                    <div>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">{product.title}</h1>
+                        <div className="flex items-center gap-3 mb-4">
+                            <button
+                                type="button"
+                                onClick={handleScrollToReviews}
+                                className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-amber-400 transition-colors"
+                            >
+                                <StarIcon className="w-4 h-4 text-amber-400 fill-amber-400" />
+                                {Number(product.averageRating || 0).toFixed(1)} out of 5
+                            </button>
+                            <span className="text-gray-600">|</span>
+                            <span className="text-sm text-gray-500">({product.totalReviews || 0} {product.totalReviews === 1 ? 'review' : 'reviews'})</span>
                         </div>
 
-                        {/* Seller Info */}
-                        <div className="glass rounded-2xl p-6 border border-card-border">
-                            <div className="flex items-center gap-3 mb-4">
-                                <BuildingStorefrontIcon className="w-5 h-5 text-accent-cyan" />
-                                <div>
-                                    <Link
-                                        href={`/sellers/${product.seller.id}`}
-                                        prefetch={false}
-                                        className={`font-semibold transition-colors ${product.seller.isAdmin
-                                            ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                                            : 'hover:text-accent-cyan'
-                                            }`}
-                                    >
-                                        {product.seller.firstName} {product.seller.lastName}
-                                    </Link>
-                                    <div className="flex items-center gap-4 mt-2 text-sm text-gray-400">
-                                        <div className="flex items-center gap-1">
-                                            <StarIcon className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                                            <button
-                                                type="button"
-                                                onClick={handleScrollToReviews}
-                                                className="hover:text-accent transition-colors"
-                                            >
-                                                {Number(product.averageRating || 0).toFixed(1)} ({product.totalReviews || 0})
-                                            </button>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <EyeIcon className="w-4 h-4 text-orange-500" />
-                                            <span className={(selectedVariant ? selectedVariant.stock : product.stock) < 10 ? 'text-orange-500' : ''}>
-                                                {selectedVariant ? selectedVariant.stock : product.stock} in stock
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Price */}
-                        <div className="glass rounded-2xl p-6 border border-card-border">
+                        <div className="rounded-xl border border-white/10 bg-card/50 p-6 mb-6">
                             <div className="mb-4">
-                                <span className="text-4xl font-bold text-accent-cyan">
-                                    {convertPrice(selectedVariant ? Number(selectedVariant.price) : Number(product.price))}
+                                <span className="text-3xl sm:text-4xl font-bold text-accent-cyan">
+                                    {convertPrice(currentPrice)}
                                 </span>
                             </div>
 
+                            <p className="text-gray-400 text-sm mb-6 line-clamp-2">
+                                {product.description
+                                    ? product.description.split('\n')[0].slice(0, 120) + (product.description.length > 120 ? '...' : '')
+                                    : `${product.title} – Digital product available for instant delivery.`}
+                            </p>
+
                             {/* Variant Selector */}
                             {product.variants && product.variants.length > 0 && (
-                                <div className="mt-4 border-t border-card-border pt-4">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <h3 className="text-xs font-semibold tracking-wide text-gray-300 uppercase">Select Plan</h3>
-                                        <span className="text-[11px] text-gray-500">
-                                            {product.variants.length} option{product.variants.length > 1 ? 's' : ''}
-                                        </span>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-2.5">
+                                <div className="mb-5">
+                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Select Plan</label>
+                                    <div className="grid grid-cols-2 gap-2">
                                         {product.variants.map((v) => (
                                             <button
                                                 key={v.id}
@@ -222,107 +209,155 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                                                     setSelectedVariant(v)
                                                     setQuantity(1)
                                                 }}
-                                                className={`text-left p-3 rounded-lg border transition-all duration-200 ${selectedVariant?.id === v.id
-                                                    ? 'bg-gradient-to-br from-cyan-500/15 to-transparent border-cyan-400/60 shadow-[0_0_0_1px_rgba(34,211,238,0.25),0_12px_30px_rgba(6,182,212,0.16)]'
-                                                    : 'bg-white/[0.03] border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
-                                                    }`}
+                                                className={`text-left p-3 rounded-lg border transition-all ${
+                                                    selectedVariant?.id === v.id
+                                                        ? 'border-accent-cyan/60 bg-accent-cyan/10'
+                                                        : 'border-white/10 bg-white/[0.02] hover:border-white/20'
+                                                }`}
                                             >
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div>
-                                                        <p className={`text-xs font-semibold ${selectedVariant?.id === v.id ? 'text-cyan-300' : 'text-white'}`}>
-                                                            {v.variantName}
-                                                        </p>
-                                                    </div>
-                                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${selectedVariant?.id === v.id
-                                                        ? 'border-cyan-400/50 text-cyan-300 bg-cyan-500/10'
-                                                        : 'border-white/15 text-gray-300 bg-white/5'
-                                                        }`}>
-                                                        {v.stock} stock
-                                                    </span>
-                                                </div>
+                                                <p className={`text-sm font-semibold ${selectedVariant?.id === v.id ? 'text-white' : 'text-gray-300'}`}>
+                                                    {v.variantName}
+                                                </p>
+                                                <p className="text-xs text-gray-500 mt-0.5">{convertPrice(Number(v.price))} • {v.stock} in stock</p>
                                             </button>
                                         ))}
                                     </div>
                                 </div>
                             )}
-                        </div>
 
-                        {/* Quantity Selector */}
-                        <div className="glass rounded-2xl p-6 border border-card-border">
-                            <label className="block text-sm font-medium mb-3 text-gray-300">
-                                Quantity
-                            </label>
-                            <div className="flex items-center gap-4">
-                                <div className="flex items-center gap-2 border border-card-border rounded-lg overflow-hidden">
+                            <div className="flex items-center gap-4 mb-5">
+                                <div className="inline-flex items-center rounded-lg border border-white/10 overflow-hidden">
                                     <button
                                         onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                                        className="px-4 py-2 bg-white/5 hover:bg-white/10 transition-colors"
                                         disabled={quantity <= 1}
+                                        className="px-4 py-2.5 bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     >
                                         -
                                     </button>
-                                    <span className="px-6 py-2 min-w-[60px] text-center">{quantity}</span>
+                                    <span className="px-5 py-2.5 min-w-[48px] text-center font-medium border-x border-white/10">{quantity}</span>
                                     <button
-                                        onClick={() => setQuantity(Math.min(selectedVariant ? selectedVariant.stock : product.stock, quantity + 1))}
-                                        className="px-4 py-2 bg-white/5 hover:bg-white/10 transition-colors"
-                                        disabled={quantity >= (selectedVariant ? selectedVariant.stock : product.stock)}
+                                        onClick={() => setQuantity(Math.min(currentStock, quantity + 1))}
+                                        disabled={quantity >= currentStock}
+                                        className="px-4 py-2.5 bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     >
                                         +
                                     </button>
                                 </div>
-                                <span className="text-sm text-gray-400">{(selectedVariant ? selectedVariant.stock : product.stock)} available</span>
+                                <span className="text-sm text-gray-500">{currentStock} available</span>
                             </div>
+
+                            <button
+                                onClick={handleAddToCart}
+                                disabled={currentStock === 0 || addingToCart}
+                                className="w-full py-4 bg-accent-cyan hover:bg-accent-cyan/90 rounded-xl font-semibold text-lg text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            >
+                                {addingToCart ? <InlineSpinner className="text-black" /> : <ShoppingCartIcon className="w-6 h-6" />}
+                                {addingToCart ? 'Adding...' : `Add to cart • ${convertPrice(totalPrice)}`}
+                            </button>
                         </div>
 
-                        {/* Add to Cart Button */}
-                        <button
-                            onClick={handleAddToCart}
-                            disabled={(selectedVariant ? selectedVariant.stock : product.stock) === 0 || addingToCart}
-                            className="w-full py-4 bg-accent-cyan hover:bg-accent-cyan/90 rounded-xl font-semibold text-lg text-black transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                        >
-                            {addingToCart ? <InlineSpinner className="text-black" /> : <ShoppingCartIcon className="w-6 h-6" />}
-                            {addingToCart
-                                ? 'Adding...'
-                                : `Add to cart • ${convertPrice((selectedVariant ? Number(selectedVariant.price) : Number(product.price)) * quantity)}`}
-                        </button>
-
-                        {/* Delivery & Protection Info */}
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-3 text-gray-400">
-                                <ClockIcon className="w-5 h-5 text-accent-cyan" />
+                        {/* Trust Badges - Digital License style */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                            <div className="flex items-center gap-2 text-sm text-gray-400">
+                                <ClockIcon className="w-5 h-5 text-accent-cyan shrink-0" />
                                 <span>{product.deliveryText || 'Instant digital delivery'}</span>
                             </div>
-                            <div className="flex items-center gap-3 text-gray-400">
-                                <ShieldCheckIcon className="w-5 h-5 text-accent-cyan" />
-                                <span>
-                                    {(selectedVariant && selectedVariant.warrantyHours !== null && selectedVariant.warrantyHours !== undefined)
-                                        ? (selectedVariant.warrantyHours > 0 ? `${Math.floor(selectedVariant.warrantyHours / 24)} Day Warranty` : 'No Warranty')
-                                        : (product.warrantyHours > 0 ? `${Math.floor(product.warrantyHours / 24)} Day Warranty` : 'No Warranty')
-                                    }
-                                </span>
+                            <div className="flex items-center gap-2 text-sm text-gray-400">
+                                <ShieldCheckIcon className="w-5 h-5 text-accent-cyan shrink-0" />
+                                <span>{warrantyText}</span>
                             </div>
+                            <div className="flex items-center gap-2 text-sm text-gray-400">
+                                <DocumentCheckIcon className="w-5 h-5 text-accent-cyan shrink-0" />
+                                <span>Genuine Product</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-sm text-gray-400 col-span-2 sm:col-span-1">
+                                <BuildingStorefrontIcon className="w-5 h-5 text-accent-cyan shrink-0" />
+                                <Link href={`/sellers/${product.seller.id}`} prefetch={false} className="hover:text-accent-cyan transition-colors truncate">
+                                    Sold by {product.seller.firstName} {product.seller.lastName}
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* Trust Bar - Free Shipping, Money Back, etc. */}
+                        <div className="flex flex-wrap gap-4 sm:gap-6 py-4 border-y border-white/10 text-sm text-gray-500">
+                            <span className="flex items-center gap-2">
+                                <EyeIcon className="w-4 h-4 text-accent-cyan" />
+                                Secure Checkout
+                            </span>
+                            <span className="flex items-center gap-2">
+                                <CreditCardIcon className="w-4 h-4 text-accent-cyan" />
+                                Buyer Protection
+                            </span>
+                            <span className="flex items-center gap-2">
+                                <ShieldCheckIcon className="w-4 h-4 text-accent-cyan" />
+                                24/7 Support
+                            </span>
                         </div>
                     </div>
                 </div>
 
-                {/* Additional Info Section */}
-                <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="glass rounded-2xl p-6 border border-card-border">
-                        <h3 className="text-sm font-medium text-gray-400 mb-2">Platform</h3>
-                        <p className="text-lg font-semibold">{product.category.name}</p>
+                {/* Tabbed Content - Description, Specifications, Reviews */}
+                <div className="mt-12">
+                    <div className="flex gap-1 border-b border-white/10 mb-6">
+                        {tabs.map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => {
+                                    setActiveTab(tab.id)
+                                    if (tab.id === 'reviews') {
+                                        setTimeout(() => document.getElementById('reviews-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+                                    }
+                                }}
+                                className={`px-4 py-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                                    activeTab === tab.id
+                                        ? 'border-accent-cyan text-accent-cyan'
+                                        : 'border-transparent text-gray-500 hover:text-gray-300'
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
-                    <div className="glass rounded-2xl p-6 border border-card-border">
-                        <h3 className="text-sm font-medium text-gray-400 mb-2">Region</h3>
-                        <p className="text-lg font-semibold">{product.regionText || product.region || 'Global'}</p>
-                    </div>
-                    <div className="glass rounded-2xl p-6 border border-card-border">
-                        <h3 className="text-sm font-medium text-gray-400 mb-2">Delivery</h3>
-                        <p className="text-lg font-semibold">{product.deliveryText || 'Instant digital delivery'}</p>
-                    </div>
-                </div>
 
-                <div id="reviews-section">
-                    <Reviews productId={product.id} />
+                    {activeTab === 'description' && (
+                        <div className="prose prose-invert max-w-none">
+                            <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
+                                {product.description || 'No description provided.'}
+                            </p>
+                        </div>
+                    )}
+
+                    {activeTab === 'specifications' && (
+                        <div className="rounded-xl border border-white/10 bg-card/30 overflow-hidden">
+                            <table className="w-full">
+                                <tbody className="divide-y divide-white/10">
+                                    <tr>
+                                        <td className="px-6 py-4 text-sm text-gray-500 w-1/3">Platform</td>
+                                        <td className="px-6 py-4 font-medium">{product.category.name}</td>
+                                    </tr>
+                                    <tr>
+                                        <td className="px-6 py-4 text-sm text-gray-500">Region</td>
+                                        <td className="px-6 py-4 font-medium">{product.regionText || product.region || 'Global'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td className="px-6 py-4 text-sm text-gray-500">Delivery</td>
+                                        <td className="px-6 py-4 font-medium">{product.deliveryText || 'Instant digital delivery'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td className="px-6 py-4 text-sm text-gray-500">Type</td>
+                                        <td className="px-6 py-4 font-medium">{product.deliveryType === 'AUTO' ? 'Instant / Auto' : 'Manual'}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {activeTab === 'reviews' && (
+                        <div id="reviews-section">
+                            <Reviews productId={product.id} />
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
