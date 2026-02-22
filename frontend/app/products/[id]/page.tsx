@@ -20,6 +20,7 @@ import { useCartDrawer } from '@/src/store/cartDrawer'
 import { useCurrencyStore } from '@/src/store/currency'
 import Navigation from '@/src/components/Navigation'
 import InlineSpinner from '@/src/components/InlineSpinner'
+import Reviews from '@/src/components/Reviews'
 
 interface ProductVariant {
   id: string
@@ -59,14 +60,6 @@ interface Product {
   }
 }
 
-interface ProductReview {
-  id: string
-  rating: number
-  reviewText?: string | null
-  createdAt: string
-  buyerName: string
-  verifiedPurchase: boolean
-}
 
 export default function ProductDetailPage() {
   const params = useParams()
@@ -81,31 +74,14 @@ export default function ProductDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [addingToCart, setAddingToCart] = useState(false)
-  const [reviews, setReviews] = useState<ProductReview[]>([])
-  const [reviewsPage, setReviewsPage] = useState(1)
-  const [reviewsTotalPages, setReviewsTotalPages] = useState(1)
-  const [reviewsLoading, setReviewsLoading] = useState(false)
-  const [reviewsRequested, setReviewsRequested] = useState(false)
-  const [shouldLoadReviews, setShouldLoadReviews] = useState(false)
   const reviewsSectionRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (productId) {
-      setReviewsRequested(false)
-      setShouldLoadReviews(false)
-      setReviews([])
-      setReviewsPage(1)
-      setReviewsTotalPages(1)
       fetchProduct()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId])
-
-  useEffect(() => {
-    if (!product || !shouldLoadReviews || reviewsRequested || !productId) return
-    setReviewsRequested(true)
-    void fetchReviews(1)
-  }, [product, shouldLoadReviews, reviewsRequested, productId])
 
   const fetchProduct = async () => {
     if (!productId) return
@@ -126,49 +102,8 @@ export default function ProductDetailPage() {
     }
   }
 
-  const fetchReviews = async (page: number) => {
-    if (!productId) return
-    setReviewsLoading(true)
-    try {
-      const res = await api.get(`/products/${productId}/reviews`, {
-        params: { page, limit: 3 },
-      })
-      const incoming = (res.data?.reviews || []) as ProductReview[]
-      const currentPage = Number(res.data?.currentPage || page)
-      const totalPages = Number(res.data?.totalPages || 1)
-
-      setReviews(incoming)
-      setReviewsPage(currentPage)
-      setReviewsTotalPages(totalPages)
-    } catch (error) {
-      console.error('Failed to fetch product reviews:', error)
-      setReviews([])
-      setReviewsTotalPages(1)
-    } finally {
-      setReviewsLoading(false)
-    }
-  }
-
-  const handleReviewPageChange = (page: number) => {
-    setShouldLoadReviews(true)
-    void fetchReviews(page)
-  }
-
   const handleScrollToReviews = () => {
-    setShouldLoadReviews(true)
     reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  const formatRelativeDate = (dateString: string) => {
-    const date = new Date(dateString)
-    const diffMs = Date.now() - date.getTime()
-    const dayMs = 24 * 60 * 60 * 1000
-    const days = Math.floor(diffMs / dayMs)
-
-    if (days <= 0) return 'Today'
-    if (days === 1) return '1 day ago'
-    if (days < 30) return `${days} days ago`
-    return date.toLocaleDateString()
   }
 
   const handleAddToCart = () => {
@@ -479,81 +414,8 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        <div ref={reviewsSectionRef} className="mt-10">
-          <div className="flex items-center gap-2 mb-6">
-            <StarIcon className="w-5 h-5 text-accent" />
-            <h2 className="text-xl font-bold text-white">Latest Reviews</h2>
-          </div>
-
-          <div className="bg-card rounded-xl border border-card-border p-6">
-            {!shouldLoadReviews && !reviewsRequested ? (
-              <div className="text-center py-8">
-                <button
-                  type="button"
-                  onClick={() => setShouldLoadReviews(true)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-card-border bg-white/5 px-4 py-2 text-sm text-gray-200 hover:bg-white/10 transition-colors"
-                >
-                  Load reviews
-                </button>
-              </div>
-            ) : reviewsLoading && reviews.length === 0 ? (
-              <div className="text-center py-8">
-                <span className="inline-flex items-center gap-2 text-sm text-gray-400">
-                  <InlineSpinner className="text-accent-cyan" />
-                  Loading reviews...
-                </span>
-              </div>
-            ) : reviews.length === 0 ? (
-              <div className="text-center py-8">
-                <h3 className="text-lg font-medium text-white mb-2">No reviews yet</h3>
-                <p className="text-gray-400 text-sm">No reviews yet</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {reviews.map((review) => (
-                  <div key={review.id} className="rounded-xl border border-card-border bg-background/40 p-4">
-                    <div className="flex gap-0.5 mb-2">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <StarIconSolid
-                          key={star}
-                          className={`w-4 h-4 ${star <= review.rating ? 'text-yellow-400' : 'text-gray-600'}`}
-                        />
-                      ))}
-                    </div>
-                    <p className="text-sm text-gray-300 mb-2">
-                      {review.buyerName} • {formatRelativeDate(review.createdAt)}
-                    </p>
-                    <p className="text-sm text-gray-200 mb-3">{review.reviewText?.trim() || 'No comment provided.'}</p>
-                    <span className="inline-flex items-center rounded-md border border-green-500/30 bg-green-500/10 px-2 py-1 text-xs text-green-400">
-                      Verified Purchase
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {reviewsTotalPages > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-2">
-                {Array.from({ length: reviewsTotalPages }, (_, idx) => idx + 1).map((pageNum) => {
-                  const isActive = pageNum === reviewsPage
-                  return (
-                    <button
-                      key={pageNum}
-                      type="button"
-                      onClick={() => handleReviewPageChange(pageNum)}
-                      disabled={reviewsLoading}
-                      className={`min-w-9 h-9 px-3 rounded-lg border text-sm transition-colors ${isActive
-                        ? 'bg-accent-cyan text-black border-accent-cyan'
-                        : 'bg-card text-gray-200 border-card-border hover:bg-white/10 hover:border-gray-500'
-                        } disabled:opacity-60`}
-                    >
-                      {pageNum}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+        <div ref={reviewsSectionRef}>
+          <Reviews productId={product.id} />
         </div>
       </div>
     </div>
