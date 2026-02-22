@@ -2,7 +2,6 @@
 const nextConfig = {
   reactStrictMode: true,
   images: {
-    domains: ['sisko.replit.dev'],
     remotePatterns: [
       {
         protocol: 'https',

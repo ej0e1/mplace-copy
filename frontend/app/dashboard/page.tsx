@@ -4,7 +4,7 @@
 // Force dynamic rendering to prevent caching of user-specific dashboard data
 // export const dynamic = 'force-dynamic'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import axios from 'axios'
 import { useRouter, useSearchParams } from 'next/navigation'
 
@@ -75,6 +75,21 @@ function DashboardContentSkeleton() {
 }
 
 export default function DashboardPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-background relative z-10">
+        <Navigation />
+        <div className="container mx-auto px-4 sm:px-6 py-8 max-w-7xl">
+          <DashboardContentSkeleton />
+        </div>
+      </div>
+    }>
+      <DashboardContent />
+    </Suspense>
+  )
+}
+
+function DashboardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, isHydrated } = useAuthStore((state) => ({
@@ -351,249 +366,249 @@ export default function DashboardPage() {
             <DashboardContentSkeleton />
           ) : dashboardData ? (
             <div className="space-y-6 sm:space-y-7 animate-slide-up">
-            {/* Wallet Focus */}
-            <div className="glass rounded-2xl sm:rounded-3xl border border-purple-500/30 bg-gradient-to-br from-purple-900/35 via-background to-background p-5 sm:p-7">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg">
-                    <CreditCardIcon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+              {/* Wallet Focus */}
+              <div className="glass rounded-2xl sm:rounded-3xl border border-purple-500/30 bg-gradient-to-br from-purple-900/35 via-background to-background p-5 sm:p-7">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg">
+                      <CreditCardIcon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm tracking-wide uppercase text-gray-400 mb-1">Wallet Balance</p>
+                      <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">{convertPrice(dashboardData.balance)}</p>
+                      <p className="text-sm text-gray-400 mt-1">Available to spend instantly</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs sm:text-sm tracking-wide uppercase text-gray-400 mb-1">Wallet Balance</p>
-                    <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">{convertPrice(dashboardData.balance)}</p>
-                    <p className="text-sm text-gray-400 mt-1">Available to spend instantly</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                      href="/wallet"
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-accent-cyan text-black font-semibold hover:opacity-90 transition-opacity"
+                    >
+                      <BanknotesIcon className="w-5 h-5" />
+                      Add Funds
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('library')}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-card-border text-gray-200 hover:border-purple-500/50 transition-colors"
+                    >
+                      <BookOpenIcon className="w-5 h-5 text-purple-300" />
+                      Go to Library
+                    </button>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/wallet"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-accent-cyan text-black font-semibold hover:opacity-90 transition-opacity"
-                  >
-                    <BanknotesIcon className="w-5 h-5" />
-                    Add Funds
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('library')}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-card-border text-gray-200 hover:border-purple-500/50 transition-colors"
-                  >
-                    <BookOpenIcon className="w-5 h-5 text-purple-300" />
-                    Go to Library
-                  </button>
+              </div>
+
+              {/* Stats Overview */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <StatCard
+                  title="Total Purchases"
+                  value={dashboardData.totalPurchases.toString()}
+                  subtitle="Lifetime orders"
+                  icon={ShoppingBagIcon}
+                  gradient="from-purple-500 to-pink-600"
+                />
+                <StatCard
+                  title="Total Spent"
+                  value={convertPrice(dashboardData.totalSpent)}
+                  subtitle="Lifetime spending"
+                  icon={CurrencyDollarIcon}
+                  gradient="from-purple-600 to-indigo-600"
+                />
+                <StatCard
+                  title="Monthly Spending"
+                  value={convertPrice(dashboardData.monthlySpent)}
+                  subtitle="This month"
+                  icon={ChartBarIcon}
+                  gradient="from-purple-500 to-violet-600"
+                />
+              </div>
+
+              {/* Action Center */}
+              <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+                <div className="mb-4 sm:mb-5">
+                  <h2 className="text-xl sm:text-2xl font-bold">Action Center</h2>
+                  <p className="text-sm text-gray-400 mt-1">Items that may need your attention</p>
                 </div>
-              </div>
-            </div>
 
-            {/* Stats Overview */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <StatCard
-                title="Total Purchases"
-                value={dashboardData.totalPurchases.toString()}
-                subtitle="Lifetime orders"
-                icon={ShoppingBagIcon}
-                gradient="from-purple-500 to-pink-600"
-              />
-              <StatCard
-                title="Total Spent"
-                value={convertPrice(dashboardData.totalSpent)}
-                subtitle="Lifetime spending"
-                icon={CurrencyDollarIcon}
-                gradient="from-purple-600 to-indigo-600"
-              />
-              <StatCard
-                title="Monthly Spending"
-                value={convertPrice(dashboardData.monthlySpent)}
-                subtitle="This month"
-                icon={ChartBarIcon}
-                gradient="from-purple-500 to-violet-600"
-              />
-            </div>
-
-            {/* Action Center */}
-            <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
-              <div className="mb-4 sm:mb-5">
-                <h2 className="text-xl sm:text-2xl font-bold">Action Center</h2>
-                <p className="text-sm text-gray-400 mt-1">Items that may need your attention</p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {dashboardData.recentActivity.some((o) => ['pending', 'processing', 'pending_delivery'].includes(o.status)) && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('library')}
-                    className="text-left glass rounded-xl p-4 border border-yellow-500/30 bg-yellow-500/5 hover:border-yellow-500/50 transition-colors"
-                  >
-                    <div className="flex items-start gap-3">
-                      <ClockIcon className="w-5 h-5 text-yellow-400 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-yellow-300">Pending Order Updates</p>
-                        <p className="text-sm text-gray-300 mt-1">Track processing and delivery status from your library.</p>
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {dashboardData.recentActivity.some((o) => o.status === 'pending_delivery') && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('library')}
-                    className="text-left glass rounded-xl p-4 border border-blue-500/30 bg-blue-500/5 hover:border-blue-500/50 transition-colors"
-                  >
-                    <div className="flex items-start gap-3">
-                      <TruckIcon className="w-5 h-5 text-blue-400 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-blue-300">Manual Delivery In Progress</p>
-                        <p className="text-sm text-gray-300 mt-1">One or more orders are awaiting seller delivery.</p>
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {!user?.isSeller && (() => {
-                  const sellerApp = getSellerApplicationStatus()
-                  if (sellerApp?.status === 'pending') {
-                    return (
-                      <div className="glass rounded-xl p-4 border border-yellow-500/30 bg-yellow-500/5">
-                        <div className="flex items-start gap-3">
-                          <ClipboardDocumentListIcon className="w-5 h-5 text-yellow-400 mt-0.5" />
-                          <div>
-                            <p className="font-semibold text-yellow-300">Seller Application Pending</p>
-                            <p className="text-sm text-gray-300 mt-1">Your application is under review.</p>
-                          </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {dashboardData.recentActivity.some((o) => ['pending', 'processing', 'pending_delivery'].includes(o.status)) && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('library')}
+                      className="text-left glass rounded-xl p-4 border border-yellow-500/30 bg-yellow-500/5 hover:border-yellow-500/50 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        <ClockIcon className="w-5 h-5 text-yellow-400 mt-0.5" />
+                        <div>
+                          <p className="font-semibold text-yellow-300">Pending Order Updates</p>
+                          <p className="text-sm text-gray-300 mt-1">Track processing and delivery status from your library.</p>
                         </div>
                       </div>
-                    )
-                  }
-                  if (sellerApp?.status === 'rejected') {
+                    </button>
+                  )}
+
+                  {dashboardData.recentActivity.some((o) => o.status === 'pending_delivery') && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('library')}
+                      className="text-left glass rounded-xl p-4 border border-blue-500/30 bg-blue-500/5 hover:border-blue-500/50 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        <TruckIcon className="w-5 h-5 text-blue-400 mt-0.5" />
+                        <div>
+                          <p className="font-semibold text-blue-300">Manual Delivery In Progress</p>
+                          <p className="text-sm text-gray-300 mt-1">One or more orders are awaiting seller delivery.</p>
+                        </div>
+                      </div>
+                    </button>
+                  )}
+
+                  {!user?.isSeller && (() => {
+                    const sellerApp = getSellerApplicationStatus()
+                    if (sellerApp?.status === 'pending') {
+                      return (
+                        <div className="glass rounded-xl p-4 border border-yellow-500/30 bg-yellow-500/5">
+                          <div className="flex items-start gap-3">
+                            <ClipboardDocumentListIcon className="w-5 h-5 text-yellow-400 mt-0.5" />
+                            <div>
+                              <p className="font-semibold text-yellow-300">Seller Application Pending</p>
+                              <p className="text-sm text-gray-300 mt-1">Your application is under review.</p>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    }
+                    if (sellerApp?.status === 'rejected') {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setShowSellerApplicationModal(true)}
+                          className="text-left glass rounded-xl p-4 border border-red-500/30 bg-red-500/5 hover:border-red-500/50 transition-colors"
+                        >
+                          <div className="flex items-start gap-3">
+                            <XCircleIcon className="w-5 h-5 text-red-400 mt-0.5" />
+                            <div>
+                              <p className="font-semibold text-red-300">Seller Application Rejected</p>
+                              <p className="text-sm text-gray-300 mt-1">{sellerApp.reason || 'Tap to submit a new application.'}</p>
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    }
                     return (
                       <button
                         type="button"
-                        onClick={() => setShowSellerApplicationModal(true)}
-                        className="text-left glass rounded-xl p-4 border border-red-500/30 bg-red-500/5 hover:border-red-500/50 transition-colors"
+                        onClick={handleToggleSeller}
+                        className="text-left glass rounded-xl p-4 border border-card-border hover:border-purple-500/50 transition-colors"
                       >
                         <div className="flex items-start gap-3">
-                          <XCircleIcon className="w-5 h-5 text-red-400 mt-0.5" />
+                          <BuildingStorefrontIcon className="w-5 h-5 text-purple-300 mt-0.5" />
                           <div>
-                            <p className="font-semibold text-red-300">Seller Application Rejected</p>
-                            <p className="text-sm text-gray-300 mt-1">{sellerApp.reason || 'Tap to submit a new application.'}</p>
+                            <p className="font-semibold text-white">Apply to Sell</p>
+                            <p className="text-sm text-gray-400 mt-1">Start listing products as a seller.</p>
                           </div>
                         </div>
                       </button>
                     )
-                  }
-                  return (
-                    <button
-                      type="button"
-                      onClick={handleToggleSeller}
-                      className="text-left glass rounded-xl p-4 border border-card-border hover:border-purple-500/50 transition-colors"
+                  })()}
+
+                  {user?.isSeller && (
+                    <Link
+                      href="/seller"
+                      className="glass rounded-xl p-4 border border-card-border hover:border-purple-500/50 transition-colors"
                     >
                       <div className="flex items-start gap-3">
-                        <BuildingStorefrontIcon className="w-5 h-5 text-purple-300 mt-0.5" />
+                        <BoltIcon className="w-5 h-5 text-purple-300 mt-0.5" />
                         <div>
-                          <p className="font-semibold text-white">Apply to Sell</p>
-                          <p className="text-sm text-gray-400 mt-1">Start listing products as a seller.</p>
+                          <p className="font-semibold text-white">Check Seller Dashboard</p>
+                          <p className="text-sm text-gray-400 mt-1">Review listings, orders, and payouts.</p>
                         </div>
                       </div>
-                    </button>
-                  )
-                })()}
+                    </Link>
+                  )}
 
-                {user?.isSeller && (
-                  <Link
-                    href="/seller"
-                    className="glass rounded-xl p-4 border border-card-border hover:border-purple-500/50 transition-colors"
-                  >
-                    <div className="flex items-start gap-3">
-                      <BoltIcon className="w-5 h-5 text-purple-300 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-white">Check Seller Dashboard</p>
-                        <p className="text-sm text-gray-400 mt-1">Review listings, orders, and payouts.</p>
-                      </div>
-                    </div>
-                  </Link>
-                )}
-
-                {dashboardData.balance <= 0 && (
-                  <Link
-                    href="/wallet"
-                    className="glass rounded-xl p-4 border border-cyan-400/30 bg-cyan-500/5 hover:border-cyan-400/50 transition-colors"
-                  >
-                    <div className="flex items-start gap-3">
-                      <WalletIcon className="w-5 h-5 text-cyan-300 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-cyan-200">Wallet Balance Is Low</p>
-                        <p className="text-sm text-gray-300 mt-1">Add funds to complete purchases faster.</p>
-                      </div>
-                    </div>
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* Recent Orders */}
-            <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-5 gap-3">
-                <h2 className="text-xl sm:text-2xl font-bold">Recent Orders</h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('library')}
-                  className="text-purple-300 hover:text-purple-200 text-sm inline-flex items-center gap-1"
-                >
-                  View all <ArrowRightOnRectangleIcon className="w-4 h-4" />
-                </button>
-              </div>
-              {dashboardData.recentActivity.length > 0 ? (
-                <div className="space-y-3">
-                  {dashboardData.recentActivity.slice(0, 5).map((activity, idx) => (
-                    <div
-                      key={activity.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 glass rounded-xl border border-card-border hover:border-purple-800/50 transition-all"
-                      style={{ animationDelay: `${idx * 100}ms` }}
+                  {dashboardData.balance <= 0 && (
+                    <Link
+                      href="/wallet"
+                      className="glass rounded-xl p-4 border border-cyan-400/30 bg-cyan-500/5 hover:border-cyan-400/50 transition-colors"
                     >
-                      <div className="flex items-start gap-4">
-                        <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shrink-0">
-                          <CubeIcon className="w-5 h-5 text-white" />
-                        </div>
+                      <div className="flex items-start gap-3">
+                        <WalletIcon className="w-5 h-5 text-cyan-300 mt-0.5" />
                         <div>
-                          <p className="font-semibold">Order #{activity.id.slice(0, 8)}</p>
-                          <p className="text-sm text-gray-400">{activity.items.map((i: any) => i.productTitle).join(', ')}</p>
-                          <p className="text-xs text-gray-500 mt-1">{new Date(activity.createdAt).toLocaleDateString()} • {activity.status}</p>
+                          <p className="font-semibold text-cyan-200">Wallet Balance Is Low</p>
+                          <p className="text-sm text-gray-300 mt-1">Add funds to complete purchases faster.</p>
                         </div>
                       </div>
-                      <p className="text-lg font-bold text-green-400 sm:text-right">{convertPrice(activity.amount)}</p>
-                    </div>
-                  ))}
+                    </Link>
+                  )}
                 </div>
-              ) : (
-                <div className="text-center py-10 text-gray-400">
-                  <ClipboardDocumentListIcon className="w-14 h-14 mx-auto mb-3 text-gray-600" />
-                  <p>No recent orders</p>
-                </div>
-              )}
-            </div>
+              </div>
 
-            {/* Review Reminder */}
-            {dashboardData.recentActivity.some((o) => o.status === 'completed') && (
-              <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border bg-gradient-to-r from-amber-500/10 via-background to-background">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <StarIcon className="w-6 h-6 text-amber-300 mt-0.5" />
-                    <div>
-                      <h3 className="text-lg font-semibold text-white">Review Reminder</h3>
-                      <p className="text-sm text-gray-300 mt-1">Share feedback on completed purchases from your library.</p>
-                    </div>
-                  </div>
+              {/* Recent Orders */}
+              <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-5 gap-3">
+                  <h2 className="text-xl sm:text-2xl font-bold">Recent Orders</h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('library')}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors w-fit"
+                    className="text-purple-300 hover:text-purple-200 text-sm inline-flex items-center gap-1"
                   >
-                    <ShieldCheckIcon className="w-4 h-4" />
-                    Leave a Review
+                    View all <ArrowRightOnRectangleIcon className="w-4 h-4" />
                   </button>
                 </div>
+                {dashboardData.recentActivity.length > 0 ? (
+                  <div className="space-y-3">
+                    {dashboardData.recentActivity.slice(0, 5).map((activity, idx) => (
+                      <div
+                        key={activity.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 glass rounded-xl border border-card-border hover:border-purple-800/50 transition-all"
+                        style={{ animationDelay: `${idx * 100}ms` }}
+                      >
+                        <div className="flex items-start gap-4">
+                          <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shrink-0">
+                            <CubeIcon className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="font-semibold">Order #{activity.id.slice(0, 8)}</p>
+                            <p className="text-sm text-gray-400">{activity.items.map((i: any) => i.productTitle).join(', ')}</p>
+                            <p className="text-xs text-gray-500 mt-1">{new Date(activity.createdAt).toLocaleDateString()} • {activity.status}</p>
+                          </div>
+                        </div>
+                        <p className="text-lg font-bold text-green-400 sm:text-right">{convertPrice(activity.amount)}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-10 text-gray-400">
+                    <ClipboardDocumentListIcon className="w-14 h-14 mx-auto mb-3 text-gray-600" />
+                    <p>No recent orders</p>
+                  </div>
+                )}
               </div>
-            )}
+
+              {/* Review Reminder */}
+              {dashboardData.recentActivity.some((o) => o.status === 'completed') && (
+                <div className="glass rounded-2xl p-4 sm:p-6 border border-card-border bg-gradient-to-r from-amber-500/10 via-background to-background">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <StarIcon className="w-6 h-6 text-amber-300 mt-0.5" />
+                      <div>
+                        <h3 className="text-lg font-semibold text-white">Review Reminder</h3>
+                        <p className="text-sm text-gray-300 mt-1">Share feedback on completed purchases from your library.</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('library')}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors w-fit"
+                    >
+                      <ShieldCheckIcon className="w-4 h-4" />
+                      Leave a Review
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="glass rounded-2xl border border-card-border p-8 text-center text-gray-400">
