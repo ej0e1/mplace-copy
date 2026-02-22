@@ -104,16 +104,20 @@ export default function ProductCard({ product }: { product: Product }) {
                 <div className="mt-1 flex items-center gap-3 text-xs text-gray-500">
                     <span className="truncate max-w-[100px]">
                         by{' '}
-                        <Link
-                            href={`/sellers/${product.seller.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className={`transition-colors truncate ${product.seller.isAdmin
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                router.push(`/sellers/${product.seller.id}`)
+                            }}
+                            className={`transition-colors truncate bg-transparent border-none p-0 cursor-pointer text-inherit font-inherit ${product.seller.isAdmin
                                 ? 'text-amber-400 font-semibold'
                                 : 'hover:text-accent-cyan'
                                 }`}
                         >
                             {product.seller.firstName}
-                        </Link>
+                        </button>
                     </span>
                     <div className="flex items-center gap-1 text-gray-400 shrink-0">
                         <StarIcon className="w-3.5 h-3.5 text-accent-yellow fill-accent-yellow" />
