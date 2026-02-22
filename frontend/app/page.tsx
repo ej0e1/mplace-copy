@@ -152,11 +152,7 @@ export default function MarketplacePage() {
     openDrawer()
   }
 
-  const getCategoryDisplayName = (slug: string) => {
-    if (slug === 'all') return 'All'
-    const category = categories.find(c => c.slug === slug)
-    return category ? category.name : slug
-  }
+
 
   const displayCategories = [ALL_CATEGORY, ...categories]
   const isLowStock = (stock: number) => stock > 0 && stock < 10
@@ -284,7 +280,7 @@ export default function MarketplacePage() {
                   {/* Category */}
                   <div className="mt-2 flex items-center gap-1.5">
                     <span className="text-xs text-gray-400 font-medium px-2 py-1 bg-card-border/50 rounded">
-                      {getCategoryDisplayName(product.category.slug)}
+                      {product.category.name}
                     </span>
                   </div>
 
