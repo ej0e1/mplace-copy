@@ -43,8 +43,14 @@ function ProgressBarInner() {
                 // Ignore external links
                 if (url.origin !== window.location.origin) return
 
-                // Ignore hash-only navigation on current page
-                if (url.pathname === window.location.pathname && url.search === window.location.search) {
+                // Normalize pathnames by removing trailing slashes for comparison
+                const currentPathname = window.location.pathname.replace(/\/$/, '') || '/'
+                const targetPathname = url.pathname.replace(/\/$/, '') || '/'
+                const currentSearch = window.location.search
+                const targetSearch = url.search
+
+                // Ignore if it's the exact same page and search params
+                if (targetPathname === currentPathname && targetSearch === currentSearch) {
                     return
                 }
 

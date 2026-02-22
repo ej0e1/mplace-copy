@@ -345,7 +345,10 @@ function DashboardContent() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    if (activeTab === tab.id) return
+                    setActiveTab(tab.id)
+                  }}
                   className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm ${activeTab === tab.id
                     ? 'bg-accent-cyan text-black'
                     : 'text-gray-400 hover:text-white hover:bg-card'
