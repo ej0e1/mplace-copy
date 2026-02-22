@@ -58,10 +58,13 @@ export default function ProductCard({ product }: { product: Product }) {
 
     const isLowStock = product.stock > 0 && product.stock < 10
 
+    const productPath = `/products/${product.slug || product.id}`
+
     return (
         <Link
-            href={`/products/${product.slug || product.id}`}
+            href={productPath}
             className="glass-hover rounded-xl overflow-hidden group cursor-pointer relative flex h-[160px] flex-col border border-card-border/60 bg-card/40 backdrop-blur-sm"
+            onMouseEnter={() => router.prefetch(productPath)}
         >
             <div className="flex h-full flex-col p-3">
                 {/* Top Row: Image + Title + Price */}

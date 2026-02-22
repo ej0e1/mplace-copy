@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
 async function getProduct(id: string) {
   try {
     const res = await fetch(`${getApiBaseUrl()}/api/products/${id}`, {
-      cache: 'no-store' // Keep it fresh
+      next: { revalidate: 60 }, // Cache 60s for faster prefetch & repeat visits
     })
 
     if (!res.ok) return null
