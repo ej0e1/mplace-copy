@@ -276,6 +276,10 @@ router.get('/listings', async (req: AuthRequest, res) => {
       where: { sellerId: req.userId! },
       include: {
         category: true,
+        variants: {
+          where: { isActive: true },
+          orderBy: { createdAt: 'asc' },
+        },
         _count: {
           select: {
             orderItems: true,

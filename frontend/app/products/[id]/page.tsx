@@ -401,19 +401,48 @@ export default function ProductDetailPage() {
 
               {/* Variant Selector */}
               {product.variants && product.variants.length > 0 && (
-                <div className="mt-4 border-t border-card-border pt-4">
-                  <h3 className="text-sm font-medium text-gray-400 mb-3">Select Edition</h3>
-                  <div className="flex flex-wrap gap-2">
+                <div className="mt-5 border-t border-card-border pt-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-semibold tracking-wide text-gray-300">Select Plan</h3>
+                    <span className="text-xs text-gray-500">
+                      {product.variants.length} option{product.variants.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {product.variants.map((v) => (
                       <button
                         key={v.id}
+                        type="button"
                         onClick={() => {
                           setSelectedVariant(v)
                           setQuantity(1)
                         }}
-                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${selectedVariant?.id === v.id ? 'bg-accent-cyan text-black shadow-[0_0_15px_rgba(34,211,238,0.3)]' : 'bg-white/5 text-gray-300 border border-white/10 hover:border-white/30'}`}
+                        className={`text-left p-4 rounded-xl border transition-all duration-200 ${selectedVariant?.id === v.id
+                          ? 'bg-gradient-to-br from-cyan-500/15 to-transparent border-cyan-400/60 shadow-[0_0_0_1px_rgba(34,211,238,0.25),0_12px_30px_rgba(6,182,212,0.16)]'
+                          : 'bg-white/[0.03] border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
+                          }`}
                       >
-                        {v.variantName}
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className={`text-sm font-semibold ${selectedVariant?.id === v.id ? 'text-cyan-300' : 'text-white'}`}>
+                              {v.variantName}
+                            </p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {v.warrantyHours && v.warrantyHours > 0
+                                ? `${Math.floor(v.warrantyHours / 24)} day warranty`
+                                : 'No warranty'}
+                            </p>
+                          </div>
+                          <span className={`text-xs px-2 py-1 rounded-full border ${selectedVariant?.id === v.id
+                            ? 'border-cyan-400/50 text-cyan-300 bg-cyan-500/10'
+                            : 'border-white/15 text-gray-300 bg-white/5'
+                            }`}>
+                            {v.stock} stock
+                          </span>
+                        </div>
+                        <p className={`mt-3 text-base font-bold ${selectedVariant?.id === v.id ? 'text-cyan-300' : 'text-gray-100'}`}>
+                          {convertPrice(Number(v.price))}
+                        </p>
                       </button>
                     ))}
                   </div>
